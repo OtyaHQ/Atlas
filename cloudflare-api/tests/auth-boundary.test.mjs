@@ -9,15 +9,29 @@ import ts from "typescript";
 const workerSource = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");
 const compiled = ts.transpileModule(workerSource, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext }
-}).outputText.replace('./providers/quickteller-business-sandbox', './quickteller-business-sandbox.mjs');
+}).outputText
+  .replace('./providers/quickteller-business-sandbox', './quickteller-business-sandbox.mjs')
+  .replace('./enterprise-intake', './enterprise-intake.mjs')
+  .replace('./session', './session.mjs');
 const tempDir = mkdtempSync(join(tmpdir(), "otyapoint-auth-boundary-"));
 const providerSource = readFileSync(new URL("../src/providers/quickteller-business-sandbox.ts", import.meta.url), "utf8");
 const compiledProvider = ts.transpileModule(providerSource, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext }
 }).outputText;
 writeFileSync(join(tempDir, "quickteller-business-sandbox.mjs"), compiledProvider);
+const enterpriseSource = readFileSync(new URL("../src/enterprise-intake.ts", import.meta.url), "utf8");
+const compiledEnterprise = ts.transpileModule(enterpriseSource, {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext }
+}).outputText;
+writeFileSync(join(tempDir, "enterprise-intake.mjs"), compiledEnterprise);
+const sessionSource = readFileSync(new URL("../src/session.ts", import.meta.url), "utf8");
+const compiledSession = ts.transpileModule(sessionSource, {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext }
+}).outputText;
+writeFileSync(join(tempDir, "session.mjs"), compiledSession);
 writeFileSync(join(tempDir, "index.mjs"), compiled);
 copyFileSync(new URL("../src/sale-fingerprint.mjs", import.meta.url), join(tempDir, "sale-fingerprint.mjs"));
+copyFileSync(new URL("../src/transaction-message-parser.mjs", import.meta.url), join(tempDir, "transaction-message-parser.mjs"));
 const worker = (await import(pathToFileURL(join(tempDir, "index.mjs")).href)).default;
 
 const activeStaff = {
