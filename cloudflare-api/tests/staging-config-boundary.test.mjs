@@ -36,7 +36,8 @@ test("API release is gated, applies migrations, verifies private identity bindin
   assert.match(apiDeploy, /DEPLOY-STAGING/);
   assert.match(apiDeploy, /d1 migrations apply opoint-staging-db --remote/);
   assert.match(apiDeploy, /binding\.service !== 'otya-id-staging'/);
-  assert.match(apiDeploy, /PAYMENT_EXECUTION_ENABLED/);\n  assert.match(apiDeploy, /workers\\/scripts\\/opoint-api-staging\\/subdomain/);
+  assert.match(apiDeploy, /PAYMENT_EXECUTION_ENABLED/);
+  assert.match(apiDeploy, /workers.*opoint-api-staging.*subdomain/);
   assert.match(apiDeploy, /previews_enabled == false/);
   assert.doesNotMatch(apiDeploy, /petersmartlink\.workers\.dev|petersmartlink\.com/);
   assert.doesNotMatch(apiDeploy, /Smoke test deployed OtyaPoint staging API/);
