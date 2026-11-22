@@ -41,7 +41,7 @@ jobs:
         id: export
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          OTYAPOINT_BACKUP_CLOUDFLARE_API_TOKEN: ${{ secrets.OTYAPOINT_BACKUP_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.OTYAPOINT_BACKUP_CLOUDFLARE_API_TOKEN }}
         run: node scripts/export-d1-backup.mjs
 
       - name: Install the pinned Wrangler CLI
