@@ -17,6 +17,7 @@ type Session = { user: { userId: string; email: string; emailVerified: boolean }
 type Branch = { id: string; name: string; district?: string | null; town_council?: string | null };
 type Staff = { membership_id: string; display_name: string; email: string; role_key: string; membership_status: string; branch_name?: string | null };
 type Invitation = { id: string; email: string; display_name: string; role_key: string; status: string; delivery_status: string; expires_at: string; branch_name?: string | null };
+type PendingMembership = { membership_id: string; company_id: string; company_name: string; company_slug: string; display_name: string; email: string; role_key: string; status: "PENDING"; created_at: string };
 type Assignment = { id: string; work_area: string; duty_role: string; branch_name?: string; status: string };
 type StaffAssignment = { id: string; staff_membership_id: string; display_name: string; email: string; membership_role: string; branch_id: string; branch_name: string; work_area: string; duty_role: string; status: string };
 
@@ -44,6 +45,7 @@ function getData<T>(reply: { data?: T }): T | undefined {
 
 export default function OtyaWorkspace() {
   const [session, setSession] = useState<Session | null>(null);
+  const [pendingMemberships, setPendingMemberships] = useState<PendingMembership[]>([]);
   const [companyId, setCompanyId] = useState("");
   const [branches, setBranches] = useState<Branch[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
@@ -113,6 +115,12 @@ export default function OtyaWorkspace() {
         setSession(nextSession);
         const first = nextSession.memberships[0];
         if (first?.company_id) setCompanyId(first.company_id);
+        try {
+          const pending = await api<{ data?: PendingMembership[] }>("/api/otyapoint/pending-memberships");
+          if (!cancelled) setPendingMemberships(getData(pending) || []);
+        } catch {
+          if (!cancelled) setPendingMemberships([]);
+        }
       } catch (reason) {
         if (!cancelled) setError(reason instanceof Error ? reason.message : "Could not load your Otya account.");
       } finally {
@@ -292,8 +300,23 @@ export default function OtyaWorkspace() {
         {error && <div role="alert" style={errorBox}>{error}</div>}
         {notice && <div role="status" style={noticeBox}>{notice}</div>}
 
+        {pendingMemberships.length > 0 && (
+          <section style={panel}>
+            <div style={sectionHeader}>
+              <div><p style={eyebrow}>INVITATIONS</p><h2>Accepted, awaiting activation</h2><p style={muted}>These company memberships are pending review. They become active only after an Owner or Administrator approves them.</p></div>
+              <span style={counter}>{pendingMemberships.length} pending</span>
+            </div>
+            {pendingMemberships.map((item) => (
+              <div key={item.membership_id} style={assignmentRow}>
+                <div><strong>{item.company_name || item.company_slug}</strong><div style={smallMuted}>{item.display_name} · {item.role_key} · {item.email}</div></div>
+                <span style={smallMuted}>{item.status}</span>
+              </div>
+            ))}
+          </section>
+        )}
+
         {session.memberships.length === 0 ? (
-          <section style={panel}><h2>No active company membership</h2><p style={muted}>Your Otya Account is signed in, but there is no active company membership yet. An accepted invitation stays pending until an Owner or Administrator activates it. If you have not received an invitation, ask the company owner to invite the verified email address shown above.</p><p style={muted}>Already have an invitation code? <a href="/workspace/invitations/accept" style={link}>Accept your invitation</a></p></section>
+          <section style={panel}><h2>No active company membership</h2><p style={muted}>Your Otya Account is signed in, but there is no active company membership yet. Accepted invitations appear above and remain pending until an Owner or Administrator activates them. If you have not received an invitation, ask the company owner to invite the verified email address shown above.</p><p style={muted}>Already have an invitation code? <a href="/workspace/invitations/accept" style={link}>Accept your invitation</a></p></section>
         ) : membership ? (
           <>
             <section style={grid}>
