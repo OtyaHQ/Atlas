@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { signInAction } from "./actions";
 
 type LoginPageProps = { searchParams: Promise<{ error?: string; next?: string }> };
@@ -16,7 +17,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   return (
     <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "#08265C", color: "#f8fafc" }}>
       <section style={{ width: "100%", maxWidth: 420, border: "1px solid #1C2D47", borderRadius: 20, padding: 28, background: "#0A1020" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 18 }}><img src="https://assets.otya.site/brand/otya/v4/icons/opoint.webp" alt="Opoint" width="72" height="68" style={{ objectFit: "contain", background: "#fff", borderRadius: 14 }} /><div><div style={{ fontSize: 24, fontWeight: 800 }}>Opoint</div><div style={{ color: "#00BDEB", fontSize: 12, fontWeight: 700 }}>Shop. Pay. More.</div></div></div>
+        <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 18 }}><Image src="https://assets.otya.site/brand/otya/v4/icons/opoint.webp" alt="Opoint" width={72} height={68} style={{ objectFit: "contain", background: "#fff", borderRadius: 14 }} unoptimized /><div><div style={{ fontSize: 24, fontWeight: 800 }}>Opoint</div><div style={{ color: "#00BDEB", fontSize: 12, fontWeight: 700 }}>Shop. Pay. More.</div></div></div>
         <p style={{ color: "#00BDEB", fontSize: 12, letterSpacing: 1.4, fontWeight: 700 }}>STAFF ACCESS</p>
         <h1 style={{ fontSize: 30, margin: "12px 0 8px" }}>Sign in</h1>
         <p style={{ color: "#D5E6FF", marginBottom: 24 }}>Use your authorized Opoint staff account.</p>

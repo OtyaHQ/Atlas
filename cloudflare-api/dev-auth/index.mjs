@@ -14,7 +14,7 @@ function json(body, status = 200) {
   });
 }
 
-export default {
+const worker = {
   async fetch(request, env) {
     if (env.LOCAL_AUTH_ONLY !== "true") {
       return json({ error: "local_auth_disabled" }, 404);
@@ -36,3 +36,5 @@ export default {
     });
   },
 };
+
+export default worker;

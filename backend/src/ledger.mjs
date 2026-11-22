@@ -103,7 +103,7 @@ export async function postJournalEntry(db, input) {
       replay: false,
       entry: { id: entryId, entryNumber, status: "POSTED", sourceType, sourceId, debitTotalUGX: debitTotal },
     };
-  } catch (error) {
+  } catch {
     // A concurrent duplicate is resolved by re-reading the idempotency record.
     const duplicate = await db.prepare(
       "SELECT id,entry_number,status,source_type,source_id FROM journal_entries WHERE company_id=?1 AND idempotency_key=?2 LIMIT 1"

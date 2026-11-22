@@ -176,7 +176,7 @@ async function parseBody(request: Request): Promise<Record<string, unknown> | Re
 }
 const isBodyResponse = (value: Record<string, unknown> | Response): value is Response => value instanceof Response;
 
-export default {
+const worker = {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const rid = requestId(request);
@@ -999,3 +999,5 @@ export default {
     }
   }
 };
+
+export default worker;

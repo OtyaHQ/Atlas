@@ -385,15 +385,6 @@ async function handleWorkAssignmentRoutes(request, env, identity, membership, ur
   }
 }
 
-async function audit(env, request, companyId, actorId, action, entityType, entityId, afterState) {
-  const requestId = request.headers.get("cf-ray") || crypto.randomUUID();
-  const ip = request.headers.get("cf-connecting-ip") || "";
-  const agent = request.headers.get("user-agent") || "";
-  const [ipHash, agentHash] = await Promise.all([sha256(ip), sha256(agent)]);
-  await env.DB.prepare(
-    "INSERT INTO audit_events (id, company_id, actor_id, action, entity_type, entity_id, reason, request_id, before_state_json, after_state_json, ip_hash, user_agent_hash) VALUES (?1,?2,?3,?4,?5,?6,NULL,?7,NULL,?8,?9,?10)"
-  ).bind(crypto.randomUUID(), companyId, actorId, action, entityType, entityId, requestId, JSON.stringify(afterState), ipHash, agentHash).run();
-}
 
 async function createCompany(request, env, identity, body) {
   const displayName = normalizeCompanyName(body.displayName);
@@ -869,7 +860,7 @@ async function handle(request, env) {
   return json({ error: "not_found", requestId }, 404, requestId);
 }
 
-export default {
+const worker = {
   async fetch(request, env) {
     try {
       return await handle(request, env);
@@ -882,3 +873,5 @@ export default {
 };
 
 export { REQUIRED_TABLES, REQUIRED_GUARDS };
+
+export default worker;
