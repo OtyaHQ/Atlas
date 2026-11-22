@@ -8,8 +8,6 @@ updates:
       time: "05:30"
       timezone: "Africa/Kampala"
     open-pull-requests-limit: 8
-    labels:
-      - "dependencies"
     groups:
       safe-runtime-updates:
         applies-to: version-updates
@@ -26,5 +24,3 @@ updates:
       time: "05:45"
       timezone: "Africa/Kampala"
     open-pull-requests-limit: 5
-    labels:
-      - "dependencies"
