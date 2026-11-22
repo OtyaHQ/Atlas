@@ -10,9 +10,9 @@ const dashboardDeploy = readFileSync(new URL("../../.github/workflows/deploy-opo
 
 test("OtyaPoint staging API is private and can only be reached through service bindings", () => {
   assert.match(manifest, /^workers_dev\s*=\s*false\s*$/m);
-  assert.match(manifest, /\[\[services\]\]\s*\n\s*binding\s*=\s*"OTYA_ID"\s*\n\s*service\s*=\s*"otya-id-staging"/);
+  assert.match(manifest, /\[\[services\]\]\s*\n\s*binding\s*=\s*"OID"\s*\n\s*service\s*=\s*"otya-id-staging"/);
   assert.doesNotMatch(manifest, /custom_domain\s*=\s*true|\bworkers_dev\s*=\s*true/);
-  assert.match(worker, /env\.OTYA_ID/);
+  assert.match(worker, /env\.OID/);
   assert.doesNotMatch(worker, /env\.AUTH\b/);
 });
 
@@ -35,8 +35,8 @@ test("API release is gated, applies migrations, verifies private identity bindin
   assert.match(apiDeploy, /workflow_dispatch:/);
   assert.match(apiDeploy, /DEPLOY-STAGING/);
   assert.match(apiDeploy, /d1 migrations apply opoint-staging-db --remote/);
-  assert.match(apiDeploy, /service == "otya-id-staging"/);
-  assert.match(apiDeploy, /PAYMENT_EXECUTION_ENABLED/);
+  assert.match(apiDeploy, /binding\.service !== 'otya-id-staging'/);
+  assert.match(apiDeploy, /PAYMENT_EXECUTION_ENABLED/);\n  assert.match(apiDeploy, /workers\\/scripts\\/opoint-api-staging\\/subdomain/);
   assert.match(apiDeploy, /previews_enabled == false/);
   assert.doesNotMatch(apiDeploy, /petersmartlink\.workers\.dev|petersmartlink\.com/);
   assert.doesNotMatch(apiDeploy, /Smoke test deployed OtyaPoint staging API/);
