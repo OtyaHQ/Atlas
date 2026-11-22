@@ -16,7 +16,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 type Identity = { userId: string; email: string | null; emailVerified: boolean };
@@ -113,11 +113,13 @@ async function getView<T>(view: string, companyId?: string, branchId?: string): 
   return (result.data ?? []) as T;
 }
 
-async function postAction<T = unknown>(body: Record<string, unknown>): Promise<T> {
+async function postAction<T = unknown>(body: Record<string, unknown>, idempotencyKey?: string): Promise<T> {
+  const headers = new Headers({ "Content-Type": "application/json", Accept: "application/json" });
+  if (idempotencyKey) headers.set("Idempotency-Key", idempotencyKey);
   const response = await fetch("/api/otya/workforce", {
     method: "POST",
     credentials: "same-origin",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    headers,
     body: JSON.stringify(body),
   });
   const result = await readJson<ApiEnvelope<T>>(response);
@@ -167,6 +169,7 @@ export default function WorkforcePortal() {
   const [assignmentArea, setAssignmentArea] = useState("RETAIL");
   const [assignmentDuty, setAssignmentDuty] = useState("OPERATOR");
   const [reason, setReason] = useState("Reviewed by company administrator");
+  const assignmentAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
 
   const [inviteToken, setInviteToken] = useState("");
   const [verificationCode, setVerificationCode] = useState("");
@@ -347,7 +350,7 @@ export default function WorkforcePortal() {
     setError("");
     setNotice("");
     try {
-      await postAction({
+      const payload = {
         action: "create-assignment",
         companyId: activeMembership.company_id,
         staffMembershipId: assignmentStaff,
@@ -355,7 +358,15 @@ export default function WorkforcePortal() {
         workArea: assignmentArea,
         dutyRole: assignmentDuty,
         reason,
-      });
+      };
+      const fingerprint = JSON.stringify(payload);
+      if (!assignmentAttempt.current || assignmentAttempt.current.fingerprint !== fingerprint) {
+        assignmentAttempt.current = { fingerprint, key: crypto.randomUUID() };
+      }
+      await postAction(payload, assignmentAttempt.current.key);
+      // Only clear after the API confirms success. A network timeout keeps the
+      // same key so retrying the same form intent replays the original result.
+      assignmentAttempt.current = null;
       setNotice("Branch work assignment created.");
       await refreshData();
     } catch (caught) {
