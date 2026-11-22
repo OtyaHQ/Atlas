@@ -10,11 +10,23 @@ const workerSource = readFileSync(new URL("../src/index.ts", import.meta.url), "
 const providerSource = readFileSync(new URL("../src/providers/quickteller-business-sandbox.ts", import.meta.url), "utf8");
 const compilerOptions = { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext };
 const compiledWorker = ts.transpileModule(workerSource, { compilerOptions }).outputText
-  .replace('./providers/quickteller-business-sandbox', './quickteller-business-sandbox.mjs');
+  .replace('./providers/quickteller-business-sandbox', './quickteller-business-sandbox.mjs')
+  .replace('./enterprise-intake', './enterprise-intake.mjs')
+  .replace('./session', './session.mjs');
 const compiledProvider = ts.transpileModule(providerSource, { compilerOptions }).outputText;
 const tempDir = mkdtempSync(join(tmpdir(), "otyapoint-quickteller-route-"));
 writeFileSync(join(tempDir, "index.mjs"), compiledWorker);
 writeFileSync(join(tempDir, "quickteller-business-sandbox.mjs"), compiledProvider);
+
+const enterpriseSource = readFileSync(new URL("../src/enterprise-intake.ts", import.meta.url), "utf8");
+const compiledEnterprise = ts.transpileModule(enterpriseSource, { compilerOptions }).outputText;
+writeFileSync(join(tempDir, "enterprise-intake.mjs"), compiledEnterprise);
+
+const sessionSource = readFileSync(new URL("../src/session.ts", import.meta.url), "utf8");
+const compiledSession = ts.transpileModule(sessionSource, { compilerOptions }).outputText;
+writeFileSync(join(tempDir, "session.mjs"), compiledSession);
+
+copyFileSync(new URL("../src/transaction-message-parser.mjs", import.meta.url), join(tempDir, "transaction-message-parser.mjs"));
 copyFileSync(new URL("../src/sale-fingerprint.mjs", import.meta.url), join(tempDir, "sale-fingerprint.mjs"));
 const worker = (await import(pathToFileURL(join(tempDir, "index.mjs")).href)).default;
 
