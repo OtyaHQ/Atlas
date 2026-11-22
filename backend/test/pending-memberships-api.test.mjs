@@ -42,9 +42,9 @@ function makeEnv() {
   const DB = new PendingMembershipD1();
   return {
     DB,
-    OTYA_ID: {
+    OID: {
       async fetch(req) {
-        assert.equal(req.url, "https://auth/auth/verify");
+        assert.equal(req.url, "https://oid/auth/verify");
         assert.equal(req.headers.get("authorization"), "Bearer synthetic-access-token");
         return Response.json({
           ok: true,
