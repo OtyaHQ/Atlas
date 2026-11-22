@@ -10,7 +10,11 @@ on:
       - ".github/workflows/deploy-opoint-staging.yml"
       - ".github/workflows/deploy-opoint-dashboard-staging.yml"
       - "app/**"
-      - "backend/src/index.mjs"
+      - "backend/src/**"
+      - "backend/test/**"
+      - "backend/migrations/**"
+      - "backend/schema/**"
+      - "backend/package.json"
       - "cloudflare-api/tests/staging-config-boundary.test.mjs"
       - "cloudflare.config.ts"
       - "components/**"
@@ -44,6 +48,15 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
+
+      - name: Validate OtyaPoint backend JavaScript
+        run: npm --prefix backend run check
+
+      - name: Run OtyaPoint backend contract tests
+        run: npm --prefix backend test
+
+      - name: Verify OtyaPoint database schema and migrations
+        run: npm --prefix backend run verify:schema
 
       - name: Install pinned dashboard and vinext dependencies
         run: npm install --no-audit --no-fund --no-package-lock
