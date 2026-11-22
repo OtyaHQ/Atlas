@@ -716,7 +716,7 @@ async function recordProviderBalance(request: Request, env: EnterpriseEnv, staff
   const observedAt = observedAtRaw && Number.isFinite(Date.parse(observedAtRaw))
     ? new Date(observedAtRaw).toISOString()
     : new Date().toISOString();
-  let evidenceFileId = txt(body.evidenceFileId, 64) || null;
+  const evidenceFileId = txt(body.evidenceFileId, 64) || null;
   let verificationLevel = "UNVERIFIED";
   if (sourceType === "PROVIDER_STATEMENT" && evidenceFileId && ["SOVEREIGN","MANAGER","MANAGING_DIRECTOR","CHAIRMAN"].includes(staff.role)) {
     const evidence = await env.DB.prepare(
