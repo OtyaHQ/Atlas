@@ -750,7 +750,7 @@ async function listProviderBalances(request: Request, env: EnterpriseEnv, staff:
   const rows = await env.DB.prepare(
     "SELECT b.id,b.provider,b.provider_outlet_account_id,b.outlet_id,a.account_label,a.account_type,a.provider_outlet_id,a.provider_account_reference,o.outlet_code,o.name AS outlet_name,b.reported_balance_ugx,b.currency,b.source_type,b.verification_level,b.evidence_file_id,b.observed_at,b.recorded_by,b.created_at FROM omni_provider_balance_observations b JOIN omni_provider_outlet_accounts a ON a.id=b.provider_outlet_account_id AND a.company_id=b.company_id JOIN omni_enterprise_outlets o ON o.id=b.outlet_id AND o.company_id=b.company_id WHERE b.company_id=?1 ORDER BY b.observed_at DESC LIMIT 500"
   ).bind(staff.company_id).all<Record<string, unknown>>();
-  const allowed = [];
+  const allowed: Record<string, unknown>[] = [];
   for (const row of rows.results) {
     const rowOutlet = String(row.outlet_id);
     if (outletId && rowOutlet !== outletId) continue;
@@ -760,7 +760,7 @@ async function listProviderBalances(request: Request, env: EnterpriseEnv, staff:
   const now = Date.now();
   if (!summary) return json({ data: allowed.slice(0, 200), requestId: txt(request.headers.get("cf-ray"), 80) || null });
   const seen = new Set<string>();
-  const latest = [];
+  const latest: Array<Record<string, unknown> & { isStale: boolean; ageSeconds: number | null }> = [];
   for (const row of allowed) {
     const key = String(row.provider_outlet_account_id);
     if (seen.has(key)) continue;
