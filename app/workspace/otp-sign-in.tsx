@@ -50,10 +50,23 @@ export default function OtyaOtpSignIn() {
         credentials: "same-origin",
         cache: "no-store",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({\n          email,\n          code: code.trim().toUpperCase(),\n          ...(totpCode.trim() ? { totp_code: totpCode.trim() } : {}),\n          ...(recoveryCode.trim() ? { recovery_code: recoveryCode.trim() } : {}),\n        }),
+        body: JSON.stringify({
+          email,
+          code: code.trim().toUpperCase(),
+          ...(totpCode.trim() ? { totp_code: totpCode.trim() } : {}),
+          ...(recoveryCode.trim() ? { recovery_code: recoveryCode.trim() } : {}),
+        }),
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) {\n        if (result.code === "TWO_FACTOR_REQUIRED") {\n          throw new Error("This account requires an authenticator or recovery code. The email code has been consumed; send a new email code and enter the second factor with it.");\n        }\n        if (result.code === "TWO_FACTOR_INVALID") {\n          throw new Error("The second factor was not accepted. Send a new email code and retry with a valid authenticator or recovery code.");\n        }\n        throw new Error(result.error || "The code is invalid or expired.");\n      }
+      if (!response.ok) {
+        if (result.code === "TWO_FACTOR_REQUIRED") {
+          throw new Error("This account requires an authenticator or recovery code. The email code has been consumed; send a new email code and enter the second factor with it.");
+        }
+        if (result.code === "TWO_FACTOR_INVALID") {
+          throw new Error("The second factor was not accepted. Send a new email code and retry with a valid authenticator or recovery code.");
+        }
+        throw new Error(result.error || "The code is invalid or expired.");
+      }
       window.location.assign("/workspace");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not verify the sign-in code.");
@@ -124,7 +137,7 @@ export default function OtyaOtpSignIn() {
               maxLength={6}
               pattern="[0-9]{6}"
               value={totpCode}
-              onChange={(event) => { setTotpCode(event.target.value.replace(/\\D/g, "").slice(0, 6)); setRecoveryCode(""); }}
+              onChange={(event) => { setTotpCode(event.target.value.replace(/\D/g, "").slice(0, 6)); setRecoveryCode(""); }}
               placeholder="123456"
               style={{ ...input, letterSpacing: 4, textAlign: "center" }}
             />
