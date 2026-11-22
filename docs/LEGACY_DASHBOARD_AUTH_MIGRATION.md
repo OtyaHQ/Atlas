@@ -1,6 +1,6 @@
 # OtyaPoint web dashboard — authentication and Cloudflare migration
 
-**Current finding (18 November 2026):** The existing Next.js management dashboard still uses Supabase Auth and Prisma for staff-facing authorization. Those imports are active and cannot be deleted safely yet. The canonical OtyaPoint Worker and workforce API are now checked into this repository on draft PR #152, but the browser session bridge and dashboard cutover are not complete.
+**Current finding (22 November 2026):** The production OtyaPoint API is now Cloudflare-native: the private `opoint` Worker uses `opoint-prod-db` and the OID service binding. Workforce API PR #152 was merged into `main` on 18 November 2026 (merge commit `6b9615849c0f938c0d0c317ef389e053294ecbdd`), adding the staff directory, branch/work-area, provider-operator, invitation and membership lifecycle routes. The separate browser-dashboard migration is still incomplete: the root legacy dashboard continues to use Supabase Auth and Prisma, while the newer `dashboard/` application is configured only for `oid-staging` and `opoint-staging` and its rehearsal workflow builds an isolated temporary copy rather than deploying a production dashboard.
 
 ## Confirmed current implementation
 
@@ -11,8 +11,8 @@
 - `lib/supabase/admin.ts` and `app/management/staff/actions.ts` use the Supabase admin client for staff invitations.
 - The root package still depends on `@supabase/ssr` and `@supabase/supabase-js`, and the dashboard package build is part of the current verification workflow.
 - Root `wrangler.toml` still targets the legacy `cloudflare-api/src/index.ts` Worker. It is **not** a Next.js deployment configuration.
-- The canonical OtyaPoint API is `backend/src/index.mjs`, with isolated staging config in `wrangler.opoint-staging.toml`. Draft PR #152 contains the new staff directory, branch/work-area, provider-operator, invitation and membership lifecycle APIs. Its backend CI, security baseline and full Verify OtyaPoint workflow passed at the recorded branch revision; the PR is not merged or deployed.
-- The staging OtyaPoint Worker uses a service binding to the isolated Otya ID service. Invitation delivery remains fail-closed until a separate staging-only invitation service token and matching isolated Auth route are provisioned.
+- The canonical OtyaPoint API is `backend/src/index.mjs`, with the production config in `wrangler.toml` and isolated staging config in `wrangler.opoint-staging.toml`. Workforce API PR #152 is merged into `main`; the current release pipeline validates the mainline API, but the browser dashboard remains a separate release.
+- The browser dashboard's `dashboard/cloudflare.config.ts` binds `OID` to `oid-staging` and `OPOINT_API` to `opoint-staging`. The checked-in `opoint-dashboard-vinext-rehearsal.yml` copies `dashboard/` to a temporary runner directory, runs `vinext init`, builds and type-checks it; it does not publish a Worker or attach a hostname. Staging invitation delivery remains fail-closed until the separate staging-only service token and matching isolated Auth route are provisioned.
 
 Removing Supabase or Prisma today would break the existing dashboard login, server-side authorization and invitation paths. Migrate those flows end-to-end before removing the legacy dependencies.
 
@@ -27,7 +27,7 @@ Removing Supabase or Prisma today would break the existing dashboard login, serv
 
 ## Cloudflare dashboard runtime decision
 
-The current package uses Next.js 15.1 with ordinary `next dev`, `next build` and `next start` scripts. It has no checked-in OpenNext/vinext configuration or Next.js Worker deployment manifest. The existing API Worker config must not be reused as if it hosts the dashboard.
+The **legacy root dashboard** still uses Next.js 15.1 with the ordinary `next dev`, `next build` and `next start` scripts; its root `wrangler.toml` targets the legacy API Worker, not the dashboard. A separate `dashboard/` app now contains the OID/D1-oriented browser shell and a vinext Cloudflare configuration, but that configuration is explicitly staging-only. The rehearsal workflow is non-destructive and does not deploy the dashboard or change production hostnames.
 
 Cloudflare's current Next.js guidance (updated 5 November 2026) recommends **vinext** as the default Next.js-on-Workers path, but explicitly labels vinext beta and instructs teams to run `npx vinext check` and review compatibility before adopting it. The non-destructive `vinext init` workflow keeps the normal Next.js toolchain available while testing the Workers path. See:
 - https://developers.cloudflare.com/workers/framework-guides/web-apps/nextjs/
@@ -37,7 +37,7 @@ Therefore, assess compatibility first on a separate branch. Keep `next dev`/`nex
 
 ## Safe implementation order
 
-- [ ] Complete and merge the canonical OtyaPoint workforce API and shared Otya Auth invitation contract only after both PRs' checks pass and reviews are complete.
+- [x] Merge the canonical OtyaPoint workforce API (PR #152); keep the production API on the private `opoint` Worker behind OID.
 - [ ] Provision a dedicated staging-only service token and staging Auth route; verify that staging email delivery cannot use production credentials.
 - [ ] Run the non-destructive Next.js/vinext compatibility check and document unsupported features.
 - [ ] Build the dashboard BFF/session routes on the chosen Cloudflare runtime. Use host-only cookies, refresh rotation, logout/revocation, no-store responses, origin/CSRF checks and server-only service bindings.
@@ -48,4 +48,6 @@ Therefore, assess compatibility first on a separate branch. Keep `next dev`/`nex
 
 ## Release boundaries
 
-The current PR work is source-only. No remote D1 migration, Worker deployment, DNS mutation, production secret change, live payment execution or provider operation has been performed. Keep payment execution, provider execution and AI execution disabled until their separate release approvals and operational controls are complete.
+The API merge is complete and the Otya production Workers have been deployed through the OEnd release pipeline. The six public Otya hostnames route to OEnd; Opoint itself remains a private Worker called through the authenticated same-origin OID session gateway. The separate browser dashboard has not been promoted from its staging rehearsal, and Supabase/Prisma remain in the legacy root dashboard until the end-to-end cutover and staff E2E tests pass.
+
+The production `opoint` Worker still has `PAYMENT_EXECUTION_ENABLED=false`, `PROVIDER_EXECUTION_ENABLED=false` and `AI_ENABLED=false`. No live payment or provider transaction has been executed. The daily D1 backup workflow now targets the five canonical production databases, but its export has not yet been certified: the dedicated `OTYA_D1_BACKUP_API_TOKEN` in GitHub is rejected by Cloudflare (error 9109). Replace that token and complete an export/read-back run, then perform a restore drill before calling recovery production-ready.
