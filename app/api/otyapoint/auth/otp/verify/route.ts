@@ -24,11 +24,16 @@ export async function POST(request: Request): Promise<Response> {
   const code = typeof parsed.value.code === "string"
     ? parsed.value.code.trim().toUpperCase()
     : "";
+  const totpCode = typeof parsed.value.totp_code === "string" ? parsed.value.totp_code.trim() : "";
+  const recoveryCode = typeof parsed.value.recovery_code === "string" ? parsed.value.recovery_code.trim() : "";
   if (
     !email
     || email.length > 254
     || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)
     || !/^[A-Z][0-9]{4}$/.test(code)
+    || (totpCode !== "" && !/^\\d{6}$/.test(totpCode))
+    || (recoveryCode !== "" && (recoveryCode.length > 128 || /[\\u0000-\\u001f\\u007f]/.test(recoveryCode)))
+    || (totpCode !== "" && recoveryCode !== "")
   ) {
     return jsonResponse({ error: "invalid_or_expired_sign_in_code" }, 401);
   }
@@ -44,7 +49,7 @@ export async function POST(request: Request): Promise<Response> {
       {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json", "cf-connecting-ip": request.headers.get("cf-connecting-ip") || "unknown" },
-        body: JSON.stringify({ email, code }),
+        body: JSON.stringify({\n          email,\n          code,\n          ...(totpCode ? { totp_code: totpCode } : {}),\n          ...(recoveryCode ? { recovery_code: recoveryCode } : {}),\n        }),
         signal: AbortSignal.timeout(8_000),
       },
     ));
