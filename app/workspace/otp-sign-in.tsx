@@ -5,13 +5,15 @@ import { useState, type CSSProperties, type FormEvent } from "react";
 export default function OtyaOtpSignIn() {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
+  const [totpCode, setTotpCode] = useState("");
+  const [recoveryCode, setRecoveryCode] = useState("");
   const [step, setStep] = useState<"email" | "code">("email");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
-  async function requestCode(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function requestCode(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
     setBusy(true);
     setError("");
     setNotice("");
@@ -26,6 +28,9 @@ export default function OtyaOtpSignIn() {
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "Sign-in code request failed.");
       setStep("code");
+      setCode("");
+      setTotpCode("");
+      setRecoveryCode("");
       setNotice("Check your inbox for a sign-in code. For security, this message is the same whether or not an eligible account exists.");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Sign-in is temporarily unavailable.");
@@ -45,10 +50,10 @@ export default function OtyaOtpSignIn() {
         credentials: "same-origin",
         cache: "no-store",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email, code: code.trim().toUpperCase() }),
+        body: JSON.stringify({\n          email,\n          code: code.trim().toUpperCase(),\n          ...(totpCode.trim() ? { totp_code: totpCode.trim() } : {}),\n          ...(recoveryCode.trim() ? { recovery_code: recoveryCode.trim() } : {}),\n        }),
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || "The code is invalid or expired.");
+      if (!response.ok) {\n        if (result.code === "TWO_FACTOR_REQUIRED") {\n          throw new Error("This account requires an authenticator or recovery code. The email code has been consumed; send a new email code and enter the second factor with it.");\n        }\n        if (result.code === "TWO_FACTOR_INVALID") {\n          throw new Error("The second factor was not accepted. Send a new email code and retry with a valid authenticator or recovery code.");\n        }\n        throw new Error(result.error || "The code is invalid or expired.");\n      }
       window.location.assign("/workspace");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not verify the sign-in code.");
@@ -69,7 +74,7 @@ export default function OtyaOtpSignIn() {
         </div>
         <p style={eyebrow}>SECURE STAFF ACCESS</p>
         <h1 style={heading}>Sign in to your workspace</h1>
-        <p style={muted}>Use your verified Otya Account email. We will send a one-time sign-in code; no Telegram login or separate staff password is required.</p>
+        <p style={muted}>Use your verified Otya Account email. We will send a one-time sign-in code. Accounts with two-step verification also need an authenticator or recovery code.</p>
 
         {error && <p role="alert" style={errorBox}>{error}</p>}
         {notice && <p role="status" style={noticeBox}>{notice}</p>}
@@ -110,15 +115,42 @@ export default function OtyaOtpSignIn() {
               placeholder="A1234"
               style={{ ...input, letterSpacing: 5, fontSize: 20, textAlign: "center", fontWeight: 800 }}
             />
+            <label style={label} htmlFor="otya-totp">Authenticator code (if two-step verification is enabled)</label>
+            <input
+              id="otya-totp"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              pattern="[0-9]{6}"
+              value={totpCode}
+              onChange={(event) => { setTotpCode(event.target.value.replace(/\\D/g, "").slice(0, 6)); setRecoveryCode(""); }}
+              placeholder="123456"
+              style={{ ...input, letterSpacing: 4, textAlign: "center" }}
+            />
+            <label style={label} htmlFor="otya-recovery">Or use a recovery code</label>
+            <input
+              id="otya-recovery"
+              type="text"
+              autoComplete="off"
+              maxLength={128}
+              value={recoveryCode}
+              onChange={(event) => { setRecoveryCode(event.target.value); setTotpCode(""); }}
+              placeholder="Recovery code"
+              style={input}
+            />
             <button type="submit" disabled={busy} style={primaryButton}>
               {busy ? "Verifying…" : "Verify and continue"}
             </button>
-            <button type="button" disabled={busy} style={secondaryButton} onClick={() => { setStep("email"); setCode(""); setNotice(""); setError(""); }}>
+            <button type="button" disabled={busy} style={secondaryButton} onClick={() => void requestCode()}>
+              Send a new email code
+            </button>
+            <button type="button" disabled={busy} style={secondaryButton} onClick={() => { setStep("email"); setCode(""); setTotpCode(""); setRecoveryCode(""); setNotice(""); setError(""); }}>
               Use a different email
             </button>
           </form>
         )}
-        <div style={footnote}>Codes expire after 10 minutes. Never share your sign-in code with anyone.</div>
+        <div style={footnote}>Email codes expire after 10 minutes. If your account has two-step verification enabled, provide one authenticator or recovery code with the email code. Never share either code with anyone.</div>
       </section>
     </main>
   );
