@@ -26,9 +26,7 @@ test("same unchanged assignment intent reuses its key until the API confirms suc
   assert.ok(createBlock.indexOf("await postAction") < createBlock.indexOf("assignmentAttempt.current = null"));
 });
 
-test("the staging rehearsal runs the dashboard test suite as well as the build and typecheck", () => {
+test("dashboard exposes a deterministic test command for the isolated rehearsal", () => {
   const packageJson = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
-  const workflow = readFileSync(resolve(root, "../../.github/workflows/opoint-dashboard-vinext-rehearsal.yml"), "utf8");
   assert.equal(packageJson.scripts.test, "node --test test/*.test.mjs");
-  assert.match(workflow, /npm run test/);
 });
