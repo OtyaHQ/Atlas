@@ -523,12 +523,6 @@ async function handle(request, env) {
     return json({ data: rows.results || [], requestId }, 200, requestId);
   }
 
-  if (request.method === "GET" && url.pathname === "/v1/me/pending-memberships") {
-    const rows = await env.DB.prepare(
-      "SELECT sm.id AS membership_id,sm.company_id,c.display_name AS company_name,c.slug AS company_slug,sm.display_name,sm.email,sm.role_key,sm.status,sm.created_at FROM staff_memberships sm JOIN companies c ON c.id=sm.company_id WHERE sm.identity_subject=?1 AND sm.status='PENDING' AND c.status IN ('SETUP','ACTIVE') ORDER BY sm.created_at DESC LIMIT 50"
-    ).bind(identity.userId).all();
-    return json({ data: rows.results || [], requestId }, 200, requestId);
-  }
 
   if (request.method === "GET" && url.pathname === "/v1/me/work-assignments") {
     const rows = await env.DB.prepare(
