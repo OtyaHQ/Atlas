@@ -157,8 +157,12 @@ async function forwardPost(request: Request): Promise<Response> {
           || !["OPERATOR", "SUPERVISOR", "APPROVER", "VIEWER"].includes(dutyRole) || reason.length < 4) {
           return jsonResponse({ error: "assignment_fields_invalid" }, 400);
         }
+        const idempotencyKey = request.headers.get("Idempotency-Key")?.trim() ?? "";
+        if (!/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
+          return jsonResponse({ error: "idempotency_key_required" }, 400);
+        }
         path = "/v1/staff/work-assignments";
-        headers.set("Idempotency-Key", crypto.randomUUID());
+        headers.set("Idempotency-Key", idempotencyKey);
         payload = { staffMembershipId, branchId, workArea, dutyRole, reason };
         break;
       }

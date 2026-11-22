@@ -67,6 +67,12 @@ jobs:
           cd "$RUNNER_TEMP/opoint-vinext-rehearsal"
           npm run check
 
+      - name: Run dashboard security and retry-contract tests
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/opoint-vinext-rehearsal"
+          npm run test
+
       - name: Report generated runtime configuration
         if: always()
         shell: bash
