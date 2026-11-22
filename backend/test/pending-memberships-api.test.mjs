@@ -3,10 +3,7 @@ import assert from "node:assert/strict";
 import worker from "../src/index.mjs";
 
 class PendingMembershipD1 {
-  constructor() {
-    this.calls = [];
-  }
-
+  constructor() { this.calls = []; }
   prepare(sql) {
     const calls = this.calls;
     return {
@@ -15,25 +12,22 @@ class PendingMembershipD1 {
       bind(...values) { this.values = values; return this; },
       async all() {
         calls.push({ sql: this.sql, values: [...this.values] });
-        return {
-          results: [{
-            membership_id: "membership-pending-1",
-            company_id: "company-1",
-            company_name: "Opoint Retail",
-            company_slug: "opoint-retail",
-            display_name: "New Cashier",
-            email: "cashier@example.invalid",
-            role_key: "CASHIER",
-            status: "PENDING",
-            created_at: "2026-11-18T08:00:00.000Z",
-          }],
-        };
+        return { results: [{
+          membership_id: "membership-pending-1",
+          company_id: "company-1",
+          company_name: "Otya Retail",
+          company_slug: "otya-retail",
+          display_name: "New Cashier",
+          email: "cashier@example.invalid",
+          role_key: "CASHIER",
+          status: "PENDING",
+          created_at: "2026-11-18T08:00:00.000Z",
+        }] };
       },
       async first() { throw new Error("Unexpected database first() call"); },
       async run() { throw new Error("Unexpected database write"); },
     };
   }
-
   async batch() { throw new Error("Unexpected database batch"); }
 }
 
@@ -48,9 +42,9 @@ function makeEnv() {
   const DB = new PendingMembershipD1();
   return {
     DB,
-    OID: {
+    OTYA_ID: {
       async fetch(req) {
-        assert.equal(req.url, "https://oid/auth/verify");
+        assert.equal(req.url, "https://auth/auth/verify");
         assert.equal(req.headers.get("authorization"), "Bearer synthetic-access-token");
         return Response.json({
           ok: true,
@@ -63,17 +57,15 @@ function makeEnv() {
   };
 }
 
-test("a signed-in worker can see only pending memberships bound to their Otya ID subject", async () => {
+test("a signed-in Otya identity can see only its own pending company memberships", async () => {
   const env = makeEnv();
   const response = await worker.fetch(request("/v1/me/pending-memberships"), env);
   assert.equal(response.status, 200);
-
   const body = await response.json();
   assert.equal(body.data.length, 1);
   assert.equal(body.data[0].membership_id, "membership-pending-1");
   assert.equal(body.data[0].status, "PENDING");
   assert.equal(body.data[0].role_key, "CASHIER");
-
   assert.equal(env.DB.calls.length, 1);
   assert.deepEqual(env.DB.calls[0].values, ["identity-worker-1"]);
   assert.match(env.DB.calls[0].sql, /sm\.identity_subject=\?1/);
