@@ -8,8 +8,8 @@ import { join } from "node:path";
 
 const execFileAsync = promisify(execFile);
 const DATABASE = Object.freeze({
-  name: "otyapoint-db",
-  id: "65cc4aee-154a-474f-9ed4-aabea0924c98",
+  name: "opoint-prod-db",
+  id: "06ded416-1ae9-4f28-b50a-d408317ad60c",
   maxBytes: 512 * 1024 * 1024,
 });
 
@@ -23,7 +23,7 @@ export function buildBackupObjectKey(date, runId, attempt) {
   if (!/^\d+$/.test(String(runId)) || !/^\d+$/.test(String(attempt))) {
     throw new Error("workflow run and attempt must contain digits only");
   }
-  return `d1/otyapoint-db/${date}/backup-${runId}-${attempt}.sql`;
+  return `d1/opoint-prod-db/${date}/backup-${runId}-${attempt}.sql`;
 }
 
 async function hashFile(path, maxBytes) {

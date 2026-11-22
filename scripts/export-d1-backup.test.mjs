@@ -33,6 +33,8 @@ test("uses official remote Wrangler D1 export and verifies its SQL file", async 
     assert.ok(called.args.includes("d1"));
     assert.ok(called.args.includes("export"));
     assert.ok(called.args.includes("--remote"));
+    assert.equal(called.args[4], "opoint-prod-db");
+    assert.equal(result.databaseId, "06ded416-1ae9-4f28-b50a-d408317ad60c");
     assert.equal(called.args[called.args.indexOf("--config") + 1], "wrangler.toml");
     assert.equal(called.options.env.CLOUDFLARE_API_TOKEN, "private-test-token");
     assert.equal(called.args.includes("private-test-token"), false);
@@ -81,7 +83,7 @@ test("rejects oversize SQL dumps and deletes unsafe partial exports", async () =
 test("object keys are unique per workflow attempt and path-safe", () => {
   assert.equal(
     buildBackupObjectKey("2026-11-09", "42600000000", "2"),
-    "d1/otyapoint-db/2026-11-09/backup-42600000000-2.sql",
+    "d1/opoint-prod-db/2026-11-09/backup-42600000000-2.sql",
   );
   assert.throws(() => buildBackupObjectKey("../x", "1", "1"), /YYYY-MM-DD/);
   assert.throws(() => buildBackupObjectKey("2026-11-09", "../1", "1"), /digits only/);
