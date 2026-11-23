@@ -106,7 +106,7 @@ jobs:
           const config = readFileSync("wrangler.toml", "utf8");
           const databaseId = config.match(/^database_id\s*=\s*"([^"]+)"\s*$/m)?.[1];
           if (!databaseId) {
-            process.stderr.write("Could not resolve the production Opoint D1 database from wrangler.toml.\\n");
+            process.stderr.write("Could not resolve the production Opoint D1 database from wrangler.toml.\n");
             process.exit(1);
           }
 
@@ -132,10 +132,10 @@ jobs:
           const row = body?.result?.[0]?.results?.[0];
           const keys = ["migration_applied", "primary_column", "primary_index", "primary_guard"];
           if (!response.ok || body?.success !== true || !row || keys.some(key => Number(row[key]) !== 1)) {
-            process.stderr.write("Production D1 is missing branch migration 0012 or its primary-branch guards. Apply and verify the reviewed forward migration and restore evidence before deploying this Worker.\\n");
+            process.stderr.write("Production D1 is missing branch migration 0012 or its primary-branch guards. Apply and verify the reviewed forward migration and restore evidence before deploying this Worker.\n");
             process.exit(1);
           }
-          process.stdout.write("Production D1 branch metadata and primary-branch guards are present.\\n");
+          process.stdout.write("Production D1 branch metadata and primary-branch guards are present.\n");
           NODE
 
       - name: Deploy the private production Worker (no D1 migrations or public route changes)
