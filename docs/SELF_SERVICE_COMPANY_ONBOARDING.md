@@ -1,49 +1,53 @@
-# Opoint self-service company onboarding
+# Opoint private company provisioning
 
-## Phase 1: first-company setup
+## Installation boundary
 
-The Opoint dashboard uses the existing OTYA identity session. It does not create a second user identity or use a separate authentication provider.
+This Opoint installation is private internal software for one Otya company. It is not a multi-tenant SaaS product, does not onboard unrelated companies, and must not offer self-service company creation to the public.
 
-A first-time user follows this flow:
+The production database is protected by a database-level unique index named `companies_single_company_guard`. The API also rejects a second company-creation request after the first company has been provisioned. The API checks for an idempotency replay before rejecting a new company, so a safe retry of the original successful request remains idempotent.
 
-1. Sign in with their OTYA Account.
-2. Verify the account email. Both the dashboard proxy and the Opoint API enforce this requirement.
-3. Enter a company or trading name, optional legal name and owner name, and the first branch name.
-4. Submit through the same-origin dashboard API. The browser supplies an idempotency key; the API validates it and forwards it to Opoint.
-5. Opoint creates the company in `SETUP` state, an active `OWNER` membership for the verified OTYA subject, the first branch, a main inventory location, baseline ledger accounts, a cash drawer, an audit event and the idempotency record in one D1 batch.
-6. The dashboard reloads the OTYA session and opens the new company workspace. The owner can complete setup and invite staff.
+## First-time owner provisioning
 
-Existing staff continue to join through a one-time invitation sent by an existing company owner or administrator. Invitation acceptance still requires a verified OTYA email and the company must activate the resulting membership.
+The one-time bootstrap is restricted to an owner-authorised route and a verified Otya ID identity. The backend derives the owner subject and email from the verified identity response, never from a browser-supplied identity field.
 
-## Current rollout boundary
+The first successful operation creates the company in `SETUP` status, its owner membership, primary branch, main stock location, baseline ledger accounts, cash drawer, audit event and idempotency record in one D1 batch. The owner must complete legal, policy and operating setup before the company is activated.
 
-The current bootstrap defaults are Uganda (`UG`), UGX and `Africa/Kampala`. The dashboard discloses this. Do not advertise country-neutral onboarding until country, currency, tax, legal-entity and timezone configuration are implemented and verified.
+If the company already exists, a new provisioning request returns `409 company_already_provisioned`. Do not create a second company to test onboarding, demos or staging. Use isolated staging resources for those tests.
 
-The company is created as `SETUP`, not as a fully approved regulated business. Existing Opoint capability flags keep provider execution and payments disabled until the relevant security, provider and compliance release gates are satisfied.
+## Staff onboarding
 
-## Phase 2: enterprise KYB and provisioning
+Only real Otya employees, approved contractors or other authorised internal workers may be invited. An invitation is email-bound, short-lived and one-use. The invitee must sign in using Otya ID with the same verified email address. Acceptance creates a pending membership; an Owner/Admin must explicitly activate the membership.
 
-Extend the same Opoint in-house workflow; do not add a parallel login provider or duplicate tenant store.
+Keep these distinct:
+- Otya ID identity and company membership role;
+- employment type and employment status;
+- department, job position and reporting relationship;
+- branch assignment;
+- work-area assignment and duty role;
+- provider-specific operator approval and permissions.
 
-Recommended state model:
+A job title or department does not automatically grant administrator access. Retail access must not grant Mobile Money access, and provider operator permissions require their own approval gates.
 
-- `DRAFT`: company profile started; no operating privileges.
-- `EMAIL_VERIFIED`: OTYA identity and email verified.
-- `PROFILE_COMPLETED`: registered name, country, address, business type and beneficial-owner declarations collected.
-- `DOCUMENTS_SUBMITTED`: incorporation and licensing documents uploaded to a private R2 bucket using short-lived upload grants.
-- `REVIEW_REQUIRED`: risk/compliance checks pending; all sensitive capabilities remain disabled.
-- `APPROVED`: an authorized reviewer approves the legal entity and permitted capabilities.
-- `ACTIVE`: approved capabilities are provisioned and audited.
-- `REJECTED` / `SUSPENDED`: access and external execution remain blocked with reason codes and an appeal/review trail.
+## Company configuration and operating gates
 
-Build an owner onboarding checklist, resumable drafts, upload validation, duplicate-entity checks, a reviewer queue, audit history, status notifications, data-retention controls and a per-capability entitlement matrix. Use OID for identity and MFA, Opoint D1 for company and membership records, R2 for private documents, OEnd/Resend for transactional email, and the existing notification outbox. Avoid collecting identity documents until the privacy, access, retention and jurisdictional requirements have been approved.
+The current company defaults are Uganda (`UG`), UGX and `Africa/Kampala`. Do not advertise country-neutral company provisioning. The company remains in `SETUP` until the owner has confirmed the legal entity, required registrations, policies, premises and operating controls.
+
+Payments, provider execution, bill payments, airtime/data, EFRIS submission and other external execution remain disabled until the relevant provider contracts, regulatory obligations, security controls and operational acceptance tests have been verified. Never enable these through an onboarding form or a client-controlled flag.
+
+## Data and privacy controls
+
+Use OID for identity and MFA, Opoint D1 for company/workforce operations, private R2 storage for approved documents and OEnd/Resend for transactional notifications. Telegram is for announcements, posts, releases and events only; it is not an authentication, account-linking or OTP channel.
+
+Collect only information needed for a defined employment or operational purpose. Do not upload national identity documents, medical information, bank details, payroll data or other sensitive employee records until lawful basis, access controls, retention, deletion and audit requirements have been reviewed.
 
 ## Security invariants
 
-- Never trust a UI-only email-verification check; enforce it again in the Opoint API.
-- Derive the owner identity from the verified OID bearer token, never from a request body.
-- Restrict creation to same-origin dashboard requests and bounded JSON payloads at the proxy.
-- Require a stable idempotency key and bind it to the authenticated OTYA subject and a canonical request fingerprint.
-- Create the company, owner membership, branch, defaults, audit event and idempotency record atomically.
-- Never activate payments, money movement, provider execution or regulated capabilities from the onboarding form.
-- Notify the owner of state changes without putting sensitive documents or tokens into email or Telegram.
+- The first company is provisioned only by an owner-authorised, verified Otya ID identity.
+- The API derives the acting identity from OID; request-body identity fields are never trusted.
+- Company creation is idempotent and atomic.
+- The database unique index is the final single-company enforcement layer.
+- The API rejects any attempt to create another company after the first is present.
+- A staging or test environment uses separate D1, credentials and identity bindings.
+- No fake employees or test invitations are created in production.
+- Company activation and financial/provider execution require separate explicit release gates.
+- Every membership, assignment, permission and privileged action is auditable.
