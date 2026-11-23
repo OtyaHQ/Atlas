@@ -11,6 +11,8 @@ migration_paths = [
     "0008_staff_invitations.sql",
     "0009_cash_session_lifecycle.sql",
     "0010_provider_float_integrity.sql",
+    "0011_single_company_guard.sql",
+    "0012_branch_operations_metadata.sql",
 ]
 
 db = sqlite3.connect(":memory:")
@@ -53,6 +55,7 @@ expected = {
     "0008_staff_invitations": "9c9d4b29b5bfffa4efad98590ef12edb3d2731f2e2aba707f49c233cab6fa850",
     "0009_cash_session_lifecycle": "9969372fbf063beec9cecd0dc20681cf9ba36b93978ea0ac8c4d31a8af542504",
     "0010_provider_float_integrity": "bdeacbdff987842c06750d420896181e1a0e0ee2d1b33f7d50990ddc86e37857",
+    "0012_branch_operations_metadata": "7c1d7f871332ed5640a3434f3a1f8d850f27a82d12035943c02b033d92bcea60",
 }
 actual = dict(db.execute("SELECT version, checksum_sha256 FROM opoint_schema_migrations"))
 assert actual == expected, actual
