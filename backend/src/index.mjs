@@ -387,13 +387,17 @@ async function handleWorkAssignmentRoutes(request, env, identity, membership, ur
 
 
 async function createCompany(request, env, identity, body) {
+  if (identity.emailVerified !== true || !identity.email) {
+    return json({ error: "verified_account_email_required" }, 403);
+  }
   const displayName = normalizeCompanyName(body.displayName);
   const legalName = clean(body.legalName, 180) || null;
   const branchName = clean(body.branchName || "Main branch", 100) || "Main branch";
   const idempotencyKey = clean(request.headers.get("idempotency-key"), 128);
   if (displayName.length < 2) return json({ error: "company_name_required" }, 400);
   if (!/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) return json({ error: "idempotency_key_required" }, 400);
-  const fingerprint = await sha256(JSON.stringify({ displayName, legalName, branchName }));
+  const ownerName = clean(body.ownerName, 120) || identity.email?.split("@")[0] || "Owner";
+  const fingerprint = await sha256(JSON.stringify({ displayName, legalName, branchName, ownerName }));
   const prior = await env.DB.prepare(
     "SELECT request_fingerprint, response_body_json FROM company_creation_requests WHERE identity_subject = ?1 AND idempotency_key = ?2 LIMIT 1"
   ).bind(identity.userId, idempotencyKey).first();
@@ -409,7 +413,6 @@ async function createCompany(request, env, identity, body) {
   const inventoryId = crypto.randomUUID();
   const cashAccountId = crypto.randomUUID();
   const slug = normalizeSlug(displayName) + "-" + companyId.slice(0, 6);
-  const ownerName = clean(body.ownerName, 120) || identity.email?.split("@")[0] || "Owner";
   const accounts = [
     ["1000", "Cash on hand", "ASSET", "DEBIT"],
     ["1100", "Bank", "ASSET", "DEBIT"],
