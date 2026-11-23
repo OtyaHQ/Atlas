@@ -51,7 +51,7 @@ Firebase is a supporting mobile platform, not the financial ledger. Firestore an
 
 ## Identity and security
 
-Otya ID provides shared account identity, verified-email sign-in and authenticator-based two-step verification. Opoint owns company membership, branch scope, role permissions and financial authorisation. Telegram is an optional destination for operational notifications, announcements and events only; it must never deliver sign-in, recovery, owner-device or transaction OTPs. Never send, collect or log mobile-money PINs or transaction OTPs through Telegram.
+Otya ID provides shared account identity, verified-email sign-in and authenticator-based two-step verification. Opoint owns company membership, branch scope, role permissions and financial authorisation. Telegram is an outbound Otya communications channel for operational notifications, announcements and events only; it is not used for account linking, identity, sign-in or OTP delivery. Never send, collect or log mobile-money PINs or transaction OTPs through Telegram.
 
 Never commit API tokens, service-account keys, provider credentials, signing keys, PINs or production data. Keep secrets in Cloudflare Secrets Store. Do not expose raw provider payloads or sensitive customer references in logs.
 
