@@ -36,6 +36,8 @@ Provider integrations are independent and must not be conflated: Quickteller Bus
 
 **Operating standard:** [Agency, retail, tills, provider integrations, reconciliation and controls](docs/AGENCY_RETAIL_PROVIDER_OPERATING_MODEL.md).
 
+**Implementation gaps:** [Product gap register, release blockers and delivery roadmap](docs/PRODUCT_GAP_REGISTER_AND_IMPLEMENTATION_ROADMAP.md).
+
 ## Technology ownership
 
 | Capability | Primary owner |
