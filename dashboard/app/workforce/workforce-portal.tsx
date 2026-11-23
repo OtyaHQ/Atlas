@@ -548,6 +548,7 @@ export default function WorkforcePortal() {
                 <div className="panel">
                   <h2>Create your company workspace</h2>
                   <p className="page-subtitle">Start a new Opoint workspace with you as the verified owner. Opoint creates the company, main branch, stock location and default accounting structure. You can finish setup and invite staff after the workspace opens.</p>
+                  <p className="page-subtitle" role="note">Current workspace setup is configured for Uganda (UGX and Africa/Kampala). Other country and currency profiles require regional rollout configuration.</p>
                   <div className="field" style={{ marginTop: 14 }}>
                     <label htmlFor="companyName">Company or trading name</label>
                     <input className="input" id="companyName" required minLength={2} maxLength={120} value={companyName} onChange={event => setCompanyName(event.target.value)} placeholder="Your company name" />
