@@ -5,6 +5,7 @@ on:
       - "backend/**"
       - "wrangler.opoint-staging.toml"
       - "wrangler.toml"
+      - "wrangler.toml"
       - ".github/workflows/opoint-backend-ci.yml"
   push:
     branches: [main, opoint-rebuild-foundation]
