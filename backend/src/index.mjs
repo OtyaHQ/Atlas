@@ -437,7 +437,7 @@ async function createCompany(request, env, identity, body) {
   };
   const statements = [
     env.DB.prepare("INSERT INTO companies (id,slug,display_name,legal_name,country_code,default_currency,timezone,status) VALUES (?1,?2,?3,?4,'UG','UGX','Africa/Kampala','SETUP')").bind(companyId, slug, displayName, legalName),
-    env.DB.prepare("INSERT INTO branches (id,company_id,branch_code,name,country_code,timezone,status) VALUES (?1,?2,'MAIN',?3,'UG','Africa/Kampala','ACTIVE')").bind(branchId, companyId, branchName),
+    env.DB.prepare("INSERT INTO branches (id,company_id,branch_code,name,country_code,timezone,status,is_primary) VALUES (?1,?2,'MAIN',?3,'UG','Africa/Kampala','ACTIVE',1)").bind(branchId, companyId, branchName),
     env.DB.prepare("INSERT INTO staff_memberships (id,company_id,branch_id,identity_subject,display_name,email,role_key,status,created_by) VALUES (?1,?2,?3,?4,?5,?6,'OWNER','ACTIVE',?4)").bind(ownerMembershipId, companyId, branchId, identity.userId, ownerName, identity.email),
     env.DB.prepare("INSERT INTO inventory_locations (id,company_id,branch_id,code,name,status) VALUES (?1,?2,?3,'MAIN','Main stock location','ACTIVE')").bind(inventoryId, companyId, branchId),
     ...accounts.map((account, index) => env.DB.prepare("INSERT INTO ledger_accounts (id,company_id,account_code,name,account_type,normal_balance,is_system,status) VALUES (?1,?2,?3,?4,?5,?6,1,'ACTIVE')").bind(ledgerIds[index], companyId, account[0], account[1], account[2], account[3])),
