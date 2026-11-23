@@ -54,5 +54,5 @@ test("readiness checks include the operational tables exposed by the API", () =>
 
 test("production Worker manifest keeps Cloudflare Issues enabled across deploys", () => {
   const config = readFileSync(new URL("../../wrangler.toml", import.meta.url), "utf8");
-  assert.match(config, /^\\[observability\\.issues\\]\\nenabled = true$/m);
+  assert.ok(config.includes("[observability.issues]\nenabled = true"));
 });
