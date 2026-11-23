@@ -56,3 +56,12 @@ test("production Worker manifest keeps Cloudflare Issues enabled across deploys"
   const config = readFileSync(new URL("../../wrangler.toml", import.meta.url), "utf8");
   assert.ok(config.includes("[observability.issues]\nenabled = true"));
 });
+
+test("company self-onboarding is restricted to a verified Otya email and stable request fingerprint", () => {
+  const source = readFileSync(new URL("../src/index.mjs", import.meta.url), "utf8");
+  const block = source.slice(source.indexOf("async function createCompany"), source.indexOf("async function handle", source.indexOf("async function createCompany")));
+  assert.match(block, /identity\.emailVerified !== true/);
+  assert.match(block, /verified_account_email_required/);
+  assert.match(block, /JSON\.stringify\(\{ displayName, legalName, branchName, ownerName \}\)/);
+  assert.match(block, /idempotency_key_reused_with_different_request/);
+});
