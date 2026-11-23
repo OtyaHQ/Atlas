@@ -1,7 +1,7 @@
 # Opoint product gap register and implementation roadmap
 
 **Assessment date:** 23 November 2026  
-**Scope:** Opoint business platform, Uganda-first working assumption  
+**Scope:** Opoint's internal operating platform for one company, multiple branches/outlets and its workforce; Uganda-first working assumption  
 **Release posture:** production API is private; provider, payment and AI execution are disabled. This register is a build plan, not permission to activate regulated services.
 
 ## Executive assessment
@@ -10,7 +10,7 @@ Opoint already has a substantial backend foundation: company and branch records,
 
 That foundation is not yet a complete commercial operating platform. The most important blockers are:
 
-1. The current D1 schema has a unique index named `companies_single_company_guard` and company creation rejects a second company. Opoint therefore cannot yet onboard multiple independent companies in one production database, despite having company-scoped tables and membership code.
+1. Opoint is deliberately a **single-company system**. The `companies_single_company_guard` and rejection of a second company are correct and must remain. The missing scale is operational: many branches, shops/outlets, tills, departments, provider accounts and workers under that one company.
 2. The Otya ID workforce workspace and session bridge are in draft PR #166, not merged or deployed. The isolated OID staging, Opoint API staging and dashboard staging resources still need real provisioning and verification.
 3. The main backend capabilities response explicitly disables agency operations, bill payments, airtime/data, EFRIS submissions and provider execution. It exposes read-only lists for agency operations and payment intents; these are not transaction-initiation APIs.
 4. The current retail write path is cash-only. Card/mobile-money split tenders, full returns/refunds, fiscalisation and production-grade tax handling remain incomplete.
@@ -21,7 +21,7 @@ That foundation is not yet a complete commercial operating platform. The most im
 
 | Priority | Area | Current evidence | Missing / acceptance condition |
 |---|---|---|---|
-| P0 | Multi-company SaaS | Migration 0011 creates a unique index on a constant expression; company creation returns company_already_provisioned once any company exists | Design and prove multi-company isolation, remove the single-company constraint through a reviewed forward-only migration, and add cross-company access regression tests |
+| P0 | Single-company, multi-branch operating model | The single-company database guard is intentional; branch listing exists but branch provisioning and full outlet/till rollout need completion | Keep the single-company guard; support many active/suspended branches and outlets, company-wide reporting, explicit branch assignments, branch-level devices, inventory and separate cash/provider tills; test branch isolation and primary-branch controls |
 | P0 | Workforce onboarding | Backend membership/invitation/work assignment APIs exist; dashboard PR #166 is open draft | Merge/rebase on current main, provision isolated staging services, validate OID sessions, invite/accept/suspend/revoke staff, and verify each role/branch/work-area |
 | P0 | Provider financial execution | Capability flags false; agency readiness is read-only; provider operators/outlets are configuration records | Complete provider adapters, initiation, status enquiry, callback inbox, idempotency, limits, reversals, statements and UAT per provider |
 | P0 | Money separation | Cash drawer and provider float foundations, work areas and integrity triggers exist | Distinct agent float, merchant collection, biller, bank settlement and retail tender account mappings; enforce per-provider/outlet/drawer limits and reconciliation |
@@ -40,28 +40,39 @@ That foundation is not yet a complete commercial operating platform. The most im
 | P1 | Management reporting | Basic product/sales totals, lists, journal and reconciliation reads exist | Real branch/provider/till dashboards, daily close, margins, fees/commissions, ageing, tax reports, stock valuation and secure CSV/PDF exports |
 | P1 | Support and operational resilience | Cloudflare logs, queues/workflows and email/push/Telegram channels are part of ecosystem design | Runbooks, on-call escalation, alert thresholds, provider status board, dead-letter queue, incident drills, RTO/RPO, restore certification and customer support service levels |
 | P2 | Multi-currency/country | Current account creation seeds UGX, country UG and Africa/Kampala | Country configuration, currency minor-unit precision, timezone, numbering, localisation, tax packs, provider catalogues and legal approval per market |
-| P2 | Group/franchise management | Company and branch modelling exists | Parent/child legal entities, franchise/licensee structures, scoped consolidated reporting and delegated regional management |
+| P2 | Internal operating divisions | Departments, job positions and branch modelling exist | Support divisions, regions, departments, cost centres and delegated management within the same company; do not create another company tenant |
 | P2 | Business growth | Customer/product/vendor records exist | Loyalty, subscriptions, e-commerce/order capture, delivery, quotations, credit policies, recurring invoices and partner APIs after controls are stable |
 | P2 | AI assistance | AI is explicitly disabled | Read-only scoped reporting assistant with prompt-injection protections, redaction, usage limits and human approvals; never authority to originate or confirm a payment |
 
-## 2. Critical multi-company architecture issue
+## 2. Single-company, multi-branch architecture
 
-The current forward migration `backend/schema/migrations/0011_single_company_guard.sql` creates:
+Opoint is the internal business operating system for one company. The production database guard:
 
-`CREATE UNIQUE INDEX companies_single_company_guard ON companies ((1));`
+\`CREATE UNIQUE INDEX companies_single_company_guard ON companies ((1));\`
 
-This permits only one row in the companies table. The company creation handler also looks up any existing company and returns `company_already_provisioned`. This is a deliberate current production boundary, not a harmless naming detail.
+is intentional. Keep it. Do not remove or weaken migration 0011, and do not turn company creation into an open multi-tenant SaaS onboarding flow.
 
-Before Opoint can onboard many independent business customers, this constraint must be replaced. Do not simply drop the index. The release must first:
+The operating hierarchy is:
 
-- Test every query and mutation against at least two separate companies with overlapping staff, branch names, product IDs, cash drawers, provider refs and idempotency keys.
-- Ensure every tenant-owned record has company scope and every relationship uses composite company-aware foreign keys or equivalent invariant guards.
-- Test direct-object-ID attacks, branch switching, invitation replay, stale memberships, provider callback cross-tenant spoofing and export leakage.
-- Separate platform support staff from customer company roles, with explicit support access grants, expiry, audit and approval.
-- Design billing/plan/usage boundaries if Opoint is a multi-tenant SaaS product.
-- Reconcile/backup any existing production records, stage a forward-only removal migration, verify rollback/forward-recovery and only then deploy.
+- **One company/legal entity:** the authoritative employer, owner of its assets, provider relationships, financial books and tax records.
+- **Divisions/regions/departments:** internal management structures and cost centres; they do not create separate companies or identity tenants.
+- **Branches/outlets:** physical shops, agency locations, offices, warehouses and service centres owned by the same company.
+- **Work areas:** Retail, Mobile Money, Finance, Stock, HR, Support and other internal duties.
+- **Tills and accounts:** separate retail cash drawers, agent cash drawers, provider-specific e-money float accounts, merchant collection tills, biller accounts and bank settlement accounts.
+- **People and assets:** one Otya ID identity per person, with Opoint memberships, roles, branch/work-area assignments, provider-specific grants, device/SIM custody and approval records.
 
-Until this is done, the system is a single-company deployment foundation, not a multi-company SaaS platform.
+Branch count is not company count. A cashier may work at one outlet; a manager may manage several branches; a finance officer may have company-wide read and reconciliation access without being permitted to initiate agency transactions. These scopes must be granted explicitly and checked on the server for every request.
+
+The current GET /v1/branches discovery route is present, but the backend also references metadata columns (town_council, location_label, public_phone, is_primary) that were absent in the live production branches table at the 23 November 2026 read-only schema audit. Fix this with a tested forward-only migration before relying on that route. Add branch creation, suspension/closure, primary-branch transfer, outlet setup, inventory location setup, tills and assignment workflows. Never write a new company row for a branch.
+
+Single-company release acceptance:
+- Migration 0011 hash and the unique one-company guard remain unchanged.
+- Multiple branches and many employees can be created and managed under the same company.
+- There is at most one active primary branch; the primary branch cannot be closed until primary status has been transferred.
+- All branch-scoped queries and mutations enforce assigned branch/work area and do not leak data across branches.
+- Company-wide admin/finance views are available only to authorised roles and retain audit history.
+- Provider agent float, merchant collection, physical cash drawer, biller, retail POS and bank settlement records are separate even when located at one address.
+- Suspending/closing a branch revokes or suspends operating assignments and blocks new tills/sales/provider requests there; historical records remain queryable.
 
 ## 3. Uganda-first legal, tax and provider compliance work
 
@@ -157,9 +168,9 @@ Add tenant-isolation and abuse testing, rate limits, credential rotation, depend
 
 ## 7. Immediate next engineering actions
 
-1. Preserve PR #170 as the operating-standard and gap-register documentation change; merge only after its checks and review are green.
-2. Rebase and review PR #166 against current main; do not deploy until all staging services and resources are actually provisioned and verified.
-3. Create a dedicated multi-tenant design/migration PR. Do not remove the unique index until cross-tenant negative tests pass.
+1. Preserve PR #170 as the operating standard and corrected single-company roadmap; merge only after its checks and review are green.
+2. Reconcile PR #166 against current main; do not deploy until the private OID/API/dashboard staging services and data stores are provisioned and verified.
+3. Add the missing branch metadata migration and branch-provisioning API while preserving the one-company guard.
 4. Build one provider adapter test harness and callback inbox without production credentials; start with an agreed provider sandbox contract.
 5. Complete the retail tender/refund/tax lifecycle without enabling provider execution.
 6. Add a versioned Uganda tax/PDPO/provider-compliance pack with current official references and renewal/expiry alerts.
