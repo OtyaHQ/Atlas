@@ -24,10 +24,10 @@ db.execute(
     "INSERT INTO companies(id,slug,display_name,legal_name) VALUES ('co-1','otya','Otya',NULL)"
 )
 db.executemany(
-    "INSERT INTO branches(id,company_id,branch_code,name) VALUES (?,?,?,?)",
+    "INSERT INTO branches(id,company_id,branch_code,name,created_at) VALUES (?,?,?,?,?)",
     [
-        ("br-main", "co-1", "MAIN", "Head Office"),
-        ("br-branch", "co-1", "SHOP-01", "Retail Shop"),
+        ("br-main", "co-1", "MAIN", "Head Office", "2026-01-01 00:00:00"),
+        ("br-branch", "co-1", "SHOP-01", "Retail Shop", "2026-02-01 00:00:00"),
     ],
 )
 migration = (ROOT / "schema" / "migrations" / "0012_branch_operations_metadata.sql").read_text(encoding="utf-8")
