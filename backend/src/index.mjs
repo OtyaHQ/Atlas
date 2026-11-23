@@ -33,7 +33,7 @@ const REQUIRED_TABLES = [
   "issued_receipts", "receipt_events",
 ];
 const REQUIRED_GUARDS = [
-  "companies_single_company_guard",
+  "companies_single_company_guard", "branches_one_active_primary_per_company", "branch_primary_status_guard",
   "trg_journal_post_balance_guard",
   "trg_journal_entry_update_posted_guard",
   "trg_journal_entry_delete_posted_guard",
@@ -464,6 +464,135 @@ async function createCompany(request, env, identity, body) {
   }
 }
 
+function normalizeBranchInput(body) {
+  const branchCode = clean(body?.branchCode, 16).toUpperCase();
+  const name = clean(body?.name, 100);
+  const address = clean(body?.address, 240) || null;
+  const district = clean(body?.district, 80) || null;
+  const townCouncil = clean(body?.townCouncil, 80) || null;
+  const locationLabel = clean(body?.locationLabel, 100) || null;
+  const publicPhone = clean(body?.publicPhone, 32) || null;
+  const timezone = clean(body?.timezone || "Africa/Kampala", 64);
+  const reason = clean(body?.reason, 300);
+  if (!/^[A-Z0-9][A-Z0-9_-]{1,15}$/.test(branchCode)) return { error: "invalid_branch_code" };
+  if (name.length < 2) return { error: "branch_name_required" };
+  if (publicPhone && !/^\+?[0-9(). -]{7,32}$/.test(publicPhone)) return { error: "invalid_public_phone" };
+  if (reason.length < 4) return { error: "reason_required" };
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: timezone }).format(new Date());
+  } catch {
+    return { error: "invalid_branch_timezone" };
+  }
+  return { value: { branchCode, name, address, district, townCouncil, locationLabel, publicPhone, timezone, reason } };
+}
+
+async function createBranch(request, env, identity, membership, body, requestId) {
+  if (!["OWNER", "ADMIN"].includes(membership.role_key)) {
+    return json({ error: "owner_or_admin_required", requestId }, 403, requestId);
+  }
+  const normalized = normalizeBranchInput(body);
+  if (normalized.error) return json({ error: normalized.error, requestId }, 400, requestId);
+  const input = normalized.value;
+  const idempotencyKey = clean(request.headers.get("idempotency-key"), 128);
+  if (!/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
+    return json({ error: "idempotency_key_required", requestId }, 400, requestId);
+  }
+  const fingerprint = await sha256(JSON.stringify(input));
+  const prior = await env.DB.prepare(
+    "SELECT request_fingerprint,response_status,response_body_json FROM idempotency_records WHERE company_id=?1 AND operation_scope='BRANCH_CREATE' AND idempotency_key=?2 LIMIT 1"
+  ).bind(membership.company_id, idempotencyKey).first();
+  if (prior) {
+    if (prior.request_fingerprint !== fingerprint) {
+      return json({ error: "idempotency_key_reused_with_different_request", requestId }, 409, requestId);
+    }
+    try {
+      return json({ ...JSON.parse(prior.response_body_json), idempotentReplay: true, requestId },
+        Number(prior.response_status) || 201, requestId);
+    } catch {
+      return json({ error: "idempotency_record_corrupt", requestId }, 500, requestId);
+    }
+  }
+
+  const existingPrimary = await env.DB.prepare(
+    "SELECT id FROM branches WHERE company_id=?1 AND status='ACTIVE' AND is_primary=1 LIMIT 1"
+  ).bind(membership.company_id).first();
+  const isPrimary = !existingPrimary;
+  const branchId = crypto.randomUUID();
+  const inventoryLocationId = crypto.randomUUID();
+  const retailLedgerId = crypto.randomUUID();
+  const agencyLedgerId = crypto.randomUUID();
+  const retailCashAccountId = crypto.randomUUID();
+  const agencyCashAccountId = crypto.randomUUID();
+  const inventoryCode = "BR-" + input.branchCode + "-MAIN";
+  const retailLedgerCode = "1000-" + input.branchCode + "-RET";
+  const agencyLedgerCode = "1000-" + input.branchCode + "-AGY";
+  const retailCashCode = "CASH-" + input.branchCode + "-RET";
+  const agencyCashCode = "CASH-" + input.branchCode + "-AGY";
+  const data = {
+    branch: {
+      id: branchId, branchCode: input.branchCode, name: input.name,
+      address: input.address, district: input.district, townCouncil: input.townCouncil,
+      locationLabel: input.locationLabel, publicPhone: input.publicPhone,
+      countryCode: "UG", timezone: input.timezone, status: "ACTIVE", isPrimary: isPrimary,
+    },
+    inventoryLocation: {
+      id: inventoryLocationId, code: inventoryCode, name: input.name + " main stock",
+    },
+    cashDrawers: [
+      { id: retailCashAccountId, accountCode: retailCashCode, name: input.name + " retail cash drawer", workArea: "RETAIL" },
+      { id: agencyCashAccountId, accountCode: agencyCashCode, name: input.name + " agency cash drawer", workArea: "MOBILE_MONEY" },
+    ],
+  };
+  const responseBody = { data };
+  const statements = [
+    env.DB.prepare(
+      "INSERT INTO branches (id,company_id,branch_code,name,address,district,town_council,location_label,public_phone,country_code,timezone,status,is_primary) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,'UG',?10,'ACTIVE',?11)"
+    ).bind(branchId, membership.company_id, input.branchCode, input.name, input.address,
+      input.district, input.townCouncil, input.locationLabel, input.publicPhone, input.timezone, isPrimary ? 1 : 0),
+    env.DB.prepare(
+      "INSERT INTO inventory_locations (id,company_id,branch_id,code,name,status) VALUES (?1,?2,?3,?4,?5,'ACTIVE')"
+    ).bind(inventoryLocationId, membership.company_id, branchId, inventoryCode, data.inventoryLocation.name),
+    env.DB.prepare(
+      "INSERT INTO ledger_accounts (id,company_id,account_code,name,account_type,normal_balance,currency,is_system,status) VALUES (?1,?2,?3,?4,'ASSET','DEBIT','UGX',1,'ACTIVE')"
+    ).bind(retailLedgerId, membership.company_id, retailLedgerCode, data.cashDrawers[0].name),
+    env.DB.prepare(
+      "INSERT INTO ledger_accounts (id,company_id,account_code,name,account_type,normal_balance,currency,is_system,status) VALUES (?1,?2,?3,?4,'ASSET','DEBIT','UGX',1,'ACTIVE')"
+    ).bind(agencyLedgerId, membership.company_id, agencyLedgerCode, data.cashDrawers[1].name),
+    env.DB.prepare(
+      "INSERT INTO cash_accounts (id,company_id,branch_id,ledger_account_id,account_type,provider_code,account_code,display_name,currency,status,work_area) VALUES (?1,?2,?3,?4,'CASH_DRAWER',NULL,?5,?6,'UGX','ACTIVE','RETAIL')"
+    ).bind(retailCashAccountId, membership.company_id, branchId, retailLedgerId, retailCashCode, data.cashDrawers[0].name),
+    env.DB.prepare(
+      "INSERT INTO cash_accounts (id,company_id,branch_id,ledger_account_id,account_type,provider_code,account_code,display_name,currency,status,work_area) VALUES (?1,?2,?3,?4,'CASH_DRAWER',NULL,?5,?6,'UGX','ACTIVE','MOBILE_MONEY')"
+    ).bind(agencyCashAccountId, membership.company_id, branchId, agencyLedgerId, agencyCashCode, data.cashDrawers[1].name),
+    env.DB.prepare(
+      "INSERT INTO audit_events (id,company_id,actor_id,action,entity_type,entity_id,reason,request_id,before_state_json,after_state_json) VALUES (?1,?2,?3,'BRANCH_CREATED','BRANCH',?4,?5,?6,NULL,?7)"
+    ).bind(crypto.randomUUID(), membership.company_id, identity.userId, branchId, input.reason, requestId, JSON.stringify(data)),
+    env.DB.prepare(
+      "INSERT INTO idempotency_records (id,company_id,operation_scope,idempotency_key,request_fingerprint,response_status,response_body_json,resource_type,resource_id) VALUES (?1,?2,'BRANCH_CREATE',?3,?4,201,?5,'BRANCH',?6)"
+    ).bind(crypto.randomUUID(), membership.company_id, idempotencyKey, fingerprint, JSON.stringify(responseBody), branchId),
+  ];
+  try {
+    await env.DB.batch(statements);
+    return json({ ...responseBody, requestId }, 201, requestId);
+  } catch (error) {
+    const message = String(error?.message || "");
+    if (message.includes("UNIQUE constraint failed")) {
+      const duplicate = await env.DB.prepare(
+        "SELECT request_fingerprint,response_status,response_body_json FROM idempotency_records WHERE company_id=?1 AND operation_scope='BRANCH_CREATE' AND idempotency_key=?2 LIMIT 1"
+      ).bind(membership.company_id, idempotencyKey).first();
+      if (duplicate?.request_fingerprint === fingerprint) {
+        try {
+          return json({ ...JSON.parse(duplicate.response_body_json), idempotentReplay: true, requestId },
+            Number(duplicate.response_status) || 201, requestId);
+        } catch {}
+      }
+      return json({ error: "branch_code_or_primary_branch_conflict", requestId }, 409, requestId);
+    }
+    console.error("[opoint] branch creation failed", { type: error?.name || "Error" });
+    return json({ error: "branch_creation_failed", requestId }, 500, requestId);
+  }
+}
+
 async function handle(request, env) {
   const url = new URL(request.url);
   const requestId = request.headers.get("cf-ray") || crypto.randomUUID();
@@ -478,7 +607,7 @@ async function handle(request, env) {
       const migrationNames = new Set((migrations.results || []).map(row => row.version));
       const missingTables = REQUIRED_TABLES.filter(name => !names.has(name));
       const missingGuards = REQUIRED_GUARDS.filter(name => !names.has(name));
-      const requiredMigrations = ["0001_opoint_core", "0002_operational_hardening", "0003_financial_integrity_guards", "0004_staff_work_assignments", "0005_enterprise_automation", "0006_message_capture_and_receipts", "0007_provider_operator_access", "0008_staff_invitations", "0009_cash_session_lifecycle", "0010_provider_float_integrity", "0011_single_company_guard"];
+      const requiredMigrations = ["0001_opoint_core", "0002_operational_hardening", "0003_financial_integrity_guards", "0004_staff_work_assignments", "0005_enterprise_automation", "0006_message_capture_and_receipts", "0007_provider_operator_access", "0008_staff_invitations", "0009_cash_session_lifecycle", "0010_provider_float_integrity", "0011_single_company_guard", "0012_branch_operations_metadata"];
       const missingMigrations = requiredMigrations.filter(name => !migrationNames.has(name));
       const ready = missingTables.length === 0 && missingGuards.length === 0 && missingMigrations.length === 0;
       return json({ service: "Opoint", status: ready ? "ready" : "schema_not_ready", schemaReady: ready, requestId }, ready ? 200 : 503, requestId);
@@ -577,6 +706,12 @@ async function handle(request, env) {
 
   // Branch discovery is company-scoped for privileged members and restricted
   // to the employee's default/explicitly assigned branches for everyone else.
+  if (request.method === "POST" && url.pathname === "/v1/branches") {
+    const parsed = await readJson(request, 8_192);
+    if (parsed.error) return json({ error: parsed.error, requestId }, parsed.status, requestId);
+    return createBranch(request, env, identity, membership, parsed.value, requestId);
+  }
+
   if (request.method === "GET" && url.pathname === "/v1/branches") {
     const rows = privileged
       ? await env.DB.prepare(
