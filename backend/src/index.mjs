@@ -33,6 +33,7 @@ const REQUIRED_TABLES = [
   "issued_receipts", "receipt_events",
 ];
 const REQUIRED_GUARDS = [
+  "companies_single_company_guard",
   "trg_journal_post_balance_guard",
   "trg_journal_entry_update_posted_guard",
   "trg_journal_entry_delete_posted_guard",
@@ -407,6 +408,9 @@ async function createCompany(request, env, identity, body) {
     catch { return json({ error: "idempotency_record_corrupt" }, 500); }
   }
 
+  const existingCompany = await env.DB.prepare("SELECT id FROM companies LIMIT 1").first();
+  if (existingCompany) return json({ error: "company_already_provisioned" }, 409);
+
   const companyId = crypto.randomUUID();
   const branchId = crypto.randomUUID();
   const ownerMembershipId = crypto.randomUUID();
@@ -467,14 +471,14 @@ async function handle(request, env) {
   if (request.method === "GET" && url.pathname === "/health") {
     try {
       const [objects, migrations] = await Promise.all([
-        env.DB.prepare("SELECT name, type FROM sqlite_master WHERE type IN ('table','trigger','view') AND name NOT LIKE 'sqlite_%'").all(),
+        env.DB.prepare("SELECT name, type FROM sqlite_master WHERE type IN ('table','index','trigger','view') AND name NOT LIKE 'sqlite_%'").all(),
         env.DB.prepare("SELECT version FROM opoint_schema_migrations ORDER BY version").all(),
       ]);
       const names = new Set((objects.results || []).map(row => row.name));
       const migrationNames = new Set((migrations.results || []).map(row => row.version));
       const missingTables = REQUIRED_TABLES.filter(name => !names.has(name));
       const missingGuards = REQUIRED_GUARDS.filter(name => !names.has(name));
-      const requiredMigrations = ["0001_opoint_core", "0002_operational_hardening", "0003_financial_integrity_guards", "0004_staff_work_assignments", "0005_enterprise_automation", "0006_message_capture_and_receipts", "0007_provider_operator_access", "0008_staff_invitations", "0009_cash_session_lifecycle", "0010_provider_float_integrity"];
+      const requiredMigrations = ["0001_opoint_core", "0002_operational_hardening", "0003_financial_integrity_guards", "0004_staff_work_assignments", "0005_enterprise_automation", "0006_message_capture_and_receipts", "0007_provider_operator_access", "0008_staff_invitations", "0009_cash_session_lifecycle", "0010_provider_float_integrity", "0011_single_company_guard"];
       const missingMigrations = requiredMigrations.filter(name => !migrationNames.has(name));
       const ready = missingTables.length === 0 && missingGuards.length === 0 && missingMigrations.length === 0;
       return json({ service: "Opoint", status: ready ? "ready" : "schema_not_ready", schemaReady: ready, requestId }, ready ? 200 : 503, requestId);
