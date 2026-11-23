@@ -17,7 +17,7 @@ class BranchMemoryD1 {
       values: [],
       bind(...values) { this.values = [...values]; return this; },
       first: async () => {
-        this.calls.push({ kind: "first", sql, values: [...this.values] });
+        this.calls.push({ kind: "first", sql, values: [...statement.values] });
         if (sql.includes("FROM staff_memberships sm JOIN companies c")) {
           return {
             membership_id: "membership-1",
@@ -31,7 +31,7 @@ class BranchMemoryD1 {
           };
         }
         if (sql.includes("FROM idempotency_records") && sql.includes("BRANCH_CREATE")) {
-          return this.idempotency.get(this.values[1]) || null;
+          return this.idempotency.get(statement.values[1]) || null;
         }
         if (sql.includes("FROM branches") && sql.includes("is_primary=1")) {
           return this.primaryBranch;
