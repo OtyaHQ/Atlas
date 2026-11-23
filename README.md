@@ -34,6 +34,10 @@ See [Opoint brand usage](docs/BRANDING.md) for the approved Otya master artwork,
 
 Provider integrations are independent and must not be conflated: Quickteller Business and InterSwitch Marketplace Routing are separate products. MTN MoMo, Airtel Money and EFRIS also require their own credentials, contracts, environment configuration and approval.
 
+**Operating standard:** [Agency, retail, tills, provider integrations, reconciliation and controls](docs/AGENCY_RETAIL_PROVIDER_OPERATING_MODEL.md).
+
+**Implementation gaps:** [Product gap register, release blockers and delivery roadmap](docs/PRODUCT_GAP_REGISTER_AND_IMPLEMENTATION_ROADMAP.md).
+
 ## Technology ownership
 
 | Capability | Primary owner |
