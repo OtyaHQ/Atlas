@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import worker, { isUGXAmount, normalizeCompanyName, normalizeSlug, maskPhone, maskEmail, parseProductInput, REQUIRED_TABLES, REQUIRED_GUARDS } from "../src/index.mjs";
 
 test("company name and slug normalization are bounded and stable", () => {
@@ -49,4 +50,9 @@ test("readiness checks include the operational tables exposed by the API", () =>
   for (const table of ["customers", "suppliers", "stock_movements", "cash_sessions", "purchase_orders", "business_expenses", "reconciliation_sessions", "agency_operations"]) {
     assert.ok(REQUIRED_TABLES.includes(table), table);
   }
+});
+
+test("production Worker manifest keeps Cloudflare Issues enabled across deploys", () => {
+  const config = readFileSync(new URL("../../wrangler.toml", import.meta.url), "utf8");
+  assert.match(config, /^\\[observability\\.issues\\]\\nenabled = true$/m);
 });
