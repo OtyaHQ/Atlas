@@ -104,7 +104,7 @@ jobs:
           import { readFileSync } from "node:fs";
 
           const config = readFileSync("wrangler.toml", "utf8");
-          const databaseId = config.match(/^database_id\\s*=\\s*"([^"]+)"\\s*$/m)?.[1];
+          const databaseId = config.match(/^database_id\s*=\s*"([^"]+)"\s*$/m)?.[1];
           if (!databaseId) {
             process.stderr.write("Could not resolve the production Opoint D1 database from wrangler.toml.\\n");
             process.exit(1);
