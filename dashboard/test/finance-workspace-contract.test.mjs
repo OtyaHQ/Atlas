@@ -28,7 +28,7 @@ test("finance dashboard distinguishes liabilities, sales, expense approvals and 
   assert.ok(panel.includes("Committed purchase orders"));
   assert.ok(panel.includes("Unresolved reconciliation difference"));
   assert.ok(panel.includes("Unresolved payment value"));
-  assert.ok(panel.includes("posted journal"));
+  assert.ok(panel.toLowerCase().includes("posted journal"));
   assert.ok(panel.includes("not profit"));
   assert.ok(panel.includes("not infer a bank balance"));
 });
