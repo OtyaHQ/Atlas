@@ -84,6 +84,17 @@ class _OpointAppState extends State<OpointApp> {
     return session;
   }
 
+  Future<OpointSession> _acceptInvitation(String token) async {
+    final session = await _authRepository.acceptInvitation(token);
+    if (mounted) {
+      setState(() {
+        _session = session;
+        _authError = null;
+      });
+    }
+    return session;
+  }
+
   Future<void> _signOut() async {
     await _authRepository.signOut();
     if (!mounted) return;
@@ -115,6 +126,7 @@ class _OpointAppState extends State<OpointApp> {
     return WorkspaceAccessGate(
       session: session,
       onSignOut: _signOut,
+      onAcceptInvitation: _acceptInvitation,
     );
   }
 
