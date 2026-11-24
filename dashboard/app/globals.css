@@ -199,3 +199,7 @@ td strong { color:var(--ink); font-weight:650; }
 /* People operations input and employment lifecycle */
 .compact-input { min-width: 132px; max-width: 164px; padding: 7px 8px; font-size: 11px; }
 .hr-change-reason { margin-top: 4px; }
+
+/* Finance reporting cards */
+.finance-secondary { margin-top: 12px; }
+.finance-secondary .stat { min-width: 0; }
