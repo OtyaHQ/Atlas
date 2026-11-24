@@ -711,7 +711,7 @@ export default function WorkforcePortal() {
                 <button className={"tab " + (tab === "assignments" ? "active" : "")} onClick={() => setTab("assignments")} role="tab" aria-selected={tab === "assignments"}>Work assignments</button>
                 {canViewGovernance ? <button className={"tab " + (tab === "governance" ? "active" : "")} onClick={() => setTab("governance")} role="tab" aria-selected={tab === "governance"}>Governance & compliance</button> : null}
               </div>
-              {tab === "governance" && canViewGovernance ? <CompanyGovernancePanel companyId={activeMembership.company_id} role={activeMembership.role_key} /> : null}
+              {tab === "governance" && canViewGovernance ? <CompanyGovernancePanel companyId={activeMembership.company_id} role={activeMembership.role_key} userId={identity.userId} /> : null}
 
               {tab === "staff" ? (
                 <section className="panel">
