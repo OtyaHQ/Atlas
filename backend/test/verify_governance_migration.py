@@ -18,7 +18,7 @@ migration_paths = [
 migration_path = ROOT / "schema" / "migrations" / "0013_company_governance_compliance.sql"
 migration = migration_path.read_text(encoding="utf-8")
 ddl = migration.split("-- Checksum covers the DDL above and excludes this migration-ledger insert.")[0]
-expected_checksum = "62c453af1f6af0a21b88af3b1c524ba6d58186ab715e13cbf8e3eed711453259"
+expected_checksum = "edc0866e5e7db5c455a48b9572cfd37c72e03f97c0d731f5672f8ab371489687"
 assert hashlib.sha256(ddl.encode("utf-8")).hexdigest() == expected_checksum
 
 db = sqlite3.connect(":memory:")
