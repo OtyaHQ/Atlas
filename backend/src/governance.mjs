@@ -268,16 +268,18 @@ export async function handleGovernanceRoutes(request, env, identity, membership,
     if (changedFields.length === 0) return json({ data: current, unchanged: true, requestId }, 200, requestId);
     const profileId = current?.id ?? crypto.randomUUID();
     const placeholders = columns.map((_, index) => "?" + (index + 3)).join(",");
+    const actorPlaceholder = "?" + String(columns.length + 3);
     const updates = columns.map(key => key + "=excluded." + key).join(",");
-    const statement = env.DB.prepare(
-      "INSERT INTO company_legal_profiles (id,company_id," + columns.join(",") + ",updated_by) VALUES (?1,?2," + placeholders + ",?n) ON CONFLICT(company_id) DO UPDATE SET " + updates + ",updated_by=?n,updated_at=CURRENT_TIMESTAMP",
-    );
+    const insertSql =
+      "INSERT INTO company_legal_profiles (id,company_id," + columns.join(",") + ",updated_by) VALUES (?1,?2," +
+      placeholders + "," + actorPlaceholder + ") ON CONFLICT(company_id) DO UPDATE SET " +
+      updates + ",updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP";
     // Bind values explicitly without ever accepting company_id or actor_id from the caller.
     const values = [profileId, companyId, ...columns.map(key => value[key]), actorId];
-    const sql = statement.bind(...values);
+    const statement = env.DB.prepare(insertSql).bind(...values);
     try {
       await env.DB.batch([
-        sql,
+        statement,
         env.DB.prepare(
           "INSERT INTO company_legal_profile_events (id,company_id,actor_id,event_type,changed_fields_json,request_id) VALUES (?1,?2,?3,?4,?5,?6)",
         ).bind(crypto.randomUUID(), companyId, actorId, current ? "PROFILE_UPDATED" : "PROFILE_CREATED", JSON.stringify(changedFields), requestId),
