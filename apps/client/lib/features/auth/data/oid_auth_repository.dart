@@ -384,8 +384,7 @@ class OidAuthRepository implements OpointSessionRepository {
       }
 
       if (verifyResponse.statusCode == 401 ||
-          verifyResponse.statusCode == 403 ||
-          verifyData['ok'] != true) {
+          verifyResponse.statusCode == 403) {
         await _tokenStore.clear();
         return null;
       }
@@ -395,6 +394,10 @@ class OidAuthRepository implements OpointSessionRepository {
           'Could not verify the saved Otya ID session.',
           code: 'session_verification_unavailable',
         );
+      }
+      if (verifyData['ok'] != true) {
+        await _tokenStore.clear();
+        return null;
       }
       identity = verifyData;
     } on OpointAuthException {
