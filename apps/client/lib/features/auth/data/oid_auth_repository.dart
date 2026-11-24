@@ -152,11 +152,10 @@ class OpointAuthException implements Exception {
 
 class OidAuthRepository implements OpointSessionRepository {
   OidAuthRepository({
-    required SessionTokenStore tokenStore,
+    required this._tokenStore,
     http.Client? client,
     this.apiBase = 'https://api.otya.site/v1',
-  })  : _tokenStore = tokenStore,
-        _client = client ?? http.Client();
+  }) : _client = client ?? http.Client();
 
   final SessionTokenStore _tokenStore;
   final http.Client _client;
