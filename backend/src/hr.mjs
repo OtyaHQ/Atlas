@@ -364,6 +364,7 @@ export async function handleHrRoutes(request, env, identity, membership, url, re
       return json({ error: "employee_assignment_fields_invalid", requestId }, 400, requestId);
     }
     if (endsAt && endsAt < startsAt) return json({ error: "assignment_end_before_start", requestId }, 400, requestId);
+    if (endsAt && new Date(endsAt).getTime() <= Date.now()) return json({ error: "active_assignment_end_must_be_future", requestId }, 400, requestId);
     if (new Date(startsAt).getTime() > Date.now()) return json({ error: "future_assignments_not_yet_supported", requestId }, 400, requestId);
     const employee = await env.DB.prepare(
       "SELECT ep.id,ep.employment_status,sm.status AS membership_status FROM employee_profiles ep JOIN staff_memberships sm ON sm.company_id=ep.company_id AND sm.id=ep.staff_membership_id WHERE ep.company_id=?1 AND ep.id=?2 LIMIT 1",
@@ -427,7 +428,9 @@ export async function handleHrRoutes(request, env, identity, membership, url, re
         return json({ error: "active_employment_and_membership_required", requestId }, 409, requestId);
       }
     }
-    const endAt = status === "ENDED" ? (current.ends_at || new Date().toISOString()) : current.ends_at;
+    const endAt = status === "ACTIVE" ? null
+      : status === "ENDED" ? new Date().toISOString()
+      : current.ends_at;
     const before = { status: current.status, endsAt: current.ends_at };
     const after = { status, endsAt: endAt };
     try {
