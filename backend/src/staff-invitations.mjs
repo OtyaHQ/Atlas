@@ -666,12 +666,12 @@ export async function dispatchOpointStaffAccountOutbox(env, limit = 20) {
   if (!env?.DB?.prepare || !env?.OID?.fetch) return;
   try {
     const pending = await env.DB.prepare(
-      "SELECT id,company_id,payload_json,status,attempts FROM outbox_events WHERE event_type='STAFF_ACCOUNT_EMAIL' AND status IN ('PENDING','FAILED') AND attempts<3 AND available_at<=CURRENT_TIMESTAMP ORDER BY created_at ASC LIMIT ?"
+      "SELECT id,company_id,payload_json,status,attempts FROM outbox_events WHERE event_type='STAFF_ACCOUNT_EMAIL' AND status IN ('PENDING','FAILED','PROCESSING') AND attempts<3 AND available_at<=CURRENT_TIMESTAMP ORDER BY created_at ASC LIMIT ?"
     ).bind(Math.max(1, Math.min(50, Number(limit) || 20))).all();
 
     for (const item of pending.results || []) {
       const claim = await env.DB.prepare(
-        "UPDATE outbox_events SET status='PROCESSING',attempts=attempts+1 WHERE id=? AND status=? AND attempts=?"
+        "UPDATE outbox_events SET status='PROCESSING',attempts=attempts+1,available_at=datetime('now','+10 minutes') WHERE id=? AND status=? AND attempts=?"
       ).bind(item.id, item.status, item.attempts).run();
       if (Number(claim.meta?.changes || 0) !== 1) continue;
 
