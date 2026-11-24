@@ -4,13 +4,13 @@
 
 The Opoint staff and management workspace uses https://opoint.otya.site. The corporate Otya website remains https://otya.site. Public Opoint physical-shop information stays on https://otya.site/shop; the existing /opoint redirect to /shop must not be repurposed.
 
-The Flutter app is built from apps/client for Android and Web. The Web build is served on the OPoint application hostname only after the OPoint asset bundle, OEnd browser BFF, OID session flow and staging checks are complete. Do not attach the public hostname to the existing Worker until the Worker can safely serve the app and route its browser requests.
+The Flutter app is built from apps/client for Android and Web. Android OID email/password sign-in is wired to `api.otya.site/v1/auth`; tokens are held in Android Keystore-backed secure storage. The client then loads active and pending memberships from `api.otya.site/v1/opoint/me*`. The Web build currently displays a secure-session pending screen. It must not persist access or refresh tokens in browser storage; enable sign-in only after the OEnd host-only BFF and CSRF/Origin checks are deployed and tested. Do not attach the public hostname until the static asset route, browser BFF and staging checks are complete.
 
 ## User and company access
 
 OID authenticates a person. OPoint decides whether that person belongs to a company, which branches they can access, what their role permits and whether they may perform a financial action.
 
-A person can hold an Otya ID and still have no OPoint company membership. In that case the app must show a safe invitation/onboarding screen and no business data. Company IDs, branch IDs, role claims and permissions supplied by the client are never trusted without server-side resolution.
+A person can hold an Otya ID and still have no OPoint company membership. The Android client now shows a safe no-company or pending-membership screen in that case and no business data. An invitation still requires a verified account email match and owner/admin activation. Company IDs, branch IDs, role claims and permissions supplied by the client are never trusted without server-side resolution.
 
 Do not use Cloudflare Access for the general OPoint workspace because OPoint serves staff of external customer companies. Cloudflare Access is reserved for internal owner/admin surfaces.
 
@@ -24,7 +24,7 @@ Do not use Cloudflare Access for the general OPoint workspace because OPoint ser
 - Keep API responses and authenticated HTML private/no-store. Never let shared CDN caching serve company responses.
 - Clear session cookies on logout, revocation, company security lock or confirmed credential compromise.
 
-The existing OEnd OPoint browser BFF is the starting implementation reference. Host-specific login, refresh and cookie compatibility must be tested before changing its current Domain=.otya.site behavior.
+The existing OEnd OPoint browser BFF is only a starting implementation reference. It currently uses a broad `.otya.site` cookie domain; do not reuse that cookie scope on `opoint.otya.site`. Implement and test a host-only `__Host-` session with login, refresh, logout/revocation, CSRF and exact Origin validation before enabling Flutter Web sign-in.
 
 ## Financial and offline safety
 
