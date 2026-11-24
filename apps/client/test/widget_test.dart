@@ -26,6 +26,16 @@ class FakeAuthRepository implements OpointSessionRepository {
   Future<OpointSession> acceptInvitation(String token) async => session!;
 
   @override
+  Future<void> requestPasswordReset({required String email}) async {}
+
+  @override
+  Future<void> resetPassword({
+    required String email,
+    required String otp,
+    required String newPassword,
+  }) async {}
+
+  @override
   Future<void> signOut() async {}
 }
 
