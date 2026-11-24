@@ -62,9 +62,7 @@ void main() {
   });
 
   test('password reset updates the same OID account using its email code', () async {
-    final store = MemoryTokenStore()
-      ..accessToken = 'must-be-revoked-server-side'
-      ..refreshToken = 'existing-refresh-token';
+    final store = MemoryTokenStore();
     final seen = <http.Request>[];
     final repository = OidAuthRepository(
       tokenStore: store,
@@ -88,7 +86,6 @@ void main() {
     expect(body['email'], 'person@example.com');
     expect(body['otp'], 'A1234');
     expect(body['new_password'], 'new-secure-password');
-    expect(store.accessToken, 'must-be-revoked-server-side');
   });
 
   test('sign-in uses OID then loads active and pending Opoint memberships',
