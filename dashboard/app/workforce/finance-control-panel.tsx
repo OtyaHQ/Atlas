@@ -80,7 +80,7 @@ export default function FinanceControlPanel({companyId}:{companyId:string}){
     <section className="panel">
       <div className="panel-head"><div><h2>Financial control exceptions</h2><p>Use these counts to identify records needing review. They are not a substitute for bank statements or monthly close.</p></div><ClipboardCheck size={18}/></div>
       <div className="grid-4">
-        <div className="stat"><div className="stat-label">Draft journal entries</div><div className="stat-value">{overview?.journals.drafts??"—"}</div><div className="stat-foot">{overview?.journals.posted??0} posted</div></div>
+        <div className="stat"><div className="stat-label">Draft journal entries</div><div className="stat-foot">Posted journal controls</div><div className="stat-value">{overview?.journals.drafts??"—"}</div><div className="stat-foot">{overview?.journals.posted??0} posted</div></div>
         <div className="stat"><div className="stat-label">Posted journal imbalance</div><div className="stat-value">{overview?.journals.unbalancedPosted??"—"}</div><div className="stat-foot">Expected zero</div></div>
         <div className="stat"><div className="stat-label">Open or disputed cash sessions</div><div className="stat-value">{overview?.cashSessions.openOrDisputed??"—"}</div><div className="stat-foot">{amount(overview?.cashSessions.pendingCashDifferenceUGX)} submitted/disputed difference</div></div>
         <div className="stat"><div className="stat-label">Blocked suppliers</div><div className="stat-value">{overview?.suppliers.blocked??"—"}</div><div className="stat-foot">{overview?.suppliers.active??0} active suppliers</div></div>
