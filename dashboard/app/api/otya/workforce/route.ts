@@ -59,6 +59,7 @@ async function forwardGet(request: Request): Promise<Response> {
     "governance-documents": "/v1/governance/documents",
     "compliance-templates": "/v1/governance/obligation-templates",
     "compliance-obligations": "/v1/governance/obligations",
+    "obligation-events": "/v1/governance/obligations",
   };
   const path = routes[view];
   if (!path) return jsonResponse({ error: "unsupported_workforce_view" }, 400);
