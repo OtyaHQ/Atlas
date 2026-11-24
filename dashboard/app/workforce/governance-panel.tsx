@@ -140,9 +140,11 @@ function badge(status?: string): string {
 export default function CompanyGovernancePanel({
   companyId,
   role,
+  userId,
 }: {
   companyId: string;
   role: string;
+  userId: string;
 }) {
   const canWrite = role === "OWNER" || role === "ADMIN";
   const canFile = canWrite || role === "ACCOUNTANT";
@@ -174,6 +176,8 @@ export default function CompanyGovernancePanel({
   const [obligationDueOn, setObligationDueOn] = useState("");
   const [obligationRecurrence, setObligationRecurrence] = useState("ONCE");
   const [obligationNotes, setObligationNotes] = useState("");
+  const [obligationSourceUrl, setObligationSourceUrl] = useState("");
+  const [evidenceSelections, setEvidenceSelections] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -237,6 +241,7 @@ export default function CompanyGovernancePanel({
     setObligationDueOn(selected.dueOn ?? "");
     setObligationRecurrence(selected.recurrence);
     setObligationNotes(selected.applicabilityNote);
+    setObligationSourceUrl(selected.sourceUrl ?? "");
   }
 
   async function saveLegalProfile(event: FormEvent) {
@@ -325,11 +330,12 @@ export default function CompanyGovernancePanel({
         applicabilityStatus: "UNVERIFIED",
         dueOn: obligationDueOn || null,
         recurrence: obligationRecurrence,
+        officialSourceUrl: obligationSourceUrl,
         notes: obligationNotes,
         reason,
       });
       setNotice("Compliance obligation added for applicability review. It has not been assumed to apply.");
-      setSelectedTemplate(""); setObligationCode(""); setObligationTitle(""); setObligationAuthority(""); setObligationDueOn(""); setObligationNotes("");
+      setSelectedTemplate(""); setObligationCode(""); setObligationTitle(""); setObligationAuthority(""); setObligationDueOn(""); setObligationNotes(""); setObligationSourceUrl("");
       await load();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "obligation_create_failed");
@@ -411,6 +417,7 @@ export default function CompanyGovernancePanel({
             <div className="field"><label htmlFor="obligationCategory">Category</label><select className="input" id="obligationCategory" value={obligationCategory} onChange={e => setObligationCategory(e.target.value)}>{["CORPORATE","TAX","DATA_PROTECTION","EMPLOYMENT","LICENSING","FINANCIAL","OTHER"].map(value => <option key={value}>{value}</option>)}</select></div>
             <div className="field"><label htmlFor="obligationDueOn">Due date (optional)</label><input className="input" id="obligationDueOn" type="date" value={obligationDueOn} onChange={e => setObligationDueOn(e.target.value)} /></div>
             <div className="field"><label htmlFor="obligationRecurrence">Recurrence</label><select className="input" id="obligationRecurrence" value={obligationRecurrence} onChange={e => setObligationRecurrence(e.target.value)}>{["ONCE","MONTHLY","QUARTERLY","ANNUAL","OTHER"].map(value => <option key={value}>{value}</option>)}</select></div>
+            <div className="field full-width"><label htmlFor="obligationSourceUrl">Official source URL (HTTPS only)</label><input className="input" id="obligationSourceUrl" value={obligationSourceUrl} onChange={e => setObligationSourceUrl(e.target.value)} maxLength={500} /></div>
             <div className="field full-width"><label htmlFor="obligationNotes">Applicability / research note</label><textarea className="input" id="obligationNotes" value={obligationNotes} onChange={e => setObligationNotes(e.target.value)} maxLength={1000} rows={3} /></div>
             <div className="form-action"><button className="button primary" type="submit" disabled={busy || existingCodes.has(obligationCode)}><Plus size={14} /> Add for review</button></div>
           </form>
@@ -428,6 +435,24 @@ export default function CompanyGovernancePanel({
                   <td>{dateLabel(item.due_on)}</td>
                   <td>
                     {item.evidence_document_id ? <small>Evidence linked</small> : <small>Evidence required to file</small>}
+                    {canFile && verifiedDocuments.length ? (
+                      <div className="action-row">
+                        <select
+                          className="input"
+                          aria-label={"Verified evidence for " + item.obligation_code}
+                          value={evidenceSelections[item.id] ?? item.evidence_document_id ?? ""}
+                          onChange={event => setEvidenceSelections(previous => ({ ...previous, [item.id]: event.target.value }))}
+                        >
+                          <option value="">Choose verified evidence</option>
+                          {verifiedDocuments.map(document => <option key={document.id} value={document.id}>{document.document_type} · {document.title}</option>)}
+                        </select>
+                        <button
+                          className="button small"
+                          disabled={busy || !evidenceSelections[item.id] || evidenceSelections[item.id] === item.evidence_document_id}
+                          onClick={() => void updateObligation(item,{evidenceDocumentId:evidenceSelections[item.id]},"Verified evidence linked to the obligation.")}
+                        >Attach</button>
+                      </div>
+                    ) : null}
                     <div className="action-row">
                       {item.workflow_status === "OPEN" || item.workflow_status === "FAILED" ? <button className="button small" disabled={busy || !canFile} onClick={() => void updateObligation(item,{workflowStatus:"IN_PROGRESS"},"Obligation moved to in progress.")}>Start</button> : null}
                       {canWrite && item.applicability_status === "UNVERIFIED" ? <>
@@ -474,7 +499,7 @@ export default function CompanyGovernancePanel({
                   <td><span className={badge(item.verification_status)}>{item.verification_status}</span></td>
                   <td>{item.verified_by ? "Reviewed" : "Not reviewed"}</td>
                   <td>{canVerify && item.verification_status === "UNVERIFIED" ? (
-                    item.uploaded_by === undefined ? "—" :
+                    item.uploaded_by === userId ? <small>Independent review required; you uploaded this file.</small> :
                     <div className="action-row">
                       <button className="button small primary" disabled={busy} onClick={() => void verifyDocument(item,"VERIFIED")}><FileCheck2 size={12} /> Verify</button>
                       <button className="button small danger" disabled={busy} onClick={() => void verifyDocument(item,"REJECTED")}>Reject</button>
