@@ -7,7 +7,7 @@ const index = readFileSync(new URL("../src/index.mjs", import.meta.url), "utf8")
 
 test("finance reporting is read-only and restricted to company finance roles", () => {
   assert.ok(source.includes('const FINANCE_ROLES = new Set(["OWNER", "ADMIN", "ACCOUNTANT", "AUDITOR"])'));
-  assert.ok(source.includes("request.method === \\"GET\\""));
+  assert.ok(source.includes('request.method === "GET"'));
   assert.ok(source.includes("finance_read_access_denied"));
   assert.ok(index.includes("handleFinanceRoutes(request, env, identity, membership, url, requestId)"));
 });
