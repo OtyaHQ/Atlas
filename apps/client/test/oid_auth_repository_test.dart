@@ -123,6 +123,43 @@ void main() {
     ]);
   });
 
+  test('legacy 2IS Otya IDs remain accepted during the transition', () async {
+    final store = MemoryTokenStore();
+    final client = MockClient((request) async {
+      if (request.url.path == '/v1/auth/login') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['identifier'], '2IS12345678');
+        return jsonResponse({
+          'ok': true,
+          'access_token': 'legacy-access',
+          'refresh_token': 'legacy-refresh',
+          'user': {
+            'id': 'existing-identity',
+            'otya_id': '2IS12345678',
+            'email': 'existing@example.com',
+            'is_verified': true,
+          },
+        }, 200);
+      }
+      if (request.url.path == '/v1/opoint/me') {
+        return jsonResponse({'data': {'memberships': []}}, 200);
+      }
+      if (request.url.path == '/v1/opoint/me/pending-memberships') {
+        return jsonResponse({'data': []}, 200);
+      }
+      return jsonResponse({'error': 'unexpected_route'}, 404);
+    });
+    final repository = OidAuthRepository(tokenStore: store, client: client);
+
+    final session = await repository.signIn(
+      identifier: ' 2is12345678 ',
+      password: 'existing-password',
+    );
+
+    expect(session.userId, 'existing-identity');
+    expect(store.accessToken, 'legacy-access');
+  });
+
   test('invitation redemption requires an exact token and reloads pending membership', () async {
     final store = MemoryTokenStore()
       ..accessToken = 'saved-access'
