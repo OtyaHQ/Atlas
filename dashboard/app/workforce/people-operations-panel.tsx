@@ -120,7 +120,7 @@ export default function PeopleOperationsPanel({companyId,reason,onReasonChange}:
     setBusy(true);setError("");setNotice("");
     try{
       await post(companyId,"update-employee",{employeeId:employee.id,employmentStatus:nextStatus,...(nextStatus==="ACTIVE"?{hireDate:effectiveHireDate}:{}),...(nextStatus==="TERMINATED"?{endDate:new Date().toISOString().slice(0,10)}:{}),reason});
-      setNotice(nextStatus==="TERMINATED"?"Employment terminated and membership access revoked.":nextStatus==="ON_LEAVE"?"Leave recorded; HR assignments are suspended and account access remains separate.":nextStatus==="SUSPENDED"?"Employment and Opoint membership suspended.":"Employment status updated. Review membership access and assignments separately.");
+      setNotice(nextStatus==="TERMINATED"?"Employment terminated; Opoint membership and assignments were revoked.":nextStatus==="ON_LEAVE"?"Leave recorded; HR assignments are suspended and account access remains separate.":nextStatus==="SUSPENDED"?"Employment and Opoint membership suspended.":"Employment status updated. Review membership access and assignments separately.");
       await load();await loadSelected(employee.id);
     }catch(err){setError(err instanceof Error?err.message:"employment_status_update_failed");}
     finally{setBusy(false);}
