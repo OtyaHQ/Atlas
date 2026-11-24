@@ -15,6 +15,7 @@ import {
   handleStaffMembershipStatusManagement,
 } from "./staff-invitations.mjs";
 import { handleRetailWriteRoutes } from "./retail-operations.mjs";
+import { handleGovernanceRoutes } from "./governance.mjs";
 
 const REQUIRED_TABLES = [
   "companies", "branches", "staff_memberships", "company_creation_requests", "idempotency_records",
@@ -31,6 +32,8 @@ const REQUIRED_TABLES = [
   "provider_balance_observations", "capture_records", "capture_extractions", "provider_statement_imports",
   "provider_transaction_records", "provider_statement_rows", "provider_message_captures",
   "issued_receipts", "receipt_events",
+  "governance_documents", "company_legal_profiles", "company_legal_profile_events",
+  "compliance_obligations", "compliance_obligation_events", "governance_document_events",
 ];
 const REQUIRED_GUARDS = [
   "companies_single_company_guard", "branches_one_active_primary_per_company", "branch_primary_status_guard",
@@ -83,6 +86,14 @@ const REQUIRED_GUARDS = [
   "provider_outlet_float_account_guard", "provider_outlet_float_account_update_guard",
   "agency_operation_manual_operator_guard", "agency_operation_cash_session_balance",
   "provider_float_nonnegative_balance_guard",
+  "company_legal_profile_events_no_update", "company_legal_profile_events_no_delete",
+  "company_legal_profile_evidence_guard_insert", "company_legal_profile_evidence_guard_update",
+  "governance_document_file_company_guard_insert", "governance_document_file_company_guard_update",
+  "governance_document_independent_reviewer_guard", "governance_document_verification_guard",
+  "governance_document_events_no_update", "governance_document_events_no_delete",
+  "compliance_responsible_membership_guard_insert", "compliance_responsible_membership_guard_update",
+  "compliance_obligation_events_no_update", "compliance_obligation_events_no_delete",
+  "compliance_filed_obligation_guard_insert", "compliance_filed_obligation_guard",
 ];
 
 const json = (body, status = 200, requestId = undefined) => new Response(JSON.stringify(body), {
@@ -607,7 +618,7 @@ async function handle(request, env) {
       const migrationNames = new Set((migrations.results || []).map(row => row.version));
       const missingTables = REQUIRED_TABLES.filter(name => !names.has(name));
       const missingGuards = REQUIRED_GUARDS.filter(name => !names.has(name));
-      const requiredMigrations = ["0001_opoint_core", "0002_operational_hardening", "0003_financial_integrity_guards", "0004_staff_work_assignments", "0005_enterprise_automation", "0006_message_capture_and_receipts", "0007_provider_operator_access", "0008_staff_invitations", "0009_cash_session_lifecycle", "0010_provider_float_integrity", "0011_single_company_guard", "0012_branch_operations_metadata"];
+      const requiredMigrations = ["0001_opoint_core", "0002_operational_hardening", "0003_financial_integrity_guards", "0004_staff_work_assignments", "0005_enterprise_automation", "0006_message_capture_and_receipts", "0007_provider_operator_access", "0008_staff_invitations", "0009_cash_session_lifecycle", "0010_provider_float_integrity", "0011_single_company_guard", "0012_branch_operations_metadata", "0013_company_governance_compliance"];
       const missingMigrations = requiredMigrations.filter(name => !migrationNames.has(name));
       const ready = missingTables.length === 0 && missingGuards.length === 0 && missingMigrations.length === 0;
       return json({ service: "Opoint", status: ready ? "ready" : "schema_not_ready", schemaReady: ready, requestId }, ready ? 200 : 503, requestId);
@@ -683,6 +694,8 @@ async function handle(request, env) {
   if (providerOperatorResponse) return providerOperatorResponse;
   const assignmentResponse = await handleWorkAssignmentRoutes(request, env, identity, membership, url, requestId);
   if (assignmentResponse) return assignmentResponse;
+  const governanceResponse = await handleGovernanceRoutes(request, env, identity, membership, url, requestId);
+  if (governanceResponse) return governanceResponse;
 
   const privileged = canManageWorkAssignments(membership.role_key);
   // Workforce directory: management-only. Return business contact and employment metadata,
