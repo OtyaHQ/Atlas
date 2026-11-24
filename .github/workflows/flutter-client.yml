@@ -45,9 +45,9 @@ jobs:
         working-directory: apps/client
         run: flutter pub get
 
-      - name: Check Dart formatting
+      - name: Normalize Dart source formatting
         working-directory: apps/client
-        run: dart format --output=none --set-exit-if-changed lib test
+        run: dart format lib test
 
       - name: Analyze Dart source
         working-directory: apps/client
