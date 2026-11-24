@@ -168,6 +168,11 @@ function normaliseLegalProfile(body, current) {
   for (const field of ["incorporation_document_id", "ura_document_id", "pdpo_document_id"]) {
     if (value[field] !== null && !validRecordId(value[field])) return { error: "invalid_" + field };
   }
+  for (const field of ["ura_reference_hint", "pdpo_reference_hint"]) {
+    if (value[field] !== null && !/^[A-Za-z0-9]{2,4}$/.test(value[field])) {
+      return { error: field + "_must_be_last_four_characters_only" };
+    }
+  }
   if (value.incorporation_status === "REGISTERED"
     && (!value.registered_name || !value.incorporated_on || !value.incorporation_document_id)) {
     return { error: "incorporation_evidence_required" };
@@ -317,13 +322,16 @@ export async function handleGovernanceRoutes(request, env, identity, membership,
     const type = clean(body.documentType, 48).toUpperCase();
     const title = clean(body.title, 160);
     const issuer = clean(body.issuingAuthority, 120) || null;
-    const referenceHint = clean(body.referenceHint, 24) || null;
+    const referenceHint = clean(body.referenceHint, 4) || null;
     const issuedOn = validDate(body.issuedOn);
     const expiresOn = validDate(body.expiresOn);
     const reason = reasonFrom(body);
     if (!validRecordId(storedFileId)) return json({ error: "stored_file_required", requestId }, 400, requestId);
     if (!DOCUMENT_TYPES.has(type)) return json({ error: "invalid_document_type", requestId }, 400, requestId);
     if (title.length < 2 || !reason) return json({ error: "title_and_reason_required", requestId }, 400, requestId);
+    if (referenceHint && !/^[A-Za-z0-9]{2,4}$/.test(referenceHint)) {
+      return json({ error: "reference_hint_must_be_last_four_characters_only", requestId }, 400, requestId);
+    }
     if ((body.issuedOn !== undefined && issuedOn === undefined) || (body.expiresOn !== undefined && expiresOn === undefined)) {
       return json({ error: "invalid_document_date", requestId }, 400, requestId);
     }
@@ -482,6 +490,12 @@ export async function handleGovernanceRoutes(request, env, identity, membership,
     const body = parsed.value;
     const reason = reasonFrom(body);
     if (!reason) return json({ error: "reason_required", requestId }, 400, requestId);
+    if (body.applicabilityStatus !== undefined && !roleAllowed(membership, WRITE_ROLES)) {
+      return json({ error: "owner_or_admin_required_to_confirm_legal_applicability", requestId }, 403, requestId);
+    }
+    if (body.workflowStatus === "NOT_APPLICABLE" && !roleAllowed(membership, WRITE_ROLES)) {
+      return json({ error: "owner_or_admin_required_to_mark_not_applicable", requestId }, 403, requestId);
+    }
     const obligationId = obligationMatch[1];
     const current = await env.DB.prepare(
       "SELECT * FROM compliance_obligations WHERE company_id=?1 AND id=?2 LIMIT 1",
