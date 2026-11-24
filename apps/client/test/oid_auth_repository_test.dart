@@ -48,7 +48,7 @@ void main() {
       seen.add(request.url);
       if (request.url.path == '/v1/auth/login') {
         final body = jsonDecode(request.body) as Map<String, dynamic>;
-        expect(body['identifier'], '2IS12345678');
+        expect(body['identifier'], '3id35189');
         expect(body['password'], 'correct-horse');
         expect(request.url.host, 'api.otya.site');
         return jsonResponse({
@@ -57,7 +57,7 @@ void main() {
           'refresh_token': 'refresh-token',
           'user': {
             'id': 'identity-1',
-            'otya_id': '2IS12345678',
+            'otya_id': '3id35189',
             'email': 'owner@example.com',
             'is_verified': true,
           },
@@ -202,7 +202,7 @@ void main() {
 
     await expectLater(
       repository.signIn(
-        identifier: '2IS12345678',
+        identifier: '3id35189',
         password: 'correct-horse',
       ),
       throwsA(isA<OpointAuthException>()),
