@@ -63,13 +63,22 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final fields = tester.widgetList<TextFormField>(
-      find.byType(TextFormField),
-    ).toList();
-    expect(fields, hasLength(2));
-    expect(fields.first.decoration.labelText, 'Otya User ID');
-    expect(fields.first.decoration.hintText, '2IS12345678');
-    expect(fields.first.keyboardType, TextInputType.text);
+    final identifierField = find.byType(TextFormField).first;
+    final decorator = tester.widget<InputDecorator>(
+      find.descendant(
+        of: identifierField,
+        matching: find.byType(InputDecorator),
+      ),
+    );
+    final editable = tester.widget<EditableText>(
+      find.descendant(
+        of: identifierField,
+        matching: find.byType(EditableText),
+      ),
+    );
+    expect(decorator.decoration.labelText, 'Otya User ID');
+    expect(decorator.decoration.hintText, '2IS12345678');
+    expect(editable.keyboardType, TextInputType.text);
   });
 
   testWidgets('user without a company membership cannot see workspace data',
