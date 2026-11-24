@@ -18,7 +18,7 @@ One Flutter project will serve the Opoint Android application and the authentica
 
 ## Current status
 
-Android now signs in through the canonical OID API at `https://api.otya.site/v1/auth`, stores access/refresh tokens with Android secure storage, and loads active and pending company memberships from the OPoint API. Users with no active membership see a safe invitation/onboarding state; company data is not shown.
+Android now signs in through the canonical OID API at `https://api.otya.site/v1/auth`, stores access/refresh tokens with Android secure storage, and loads active and pending company memberships from the OPoint API. Users with no active membership see a safe invitation/onboarding state and can redeem the 64-character email-bound invitation code. Redemption creates a pending membership; only a company Owner/Admin activation grants access.
 
 The browser build deliberately does not store tokens in browser storage. It remains behind a placeholder until OEnd provides the host-only HttpOnly session/BFF for `opoint.otya.site`. Live retail/finance data screens, invitation redemption UI, generated OpenAPI client, offline persistence and financial workflows are not connected yet. No sample business data is displayed. Do not deploy this foundation as a production portal.
 
