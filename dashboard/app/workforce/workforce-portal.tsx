@@ -21,6 +21,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import CompanyGovernancePanel from "./governance-panel";
 import PeopleOperationsPanel from "./people-operations-panel";
+import FinanceControlPanel from "./finance-control-panel";
 
 type Identity = { userId: string; email: string | null; emailVerified: boolean };
 type Membership = {
@@ -150,7 +151,7 @@ export default function WorkforcePortal() {
   const [pendingMemberships, setPendingMemberships] = useState<PendingMembership[]>([]);
   const [companyId, setCompanyId] = useState("");
   const [branchFilter, setBranchFilter] = useState("");
-  const [tab, setTab] = useState<"staff" | "invitations" | "assignments" | "governance" | "people">("staff");
+  const [tab, setTab] = useState<"staff" | "invitations" | "assignments" | "governance" | "people" | "finance">("staff");
   const [staff, setStaff] = useState<Staff[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
@@ -190,6 +191,7 @@ export default function WorkforcePortal() {
   const isPrivileged = activeMembership?.role_key === "OWNER" || activeMembership?.role_key === "ADMIN";
   const isOwner = activeMembership?.role_key === "OWNER";
   const canViewGovernance = ["OWNER", "ADMIN", "ACCOUNTANT", "AUDITOR"].includes(activeMembership?.role_key ?? "");
+  const canViewFinance = ["OWNER", "ADMIN", "ACCOUNTANT", "AUDITOR"].includes(activeMembership?.role_key ?? "");
   const assignableStaff = staff.filter(item => item.membership_status === "ACTIVE" && !["OWNER", "ADMIN"].includes(item.role_key));
 
   async function loadSession() {
@@ -627,9 +629,10 @@ export default function WorkforcePortal() {
             <button className={"side-link " + (tab === "people" ? "active" : "")} onClick={() => setTab("people")}><BriefcaseBusiness size={15} /> People operations</button>
           </>
         ) : (
-          <button className={"side-link " + (tab !== "governance" ? "active" : "")} onClick={() => setTab("staff")}><UserCheck size={15} /> My work</button>
+          <button className={"side-link " + (tab !== "governance" && tab !== "finance" ? "active" : "")} onClick={() => setTab("staff")}><UserCheck size={15} /> My work</button>
         )}
         {canViewGovernance ? <button className={"side-link " + (tab === "governance" ? "active" : "")} onClick={() => setTab("governance")}><ShieldCheck size={15} /> Governance & compliance</button> : null}
+        {canViewFinance ? <button className={"side-link " + (tab === "finance" ? "active" : "")} onClick={() => setTab("finance")}><Wallet size={15} /> Finance & accounting</button> : null}
         <div className="side-note">
           <strong><ShieldCheck size={13} style={{ display: "inline", verticalAlign: "middle", marginRight: 5 }} /> Access controls active</strong>
           Roles and branch permissions are validated by the Opoint API, not by this interface.
@@ -655,8 +658,8 @@ export default function WorkforcePortal() {
           <div className="page-head">
             <div>
               <p className="eyebrow">COMPANY OPERATIONS</p>
-              <h1>{tab === "governance" ? "Company governance and compliance" : tab === "people" ? "People operations" : isPrivileged ? "Workforce management" : "My work assignments"}</h1>
-              <p className="page-subtitle">{tab === "governance" ? "Maintain legal identity evidence, statutory obligations and independently reviewed company records." : tab === "people" ? "Manage employment records, onboarding, assignments and confidential employee documents." : "Manage staff access, branch duties and Mobile Money operator responsibilities."}</p>
+              <h1>{tab === "governance" ? "Company governance and compliance" : tab === "people" ? "People operations" : tab === "finance" ? "Finance and accounting" : isPrivileged ? "Workforce management" : "My work assignments"}</h1>
+              <p className="page-subtitle">{tab === "governance" ? "Maintain legal identity evidence, statutory obligations and independently reviewed company records." : tab === "people" ? "Manage employment records, onboarding, assignments and confidential employee documents." : tab === "finance" ? "Review approved spend, committed purchases, cash exceptions, reconciliations and journal controls." : "Manage staff access, branch duties and Mobile Money operator responsibilities."}</p>
             </div>
             <div className="toolbar">
               <span className="user-chip"><CheckCircle2 size={12} style={{ display: "inline", verticalAlign: "middle", marginRight: 5 }} /> {identity.emailVerified ? "Email verified" : "Email not verified"}</span>
@@ -714,9 +717,11 @@ export default function WorkforcePortal() {
                 <button className={"tab " + (tab === "assignments" ? "active" : "")} onClick={() => setTab("assignments")} role="tab" aria-selected={tab === "assignments"}>Work assignments</button>
                 <button className={"tab " + (tab === "people" ? "active" : "")} onClick={() => setTab("people")} role="tab" aria-selected={tab === "people"}>People operations</button>
                 {canViewGovernance ? <button className={"tab " + (tab === "governance" ? "active" : "")} onClick={() => setTab("governance")} role="tab" aria-selected={tab === "governance"}>Governance & compliance</button> : null}
+                {canViewFinance ? <button className={"tab " + (tab === "finance" ? "active" : "")} onClick={() => setTab("finance")} role="tab" aria-selected={tab === "finance"}>Finance & accounting</button> : null}
               </div>
               {tab === "people" && isPrivileged ? <PeopleOperationsPanel companyId={activeMembership?.company_id ?? ""} reason={reason} onReasonChange={setReason} /> : null}
               {tab === "governance" && canViewGovernance ? <CompanyGovernancePanel companyId={activeMembership?.company_id ?? ""} role={activeMembership?.role_key ?? ""} userId={identity?.userId ?? ""} /> : null}
+              {tab === "finance" && canViewFinance ? <FinanceControlPanel companyId={activeMembership?.company_id ?? ""} /> : null}
 
               {tab === "staff" ? (
                 <section className="panel">
@@ -801,6 +806,8 @@ export default function WorkforcePortal() {
                 </>
               ) : null}
             </>
+          ) : tab === "finance" && canViewFinance ? (
+            <FinanceControlPanel companyId={activeMembership?.company_id ?? ""} />
           ) : tab === "governance" && canViewGovernance ? (
             <CompanyGovernancePanel companyId={activeMembership?.company_id ?? ""} role={activeMembership?.role_key ?? ""} userId={identity?.userId ?? ""} />
           ) : (
