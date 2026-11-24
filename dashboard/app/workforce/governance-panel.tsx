@@ -454,7 +454,7 @@ export default function CompanyGovernancePanel({
                       </div>
                     ) : null}
                     <div className="action-row">
-                      {item.workflow_status === "OPEN" || item.workflow_status === "FAILED" ? <button className="button small" disabled={busy || !canFile} onClick={() => void updateObligation(item,{workflowStatus:"IN_PROGRESS"},"Obligation moved to in progress.")}>Start</button> : null}
+                      {item.workflow_status === "OPEN" ? <button className="button small" disabled={busy || !canFile} onClick={() => void updateObligation(item,{workflowStatus:"IN_PROGRESS"},"Obligation moved to in progress.")}>Start</button> : null}
                       {canWrite && item.applicability_status === "UNVERIFIED" ? <>
                         <button className="button small" disabled={busy} onClick={() => void updateObligation(item,{applicabilityStatus:"APPLICABLE"},"Applicability confirmed; check the due date and filing steps.")}>Applicable</button>
                         <button className="button small" disabled={busy} onClick={() => void updateObligation(item,{applicabilityStatus:"NOT_APPLICABLE"},"Marked not applicable with an audit reason.")}>N/A</button>
