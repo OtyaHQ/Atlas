@@ -153,10 +153,10 @@ function normaliseLegalProfile(body, current) {
     registered_office: body.registeredOffice === undefined ? (current?.registered_office ?? null) : clean(body.registeredOffice, 240) || null,
     incorporation_document_id: body.incorporationDocumentId === undefined ? (current?.incorporation_document_id ?? null) : (body.incorporationDocumentId || null),
     ura_registration_status: body.uraRegistrationStatus === undefined ? (current?.ura_registration_status ?? "UNVERIFIED") : clean(body.uraRegistrationStatus, 24).toUpperCase(),
-    ura_reference_hint: body.uraReferenceHint === undefined ? (current?.ura_reference_hint ?? null) : clean(body.uraReferenceHint, 24) || null,
+    ura_reference_hint: body.uraReferenceHint === undefined ? (current?.ura_reference_hint ?? null) : (clean(body.uraReferenceHint, 80).slice(-4) || null),
     ura_document_id: body.uraDocumentId === undefined ? (current?.ura_document_id ?? null) : (body.uraDocumentId || null),
     pdpo_registration_status: body.pdpoRegistrationStatus === undefined ? (current?.pdpo_registration_status ?? "UNVERIFIED") : clean(body.pdpoRegistrationStatus, 24).toUpperCase(),
-    pdpo_reference_hint: body.pdpoReferenceHint === undefined ? (current?.pdpo_reference_hint ?? null) : clean(body.pdpoReferenceHint, 24) || null,
+    pdpo_reference_hint: body.pdpoReferenceHint === undefined ? (current?.pdpo_reference_hint ?? null) : (clean(body.pdpoReferenceHint, 80).slice(-4) || null),
     pdpo_document_id: body.pdpoDocumentId === undefined ? (current?.pdpo_document_id ?? null) : (body.pdpoDocumentId || null),
   };
   if (!LEGAL_FORMS.has(value.legal_form)) return { error: "invalid_legal_form" };
@@ -322,7 +322,8 @@ export async function handleGovernanceRoutes(request, env, identity, membership,
     const type = clean(body.documentType, 48).toUpperCase();
     const title = clean(body.title, 160);
     const issuer = clean(body.issuingAuthority, 120) || null;
-    const referenceHint = clean(body.referenceHint, 4) || null;
+    const rawReferenceHint = clean(body.referenceHint, 80);
+    const referenceHint = rawReferenceHint ? rawReferenceHint.slice(-4) : null;
     const issuedOn = validDate(body.issuedOn);
     const expiresOn = validDate(body.expiresOn);
     const reason = reasonFrom(body);
