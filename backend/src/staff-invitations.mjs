@@ -8,6 +8,7 @@ const INVITATION_ROLES = new Set([
 ]);
 const INVITATION_TTL_MS = 48 * 60 * 60 * 1000;
 const INVITATION_EMAIL_PATH = "/internal/notifications/opoint/staff-invitation";
+const ACCOUNT_EVENT_EMAIL_PATH = "/internal/notifications/opoint/account-event";
 
 function response(body, status = 200, requestId) {
   return new Response(JSON.stringify(body), {
@@ -113,6 +114,36 @@ function eventInsert(env, { companyId, invitationId, eventType, previousStatus, 
     actorId,
     reason ?? null,
   );
+}
+
+
+
+async function notifyOpointAccountEvent(requestEnv, event) {
+  const serviceToken = await resolveSecret(requestEnv.OPOINT_INVITE_SERVICE_TOKEN);
+  if (serviceToken.length < 32 || serviceToken.length > 512 || !requestEnv.OID?.fetch) {
+    return { accepted: false, reason: "account_email_not_configured" };
+  }
+  try {
+    const result = await requestEnv.OID.fetch(new Request(
+      "https://oid" + ACCOUNT_EVENT_EMAIL_PATH,
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-otya-service": "opoint",
+          "x-otya-service-token": serviceToken,
+        },
+        body: JSON.stringify(event),
+        signal: AbortSignal.timeout(8000),
+      },
+    ));
+    const body = await result.json().catch(() => ({}));
+    return result.ok && body?.accepted === true
+      ? { accepted: true }
+      : { accepted: false, reason: body?.reason || "account_email_delivery_failed" };
+  } catch {
+    return { accepted: false, reason: "account_email_delivery_failed" };
+  }
 }
 
 async function markDelivery(env, invitation, actorId, requestId, status, reason) {
@@ -292,6 +323,17 @@ export async function handleStaffInvitationAcceptance(request, env, identity, ur
         after: { membershipId, roleKey: invitation.role_key, membershipStatus: "PENDING" },
       }),
     ]);
+    const accountNotice = await notifyOpointAccountEvent(env, {
+      identitySubject: identity.userId,
+      eventKey: "invitation-accepted:" + invitation.id,
+      eventType: "INVITATION_ACCEPTED",
+      role: invitation.role_key,
+      status: "PENDING",
+      companyName: "Opoint",
+    });
+    if (!accountNotice.accepted) {
+      console.warn("[opoint] invitation acceptance notice deferred", { reason: accountNotice.reason });
+    }
     return response({
       data: {
         companyId: invitation.company_id,
@@ -587,6 +629,24 @@ export async function handleStaffMembershipStatusManagement(request, env, identi
         after: { status, roleKey: current.role_key, assignmentCascade: status === "SUSPENDED" || status === "REVOKED" },
       }),
     ]);
+    const notificationEventType = eventType === "ACTIVATED"
+      ? "MEMBERSHIP_ACTIVATED"
+      : eventType === "SUSPENDED"
+        ? "MEMBERSHIP_SUSPENDED"
+        : eventType === "RESUMED"
+          ? "MEMBERSHIP_RESUMED"
+          : "MEMBERSHIP_REVOKED";
+    const accountNotice = await notifyOpointAccountEvent(env, {
+      identitySubject: current.identity_subject,
+      eventKey: "membership:" + targetId + ":" + eventType + ":" + requestId,
+      eventType: notificationEventType,
+      role: current.role_key,
+      status,
+      companyName: "Opoint",
+    });
+    if (!accountNotice.accepted) {
+      console.warn("[opoint] membership status notice deferred", { eventType: notificationEventType, reason: accountNotice.reason });
+    }
     return response({
       data: {
         id: targetId,
