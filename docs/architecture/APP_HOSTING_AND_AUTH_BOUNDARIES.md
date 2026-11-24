@@ -1,0 +1,40 @@
+# Opoint application hosting and identity boundaries
+
+## Application origin
+
+The Opoint staff and management workspace uses https://opoint.otya.site. The corporate Otya website remains https://otya.site. Public Opoint physical-shop information stays on https://otya.site/shop; the existing /opoint redirect to /shop must not be repurposed.
+
+The Flutter app is built from apps/client for Android and Web. The Web build is served on the OPoint application hostname only after the OPoint asset bundle, OEnd browser BFF, OID session flow and staging checks are complete. Do not attach the public hostname to the existing Worker until the Worker can safely serve the app and route its browser requests.
+
+## User and company access
+
+OID authenticates a person. OPoint decides whether that person belongs to a company, which branches they can access, what their role permits and whether they may perform a financial action.
+
+A person can hold an Otya ID and still have no OPoint company membership. In that case the app must show a safe invitation/onboarding screen and no business data. Company IDs, branch IDs, role claims and permissions supplied by the client are never trusted without server-side resolution.
+
+Do not use Cloudflare Access for the general OPoint workspace because OPoint serves staff of external customer companies. Cloudflare Access is reserved for internal owner/admin surfaces.
+
+## Browser session rules
+
+- Use a host-only session for opoint.otya.site; do not set Domain=.otya.site.
+- Prefer __Host-prefixed cookie names with Secure, HttpOnly, Path=/ and no Domain attribute.
+- SameSite=Lax is the baseline; use an explicit CSRF token and exact Origin validation for mutations.
+- Never store long-lived refresh tokens in localStorage, sessionStorage or IndexedDB.
+- Keep browser sessions separate from Omy consumer web sessions and Space account sessions.
+- Keep API responses and authenticated HTML private/no-store. Never let shared CDN caching serve company responses.
+- Clear session cookies on logout, revocation, company security lock or confirmed credential compromise.
+
+The existing OEnd OPoint browser BFF is the starting implementation reference. Host-specific login, refresh and cookie compatibility must be tested before changing its current Domain=.otya.site behavior.
+
+## Financial and offline safety
+
+- UGX amounts remain integer whole-shilling values.
+- Financial posting is server-authoritative and uses atomic balanced journal entries, idempotency keys and append-only reversals.
+- The browser and Android clients may cache approved read-only information and queue local drafts.
+- Every queued operation is shown as pending sync until the server accepts it.
+- No mobile-money/bill payments, provider-float movement, refund or approval may be executed offline.
+- Never let an offline draft silently overwrite the server ledger or inventory.
+
+## Release boundary
+
+OPoint owns Flutter source, Dart tests, Android packaging, Web assets and the OPoint API contract. OEnd owns the API/session gateway and private service-binding integration. OID owns identity. OWeb owns the corporate website. No production domain, Worker, D1, R2 or session configuration is changed by this app foundation.
