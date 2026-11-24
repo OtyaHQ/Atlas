@@ -3,6 +3,7 @@
 import {
   Activity,
   Building2,
+  BriefcaseBusiness,
   CheckCircle2,
   ChevronDown,
   ClipboardList,
@@ -19,6 +20,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import CompanyGovernancePanel from "./governance-panel";
+import PeopleOperationsPanel from "./people-operations-panel";
 
 type Identity = { userId: string; email: string | null; emailVerified: boolean };
 type Membership = {
@@ -148,7 +150,7 @@ export default function WorkforcePortal() {
   const [pendingMemberships, setPendingMemberships] = useState<PendingMembership[]>([]);
   const [companyId, setCompanyId] = useState("");
   const [branchFilter, setBranchFilter] = useState("");
-  const [tab, setTab] = useState<"staff" | "invitations" | "assignments" | "governance">("staff");
+  const [tab, setTab] = useState<"staff" | "invitations" | "assignments" | "governance" | "people">("staff");
   const [staff, setStaff] = useState<Staff[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
@@ -622,6 +624,7 @@ export default function WorkforcePortal() {
             <button className={"side-link " + (tab === "staff" ? "active" : "")} onClick={() => setTab("staff")}><Users size={15} /> Staff directory</button>
             <button className={"side-link " + (tab === "invitations" ? "active" : "")} onClick={() => setTab("invitations")}><Mail size={15} /> Invitations</button>
             <button className={"side-link " + (tab === "assignments" ? "active" : "")} onClick={() => setTab("assignments")}><ClipboardList size={15} /> Work assignments</button>
+            <button className={"side-link " + (tab === "people" ? "active" : "")} onClick={() => setTab("people")}><BriefcaseBusiness size={15} /> People operations</button>
           </>
         ) : (
           <button className={"side-link " + (tab !== "governance" ? "active" : "")} onClick={() => setTab("staff")}><UserCheck size={15} /> My work</button>
@@ -652,8 +655,8 @@ export default function WorkforcePortal() {
           <div className="page-head">
             <div>
               <p className="eyebrow">COMPANY OPERATIONS</p>
-              <h1>{tab === "governance" ? "Company governance and compliance" : isPrivileged ? "Workforce management" : "My work assignments"}</h1>
-              <p className="page-subtitle">{tab === "governance" ? "Maintain legal identity evidence, statutory obligations and independently reviewed company records." : "Manage staff access, branch duties and Mobile Money operator responsibilities."}</p>
+              <h1>{tab === "governance" ? "Company governance and compliance" : tab === "people" ? "People operations" : isPrivileged ? "Workforce management" : "My work assignments"}</h1>
+              <p className="page-subtitle">{tab === "governance" ? "Maintain legal identity evidence, statutory obligations and independently reviewed company records." : tab === "people" ? "Manage employment records, onboarding, assignments and confidential employee documents." : "Manage staff access, branch duties and Mobile Money operator responsibilities."}</p>
             </div>
             <div className="toolbar">
               <span className="user-chip"><CheckCircle2 size={12} style={{ display: "inline", verticalAlign: "middle", marginRight: 5 }} /> {identity.emailVerified ? "Email verified" : "Email not verified"}</span>
@@ -709,8 +712,10 @@ export default function WorkforcePortal() {
                 <button className={"tab " + (tab === "staff" ? "active" : "")} onClick={() => setTab("staff")} role="tab" aria-selected={tab === "staff"}>Staff directory</button>
                 <button className={"tab " + (tab === "invitations" ? "active" : "")} onClick={() => setTab("invitations")} role="tab" aria-selected={tab === "invitations"}>Invitations</button>
                 <button className={"tab " + (tab === "assignments" ? "active" : "")} onClick={() => setTab("assignments")} role="tab" aria-selected={tab === "assignments"}>Work assignments</button>
+                <button className={"tab " + (tab === "people" ? "active" : "")} onClick={() => setTab("people")} role="tab" aria-selected={tab === "people"}>People operations</button>
                 {canViewGovernance ? <button className={"tab " + (tab === "governance" ? "active" : "")} onClick={() => setTab("governance")} role="tab" aria-selected={tab === "governance"}>Governance & compliance</button> : null}
               </div>
+              {tab === "people" && isPrivileged ? <PeopleOperationsPanel companyId={activeMembership?.company_id ?? ""} reason={reason} onReasonChange={setReason} /> : null}
               {tab === "governance" && canViewGovernance ? <CompanyGovernancePanel companyId={activeMembership?.company_id ?? ""} role={activeMembership?.role_key ?? ""} userId={identity?.userId ?? ""} /> : null}
 
               {tab === "staff" ? (
