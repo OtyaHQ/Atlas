@@ -24,6 +24,9 @@ class FakeAuthRepository implements OpointSessionRepository {
   }
 
   @override
+  Future<OpointSession> acceptInvitation(String token) async => session!;
+
+  @override
   Future<void> signOut() async {}
 }
 
