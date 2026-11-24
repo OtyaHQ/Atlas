@@ -129,6 +129,7 @@ abstract interface class OpointSessionRepository {
     String? totpCode,
     String? recoveryCode,
   });
+  Future<OpointSession> acceptInvitation(String token);
   Future<void> signOut();
 }
 
@@ -425,6 +426,112 @@ class OidAuthRepository implements OpointSessionRepository {
       emailVerified: identity['email_verified'] == true ||
           identity['email_verified'] == 1 ||
           identity['email_verified'] == 'true',
+    );
+  }
+
+  @override
+  Future<OpointSession> acceptInvitation(String token) async {
+    final accessToken = await _tokenStore.readAccessToken();
+    final refreshToken = await _tokenStore.readRefreshToken();
+    if (accessToken == null || accessToken.isEmpty ||
+        refreshToken == null || refreshToken.isEmpty) {
+      throw const OpointAuthException(
+        'Sign in to your Otya ID before accepting an invitation.',
+        code: 'sign_in_required',
+      );
+    }
+
+    final normalizedToken = token.trim().toLowerCase();
+    if (!RegExp(r'^[a-f0-9]{64}
+    final refreshToken = await _tokenStore.readRefreshToken();
+    await _tokenStore.clear();
+    if (refreshToken == null || refreshToken.isEmpty) return;
+    try {
+      await _client.post(
+        _uri('/auth/logout'),
+        headers: _jsonHeaders,
+        body: jsonEncode({'refresh_token': refreshToken}),
+      ).timeout(const Duration(seconds: 8));
+    } catch (_) {
+      // Local sign-out always completes, even when the network is unavailable.
+    }
+  }
+
+  Map<String, dynamic> _decode(http.Response response) {
+    try {
+      final value = jsonDecode(response.body);
+      if (value is Map<String, dynamic>) return value;
+    } catch (_) {
+      // Avoid returning server HTML or raw upstream details to the UI.
+    }
+    return <String, dynamic>{};
+  }
+
+  static String? _stringOrNull(dynamic value) {
+    final result = _string(value);
+    return result.isEmpty ? null : result;
+  }
+}
+).hasMatch(normalizedToken)) {
+      throw const OpointAuthException(
+        'Enter the complete 64-character invitation code.',
+        code: 'invalid_invitation_token',
+      );
+    }
+
+    late final http.Response response;
+    try {
+      response = await _client.post(
+        _uri('/opoint/staff/invitations/accept'),
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $accessToken',
+        },
+        body: jsonEncode({'token': normalizedToken}),
+      ).timeout(const Duration(seconds: 15));
+    } catch (_) {
+      throw const OpointAuthException(
+        'Could not reach Opoint. Your invitation code has not been confirmed.',
+        code: 'invitation_service_unavailable',
+      );
+    }
+
+    final payload = _decode(response);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final errorCode = _stringOrNull(payload['error']);
+      final messages = <String, String>{
+        'verified_account_email_required':
+            'Verify your Otya account email before accepting this invitation.',
+        'invalid_invitation_token':
+            'The invitation code is invalid. Check the code and try again.',
+        'invitation_not_found_or_used':
+            'This invitation was not found or has already been used.',
+        'invitation_email_mismatch':
+            'This invitation belongs to a different email address.',
+        'invitation_expired': 'This invitation has expired. Ask your company administrator for a new one.',
+        'invitation_scope_unavailable':
+            'The invited company or branch is not currently available.',
+        'company_membership_already_exists':
+            'A company membership already exists for this Otya ID.',
+      };
+      throw OpointAuthException(
+        (errorCode == null ? null : messages[errorCode]) ??
+            'The invitation could not be accepted. Contact your company administrator.',
+        code: errorCode,
+      );
+    }
+
+    return _loadWorkspace(
+      accessToken: accessToken,
+      refreshToken: refreshToken,
+      userId: _string(payload['data'] is Map
+          ? (payload['data'] as Map)['identityId']
+          : null).isEmpty
+          ? _string(payload['userId'])
+          : _string((payload['data'] as Map)['identityId']),
+      email: '',
+      emailVerified: true,
     );
   }
 
