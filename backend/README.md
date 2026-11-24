@@ -43,3 +43,17 @@ npm --prefix backend run verify:schema
 ```
 
 The private Worker can be deployed without exposing a public endpoint. Opoint's company onboarding and browser session bridge must pass their acceptance checks before the OEnd gateway exposes it to the owner dashboard.
+
+## Company governance and compliance register
+
+The private backend also provides an owner/admin-scoped company legal profile, confidential governance-document register and statutory-obligation register. These records are metadata linked to Opoint's existing private file store; files are not made public and the API does not return object keys or file contents.
+
+- Legal, URA and PDPO registration states default to **UNVERIFIED**. Setting a registration to REGISTERED requires a same-company document of the correct type that has been independently reviewed and marked VERIFIED.
+- A document uploader cannot verify their own upload. Verification requires a different active company reviewer in an Owner, Admin or Auditor role.
+- Compliance obligations default to applicability UNVERIFIED. The system does not assume that a tax, employment or regulatory duty applies to the company until an authorised owner confirms applicability.
+- An obligation cannot be marked FILED without a verified evidence document. Filing history and governance events are append-only.
+- Templates are reminders and source links, not legal determinations. The owner must verify current applicability, statutory position and actual filing status with the relevant authority or qualified adviser.
+
+Routes are available under `/v1/governance/`: `summary`, `legal-profile`, `documents`, `obligation-templates`, `obligations`, and obligation event history. All data remains company-scoped and uses the authenticated OID identity plus the active Opoint membership.
+
+The migration is forward-only: `0013_company_governance_compliance.sql`. It must be backed up, reviewed and applied through the approved Opoint staging/production migration process; code deployment alone does not apply it.
