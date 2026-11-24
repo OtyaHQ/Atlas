@@ -20,5 +20,5 @@ test("OPoint cron invokes the durable account email dispatcher", () => {
   assert.ok(worker.includes("async scheduled("))
   assert.ok(worker.includes("dispatchOpointStaffAccountOutbox(env)"))
   assert.ok(manifest.includes('crons = ["*/5 * * * *"]'))
-  assert.ok(worker.includes('"outbox_events"'))
+  assert.ok(source.includes('"outbox_events"'))
 })
