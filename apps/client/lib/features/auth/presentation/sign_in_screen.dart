@@ -4,9 +4,10 @@ import '../data/oid_auth_repository.dart';
 
 typedef OpointSignInCallback = Future<OpointSession> Function(
   String email,
-  String password,
-  String? secondFactorCode,
-);
+  String password, {
+  String? totpCode,
+  String? recoveryCode,
+});
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({
@@ -31,6 +32,7 @@ class _SignInScreenState extends State<SignInScreen> {
   bool _obscurePassword = true;
   bool _submitting = false;
   bool _requiresSecondFactor = false;
+  bool _useRecoveryCode = false;
   String? _error;
 
   @override
@@ -58,7 +60,10 @@ class _SignInScreenState extends State<SignInScreen> {
       await widget.onSignIn(
         _emailController.text.trim(),
         _passwordController.text,
-        _requiresSecondFactor
+        totpCode: _requiresSecondFactor && !_useRecoveryCode
+            ? _secondFactorController.text.trim()
+            : null,
+        recoveryCode: _requiresSecondFactor && _useRecoveryCode
             ? _secondFactorController.text.trim()
             : null,
       );
@@ -196,13 +201,41 @@ class _SignInScreenState extends State<SignInScreen> {
                         ),
                         if (_requiresSecondFactor) ...[
                           const SizedBox(height: 14),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  _useRecoveryCode
+                                      ? 'Recovery code'
+                                      : 'Authenticator code',
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () => setState(() {
+                                  _useRecoveryCode = !_useRecoveryCode;
+                                  _secondFactorController.clear();
+                                  _error = null;
+                                }),
+                                child: Text(
+                                  _useRecoveryCode
+                                      ? 'Use authenticator'
+                                      : 'Use recovery code',
+                                ),
+                              ),
+                            ],
+                          ),
                           TextFormField(
                             controller: _secondFactorController,
                             keyboardType: TextInputType.text,
                             textInputAction: TextInputAction.done,
-                            decoration: const InputDecoration(
-                              labelText: 'Two-step or recovery code',
-                              prefixIcon: Icon(Icons.verified_user_outlined),
+                            decoration: InputDecoration(
+                              labelText: _useRecoveryCode
+                                  ? 'One-time recovery code'
+                                  : 'Authenticator code',
+                              prefixIcon: const Icon(Icons.verified_user_outlined),
                             ),
                             validator: (value) {
                               if (_requiresSecondFactor &&
