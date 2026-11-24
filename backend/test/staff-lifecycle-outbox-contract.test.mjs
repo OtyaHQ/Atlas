@@ -16,6 +16,7 @@ test("staff account email intent is committed to the existing outbox", () => {
 
 test("OPoint cron invokes the durable account email dispatcher", () => {
   const worker = read("src/index.mjs")
+  const source = read("src/staff-invitations.mjs")
   const manifest = readFileSync(new URL("../../wrangler.toml", import.meta.url), "utf8")
   assert.ok(worker.includes("async scheduled("))
   assert.ok(worker.includes("dispatchOpointStaffAccountOutbox(env)"))
