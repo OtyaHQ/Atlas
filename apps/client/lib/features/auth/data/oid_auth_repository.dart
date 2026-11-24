@@ -522,17 +522,14 @@ class OidAuthRepository implements OpointSessionRepository {
       );
     }
 
-    return _loadWorkspace(
-      accessToken: accessToken,
-      refreshToken: refreshToken,
-      userId: _string(payload['data'] is Map
-          ? (payload['data'] as Map)['identityId']
-          : null).isEmpty
-          ? _string(payload['userId'])
-          : _string((payload['data'] as Map)['identityId']),
-      email: '',
-      emailVerified: true,
-    );
+    final restored = await restoreSession();
+    if (restored == null) {
+      throw const OpointAuthException(
+        'The invitation was accepted, but the Otya ID session needs to be renewed. Sign in again to view your membership.',
+        code: 'session_refresh_required',
+      );
+    }
+    return restored;
   }
 
   @override
