@@ -11,12 +11,16 @@ One Flutter project will serve the Opoint Android application and the authentica
 - A public Otya ID does not grant access to a company. Users without active membership must receive an invitation/onboarding state.
 - Do not put Cloudflare Access in front of the normal company workspace; external customer staff are not members of the Otya Cloudflare account.
 - Browser sessions must be host-specific, Secure, HttpOnly and SameSite, with CSRF and exact Origin checks. Do not share long-lived refresh cookies across all Otya subdomains.
-- Android stores OID-issued tokens in platform secure storage.
+- Android stores OID-issued tokens in Android Keystore-backed secure storage; logout revokes the OID refresh session when reachable.
+- Android sign-in loads `/v1/me` and `/v1/me/pending-memberships`; no membership means no company workspace.
+- Browser login remains disabled until OEnd host-only HttpOnly session support is implemented. The Flutter Web app never stores long-lived tokens in localStorage or IndexedDB.
 - No financial rules or authoritative balances are implemented in client code.
 
 ## Current status
 
-This is an initial UI foundation only. OID sign-in, company onboarding, OpenAPI-generated client, live business data, offline persistence and financial workflows are not connected yet. The UI intentionally displays no demo balances, customers, staff or transactions. Do not deploy this foundation as a production portal.
+Android now signs in through the canonical OID API at `https://api.otya.site/v1/auth`, stores access/refresh tokens with Android secure storage, and loads active and pending company memberships from the OPoint API. Users with no active membership see a safe invitation/onboarding state; company data is not shown.
+
+The browser build deliberately does not store tokens in browser storage. It remains behind a placeholder until OEnd provides the host-only HttpOnly session/BFF for `opoint.otya.site`. Live retail/finance data screens, invitation redemption UI, generated OpenAPI client, offline persistence and financial workflows are not connected yet. No sample business data is displayed. Do not deploy this foundation as a production portal.
 
 ## Development
 
