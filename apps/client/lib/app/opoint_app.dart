@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import 'features/workspace/presentation/workspace_shell.dart';
+import '../features/workspace/presentation/workspace_shell.dart';
 import 'opoint_theme.dart';
 
 class OpointApp extends StatelessWidget {
