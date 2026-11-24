@@ -41,3 +41,6 @@ service = "oid"
 binding = "OPOINT_INVITE_SERVICE_TOKEN"
 store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
 secret_name = "OPOINT_INVITE_SERVICE_TOKEN"
+
+[triggers]
+crons = ["*/5 * * * *"]
