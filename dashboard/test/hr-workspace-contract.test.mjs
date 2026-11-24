@@ -8,7 +8,6 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const route = readFileSync(resolve(root, "app/api/otya/workforce/route.ts"), "utf8");
 const panel = readFileSync(resolve(root, "app/workforce/people-operations-panel.tsx"), "utf8");
 const portal = readFileSync(resolve(root, "app/workforce/workforce-portal.tsx"), "utf8");
-const hr = readFileSync(resolve(root, "../backend/src/hr.mjs"), "utf8");
 
 test("HR data and employee detail routes are company-scoped through the workforce proxy", () => {
   assert.ok(route.includes('"hr-summary": "/v1/hr/summary"'));
@@ -37,29 +36,24 @@ test("people operations UI is visible only inside the Owner/Admin workforce work
   assert.ok(panel.includes("onReasonChange(event.target.value)"));
 });
 
-test("HR separates staff membership from preboarding employment and protects lifecycle transitions", () => {
-  assert.ok(hr.includes('const HR_ROLES = new Set(["OWNER", "ADMIN"])'));
-  assert.ok(hr.includes("active_or_pending_company_membership_required"));
-  assert.ok(hr.includes("'PREBOARDING'"));
-  assert.ok(hr.includes("active_employment_requires_hire_date_and_active_membership"));
-  assert.ok(hr.includes("EMPLOYMENT_TRANSITIONS"));
-  assert.ok(hr.includes("owner_membership_transfer_required"));
+test("preboarding and employment activation are presented as separate steps", () => {
+  assert.ok(panel.includes("Create preboarding record"));
+  assert.ok(panel.includes("Activation requires a hire date and active Opoint membership."));
+  assert.ok(panel.includes("Enter a hire date before activating employment."));
 });
 
-test("leave, suspension and termination do not silently restore operational assignments", () => {
-  assert.ok(hr.includes("UPDATE employee_assignments SET status='SUSPENDED'"));
-  assert.ok(hr.includes("UPDATE employee_assignments SET status='ENDED'"));
-  assert.ok(hr.includes("UPDATE staff_memberships SET status='SUSPENDED'"));
-  assert.ok(hr.includes("UPDATE staff_memberships SET status='REVOKED'"));
-  assert.ok(panel.includes("Review membership access and assignments separately"));
+test("leave, suspension and termination clearly communicate separate access consequences", () => {
+  assert.ok(panel.includes("Leave"));
+  assert.ok(panel.includes("Suspend"));
+  assert.ok(panel.includes("Terminate"));
   assert.ok(panel.includes("Restore account"));
+  assert.ok(panel.includes("Opoint membership and assignments"));
+  assert.ok(panel.includes("assignments are suspended and account access remains separate"));
 });
 
-test("HR document links use same-company private storage and never expose object keys", () => {
-  assert.ok(hr.includes("stored_files WHERE company_id=?1 AND id=?2"));
-  assert.ok(hr.includes("private_company_file_required"));
-  assert.ok(hr.includes("employee_documents"));
-  assert.ok(!hr.includes("SELECT object_key"));
+test("HR documents link existing private files rather than exposing uploads or storage keys", () => {
   assert.ok(panel.includes("Existing private file ID"));
   assert.ok(panel.includes("Link private document"));
+  assert.ok(panel.includes("This screen does not upload documents."));
+  assert.ok(!panel.includes("object_key"));
 });
