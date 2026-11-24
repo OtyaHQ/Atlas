@@ -40,5 +40,5 @@ test("governance workspace respects company role capabilities and evidence gates
 test("only company owners, admins, accountants and auditors see governance navigation", () => {
   assert.ok(portal.includes('["OWNER", "ADMIN", "ACCOUNTANT", "AUDITOR"].includes'));
   assert.ok(portal.includes('tab === "governance" && canViewGovernance'));
-  assert.ok(portal.includes('role={activeMembership.role_key} userId={identity.userId}'));
+  assert.ok(portal.includes('role={activeMembership?.role_key ?? ""} userId={identity?.userId ?? ""}'));
 });
