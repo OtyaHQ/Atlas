@@ -150,20 +150,181 @@ class _SignInScreenState extends State<SignInScreen> {
                         TextFormField(
                           controller: _identifierController,
                           keyboardType: TextInputType.text,
-                          textCapitalization: TextCapitalization.characters,
+                          textCapitalization: TextCapitalization.none,
                           autocorrect: false,
                           enableSuggestions: false,
                           textInputAction: TextInputAction.next,
                           autofillHints: const [AutofillHints.username],
                           decoration: const InputDecoration(
                             labelText: 'Otya User ID',
-                            hintText: '2IS12345678',
-                            helperText: 'Your public Otya ID (2IS + 8 digits)',
+                            hintText: '3id35189',
+                            helperText: '3id + five digits; existing legacy IDs are still accepted',
                             prefixIcon: Icon(Icons.badge_outlined),
                           ),
                           validator: (value) {
-                            final identifier = value?.trim().toUpperCase() ?? '';
-                            if (!RegExp(r'^2IS[0-9]{8}$').hasMatch(identifier)) {
+                            final identifier = value?.trim() ?? '';
+                            if (!RegExp(r'^(?:3id[0-9]{5}|2IS[0-9]{8})
+                              return 'Enter 3id followed by five digits';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 14),
+                        TextFormField(
+                          controller: _passwordController,
+                          obscureText: _obscurePassword,
+                          textInputAction: _requiresSecondFactor
+                              ? TextInputAction.next
+                              : TextInputAction.done,
+                          autofillHints: const [AutofillHints.password],
+                          onFieldSubmitted: (_) {
+                            if (!_requiresSecondFactor) _submit();
+                          },
+                          decoration: InputDecoration(
+                            labelText: 'Password',
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              tooltip: _obscurePassword
+                                  ? 'Show password'
+                                  : 'Hide password',
+                              onPressed: () => setState(
+                                () => _obscurePassword = !_obscurePassword,
+                              ),
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                            ),
+                          ),
+                          validator: (value) {
+                            if ((value ?? '').isEmpty) {
+                              return 'Enter your password';
+                            }
+                            return null;
+                          },
+                        ),
+                        if (_requiresSecondFactor) ...[
+                          const SizedBox(height: 14),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  _useRecoveryCode
+                                      ? 'Recovery code'
+                                      : 'Authenticator code',
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () => setState(() {
+                                  _useRecoveryCode = !_useRecoveryCode;
+                                  _secondFactorController.clear();
+                                  _error = null;
+                                }),
+                                child: Text(
+                                  _useRecoveryCode
+                                      ? 'Use authenticator'
+                                      : 'Use recovery code',
+                                ),
+                              ),
+                            ],
+                          ),
+                          TextFormField(
+                            controller: _secondFactorController,
+                            keyboardType: TextInputType.text,
+                            textInputAction: TextInputAction.done,
+                            decoration: InputDecoration(
+                              labelText: _useRecoveryCode
+                                  ? 'One-time recovery code'
+                                  : 'Authenticator code',
+                              prefixIcon: const Icon(Icons.verified_user_outlined),
+                            ),
+                            validator: (value) {
+                              if (_requiresSecondFactor &&
+                                  (value ?? '').trim().isEmpty) {
+                                return 'Enter your verification code';
+                              }
+                              return null;
+                            },
+                            onFieldSubmitted: (_) => _submit(),
+                          ),
+                        ],
+                        if (_error != null) ...[
+                          const SizedBox(height: 16),
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: colors.errorContainer,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              _error!,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colors.onErrorContainer,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 22),
+                        FilledButton(
+                          onPressed: _submitting ? null : _submit,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            child: _submitting
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text('Continue'),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        const Divider(),
+                        const SizedBox(height: 12),
+                        Text(
+                          'New to Otya?',
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Create an Otya ID through Space or Omy Play, '
+                          'verify your email, then ask your company Owner '
+                          'or Admin for an Opoint invitation.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                            height: 1.5,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        SelectableText(
+                          'space.otya.site',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+, caseSensitive: false).hasMatch(identifier)) {
                               return 'Enter your Otya ID: 2IS followed by eight digits';
                             }
                             return null;
