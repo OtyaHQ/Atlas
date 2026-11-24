@@ -1,0 +1,138 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:opoint_client/app/opoint_app.dart';
+import 'package:opoint_client/features/auth/data/oid_auth_repository.dart';
+
+class FakeAuthRepository implements OpointSessionRepository {
+  FakeAuthRepository(this.session);
+
+  final OpointSession? session;
+
+  @override
+  Future<OpointSession?> restoreSession() async => session;
+
+  @override
+  Future<OpointSession> signIn({
+    required String identifier,
+    required String password,
+    String? totpCode,
+    String? recoveryCode,
+  }) async {
+    if (session == null) throw StateError('No fake session was configured');
+    return session!;
+  }
+
+  @override
+  Future<OpointSession> acceptInvitation(String token) async => session!;
+
+  @override
+  Future<void> signOut() async {}
+}
+
+OpointSession session({
+  List<OpointMembership> memberships = const [],
+  List<OpointPendingMembership> pending = const [],
+  bool emailVerified = true,
+}) {
+  return OpointSession(
+    accessToken: 'test-access',
+    refreshToken: 'test-refresh',
+    userId: 'identity-1',
+    email: 'staff@example.com',
+    emailVerified: emailVerified,
+    memberships: memberships,
+    pendingMemberships: pending,
+  );
+}
+
+void setWideViewport(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1440, 900);
+  tester.view.devicePixelRatio = 1;
+}
+
+void main() {
+  testWidgets('Opoint sign-in requests a public Otya ID', (tester) async {
+    setWideViewport(tester);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      OpointApp(authRepository: FakeAuthRepository(null)),
+    );
+    await tester.pumpAndSettle();
+
+    final identifierField = find.byType(TextFormField).first;
+    final decorator = tester.widget<InputDecorator>(
+      find.descendant(
+        of: identifierField,
+        matching: find.byType(InputDecorator),
+      ),
+    );
+    final editable = tester.widget<EditableText>(
+      find.descendant(
+        of: identifierField,
+        matching: find.byType(EditableText),
+      ),
+    );
+    expect(decorator.decoration.labelText, 'Otya User ID');
+    expect(decorator.decoration.hintText, '3id35189');
+    expect(editable.keyboardType, TextInputType.text);
+  });
+
+  testWidgets('user without a company membership cannot see workspace data',
+      (tester) async {
+    setWideViewport(tester);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      OpointApp(authRepository: FakeAuthRepository(session())),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('No company access is linked to this Otya ID'),
+      findsOneWidget,
+    );
+    expect(find.text('Welcome to Opoint'), findsNothing);
+    expect(find.text('Inventory'), findsNothing);
+  });
+
+  testWidgets('active company membership opens the company workspace',
+      (tester) async {
+    setWideViewport(tester);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final activeMembership = OpointMembership(
+      membershipId: 'membership-1',
+      companyId: 'company-1',
+      companyName: 'Otya Holdings',
+      companySlug: 'otya-holdings',
+      displayName: 'Owner',
+      role: 'OWNER',
+      branchName: 'Main branch',
+    );
+
+    await tester.pumpWidget(
+      OpointApp(
+        authRepository: FakeAuthRepository(
+          session(memberships: [activeMembership]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome to Opoint'), findsOneWidget);
+    expect(find.text('Otya Holdings · OWNER · staff@example.com'), findsOneWidget);
+    expect(find.text('Company access verified'), findsOneWidget);
+    expect(find.textContaining('No sample balances'), findsOneWidget);
+    expect(find.textContaining('UGX'), findsNothing);
+
+    await tester.tap(find.text('Inventory').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Inventory workspace'), findsOneWidget);
+    expect(find.text('Live business data is not connected yet'), findsOneWidget);
+  });
+}

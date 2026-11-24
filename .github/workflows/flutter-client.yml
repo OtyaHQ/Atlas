@@ -1,0 +1,66 @@
+name: Opoint Flutter client CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "apps/client/**"
+      - ".github/workflows/flutter-client.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/client/**"
+      - ".github/workflows/flutter-client.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: opoint-flutter-client-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Analyze, test and build Android + Web
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: "3.50.0"
+          channel: stable
+          cache: true
+
+      - name: Generate Android and Web platform runners
+        working-directory: apps/client
+        run: flutter create --project-name=opoint --org=com.otya --platforms=android,web .
+
+      - name: Install dependencies
+        working-directory: apps/client
+        run: flutter pub get
+
+      - name: Normalize Dart source formatting
+        working-directory: apps/client
+        run: dart format lib test
+
+      - name: Analyze Dart source
+        working-directory: apps/client
+        run: flutter analyze --fatal-infos
+
+      - name: Run widget and unit tests
+        working-directory: apps/client
+        run: flutter test --reporter expanded
+
+      - name: Build Flutter Web
+        working-directory: apps/client
+        run: flutter build web --release --base-href /
+
+      - name: Build Android debug APK
+        working-directory: apps/client
+        run: flutter build apk --debug

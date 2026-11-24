@@ -1,0 +1,572 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../auth/data/oid_auth_repository.dart';
+import '../domain/workspace_section.dart';
+
+class WorkspaceShell extends StatefulWidget {
+  const WorkspaceShell({
+    required this.companyName,
+    required this.role,
+    required this.email,
+    required this.memberships,
+    required this.selectedCompanyId,
+    required this.onCompanyChanged,
+    required this.onSignOut,
+    super.key,
+  });
+
+  final String companyName;
+  final String role;
+  final String email;
+  final List<OpointMembership> memberships;
+  final String selectedCompanyId;
+  final ValueChanged<String> onCompanyChanged;
+  final VoidCallback onSignOut;
+
+  @override
+  State<WorkspaceShell> createState() => _WorkspaceShellState();
+}
+
+class _WorkspaceShellState extends State<WorkspaceShell> {
+  WorkspaceSection _selectedSection = WorkspaceSection.overview;
+
+  void _selectSection(WorkspaceSection section) {
+    setState(() => _selectedSection = section);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isWide = MediaQuery.sizeOf(context).width >= 1040;
+
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: isWide ? 24 : null,
+        title: _OpointWordmark(companyName: widget.companyName),
+        actions: [
+          if (widget.memberships.length > 1)
+            _CompanyPicker(
+              memberships: widget.memberships,
+              selectedCompanyId: widget.selectedCompanyId,
+              onChanged: widget.onCompanyChanged,
+            ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: _BuildStatus(role: widget.role),
+          ),
+          IconButton(
+            onPressed: widget.onSignOut,
+            tooltip: 'Sign out',
+            icon: const Icon(Icons.logout_outlined),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      drawer: isWide
+          ? null
+          : Drawer(
+              child: SafeArea(
+                child: _MobileNavigation(
+                  companyName: widget.companyName,
+                  selected: _selectedSection,
+                  onSelected: (section) {
+                    Navigator.of(context).pop();
+                    _selectSection(section);
+                  },
+                ),
+              ),
+            ),
+      body: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (isWide)
+            _DesktopNavigation(
+              selected: _selectedSection,
+              onSelected: _selectSection,
+            ),
+          Expanded(
+            child: _WorkspaceContent(
+              section: _selectedSection,
+              companyName: widget.companyName,
+              role: widget.role,
+              email: widget.email,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CompanyPicker extends StatelessWidget {
+  const _CompanyPicker({
+    required this.memberships,
+    required this.selectedCompanyId,
+    required this.onChanged,
+  });
+
+  final List<OpointMembership> memberships;
+  final String selectedCompanyId;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 240),
+      child: Padding(
+        padding: const EdgeInsets.only(right: 10),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<String>(
+            value: memberships.any((item) => item.companyId == selectedCompanyId)
+                ? selectedCompanyId
+                : memberships.first.companyId,
+            isExpanded: true,
+            items: [
+              for (final membership in memberships)
+                DropdownMenuItem(
+                  value: membership.companyId,
+                  child: Text(
+                    membership.companyName,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            onChanged: (value) {
+              if (value != null) onChanged(value);
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OpointWordmark extends StatelessWidget {
+  const _OpointWordmark({this.companyName});
+
+  final String? companyName;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: colors.primary,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          alignment: Alignment.center,
+          child: Icon(
+            Icons.storefront_outlined,
+            color: colors.onPrimary,
+            size: 20,
+          ),
+        ),
+        const SizedBox(width: 11),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Opoint',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                  ),
+            ),
+            Text(
+              companyName == null || companyName!.isEmpty
+                  ? 'BUSINESS WORKSPACE'
+                  : companyName!,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    letterSpacing: 0.8,
+                  ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _BuildStatus extends StatelessWidget {
+  const _BuildStatus({required this.role});
+
+  final String role;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Text(
+        role,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: colors.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+      ),
+    );
+  }
+}
+
+class _DesktopNavigation extends StatelessWidget {
+  const _DesktopNavigation({
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final WorkspaceSection selected;
+  final ValueChanged<WorkspaceSection> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Container(
+      width: 232,
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(
+          right: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.7)),
+        ),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 18),
+      child: NavigationRail(
+        extended: true,
+        minExtendedWidth: 220,
+        selectedIndex: selected.index,
+        onDestinationSelected: (index) =>
+            onSelected(WorkspaceSection.values[index]),
+        backgroundColor: colors.surface,
+        destinations: [
+          for (final section in WorkspaceSection.values)
+            NavigationRailDestination(
+              icon: Icon(section.icon),
+              selectedIcon: Icon(section.icon),
+              label: Text(section.label),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MobileNavigation extends StatelessWidget {
+  const _MobileNavigation({
+    required this.selected,
+    required this.onSelected,
+    required this.companyName,
+  });
+
+  final String companyName;
+  final WorkspaceSection selected;
+  final ValueChanged<WorkspaceSection> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return ListView(
+      padding: EdgeInsets.zero,
+      children: [
+        Container(
+          color: colors.surfaceContainerLow,
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
+          child: _OpointWordmark(companyName: companyName),
+        ),
+        const SizedBox(height: 10),
+        for (final section in WorkspaceSection.values)
+          ListTile(
+            leading: Icon(section.icon),
+            title: Text(section.label),
+            selected: selected == section,
+            onTap: () => onSelected(section),
+          ),
+      ],
+    );
+  }
+}
+
+class _WorkspaceContent extends StatelessWidget {
+  const _WorkspaceContent({
+    required this.section,
+    required this.companyName,
+    required this.role,
+    required this.email,
+  });
+
+  final WorkspaceSection section;
+  final String companyName;
+  final String role;
+  final String email;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1120),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                section == WorkspaceSection.overview
+                    ? 'Welcome to Opoint'
+                    : section.title,
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.8,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                section == WorkspaceSection.overview
+                    ? '$companyName · $role · $email'
+                    : section.description,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 26),
+              _AccessBoundaryCard(section: section, companyName: companyName),
+              const SizedBox(height: 18),
+              if (section == WorkspaceSection.overview)
+                const _WorkspacePrinciples()
+              else
+                _SectionPlaceholder(section: section),
+              const SizedBox(height: 32),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AccessBoundaryCard extends StatelessWidget {
+  const _AccessBoundaryCard({
+    required this.section,
+    required this.companyName,
+  });
+
+  final WorkspaceSection section;
+  final String companyName;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Card(
+      elevation: 0,
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(22),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: colors.primaryContainer,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Icon(
+                Icons.verified_user_outlined,
+                color: colors.onPrimaryContainer,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    section == WorkspaceSection.overview
+                        ? 'Company access verified'
+                        : 'Live business data is not connected yet',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Your Otya ID is signed in and Opoint has confirmed your company membership. '
+                    'The $companyName business-data screens are being connected '
+                    'to the existing Opoint API. No sample balances, staff '
+                    'records or transactions are shown.',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                      height: 1.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WorkspacePrinciples extends StatelessWidget {
+  const _WorkspacePrinciples();
+
+  @override
+  Widget build(BuildContext context) {
+    final items = <(IconData, String, String)>[
+      (
+        Icons.apartment_outlined,
+        'Company-scoped',
+        'Each company and branch is isolated by server-side access checks.',
+      ),
+      (
+        Icons.policy_outlined,
+        'Server-authorised',
+        'The API owns role, financial and approval decisions.',
+      ),
+      (
+        Icons.sync_outlined,
+        'Safe offline drafts',
+        'Pending work is never shown as posted or paid before server confirmation.',
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 760 ? 3 : 1;
+        final itemWidth = columns == 1
+            ? constraints.maxWidth
+            : (constraints.maxWidth - 24 * (columns - 1)) / columns;
+
+        return Wrap(
+          spacing: 24,
+          runSpacing: 16,
+          children: [
+            for (final item in items)
+              SizedBox(
+                width: itemWidth,
+                child: _PrincipleCard(
+                  icon: item.$1,
+                  title: item.$2,
+                  description: item.$3,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _PrincipleCard extends StatelessWidget {
+  const _PrincipleCard({
+    required this.icon,
+    required this.title,
+    required this.description,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Card(
+      elevation: 0,
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: colors.primary, size: 23),
+            const SizedBox(height: 14),
+            Text(
+              title,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 7),
+            Text(
+              description,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+                height: 1.45,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionPlaceholder extends StatelessWidget {
+  const _SectionPlaceholder({required this.section});
+
+  final WorkspaceSection section;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Card(
+      elevation: 0,
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(22),
+        child: Row(
+          children: [
+            Icon(section.icon, color: colors.primary, size: 26),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                'This section will load only the records your signed-in company '
+                'membership and role allow you to view.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  height: 1.5,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

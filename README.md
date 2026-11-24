@@ -18,7 +18,7 @@ See [Opoint brand usage](docs/BRANDING.md) for the approved Otya master artwork,
 - Provider timeouts remain unresolved until a trusted status check or callback resolves them.
 - Shop cash, customer collections and provider float are separate records.
 - Business data is company-scoped and never shared with Omy Play.
-- The mobile app remains useful on unstable networks, but offline drafts are not treated as settled financial transactions.
+- The Android and browser clients remain useful on unstable networks, but offline drafts are not treated as settled financial transactions.
 - Configuration is managed by secure backend controls; native capabilities and security fixes still require an app update.
 
 ## Product scope
@@ -37,6 +37,16 @@ Provider integrations are independent and must not be conflated: Quickteller Bus
 **Operating standard:** [Agency, retail, tills, provider integrations, reconciliation and controls](docs/AGENCY_RETAIL_PROVIDER_OPERATING_MODEL.md).
 
 **Implementation gaps:** [Product gap register, release blockers and delivery roadmap](docs/PRODUCT_GAP_REGISTER_AND_IMPLEMENTATION_ROADMAP.md).
+
+## Application entry points
+
+- Corporate website: https://otya.site
+- Opoint company workspace: https://opoint.otya.site
+- API gateway: https://api.otya.site/v1/opoint
+
+OPoint is a company workspace. A person may have an Otya ID without having access to a company. OID authenticates the person; OPoint separately checks active company membership, branch access, role and financial permissions. Do not place Cloudflare Access in front of the normal staff portal because customer-company staff are not members of the Otya Cloudflare account.
+
+Omy Play remains a separate public consumer product but uses the same OID person account. Media-player display, artist and creator names are profile data, not a second login. Public Omy registration does not grant OPoint company membership.
 
 ## Technology ownership
 
@@ -80,12 +90,12 @@ No live customer money movement is authorised by this repository. Use synthetic 
 ## Repository layout
 
 - `cloudflare-api/` — existing API code under audit and rebuild.
-- `apps/mobile/` — planned Flutter Android application.
+- `apps/client/` — one Flutter project for Android and Web.
 - `docs/` — architecture, provider contracts, security and operational runbooks.
 - `foundation/` — clean schema and migration baseline, developed separately from legacy migrations.
 
 ## Engineering release gates
 
-A release must pass schema/migration validation, API and authorization tests, financial invariant tests, provider sandbox scenarios, webhook replay and signature tests, failure/retry tests, mobile analysis/build checks, dependency/security scans, backup/restore evidence and a reviewed deployment plan.
+A release must pass schema/migration validation, API and authorization tests, financial invariant tests, provider sandbox scenarios, webhook replay and signature tests, failure/retry tests, Flutter Android/Web analysis and build checks, dependency/security scans, backup/restore evidence and a reviewed deployment plan.
 
 See [Architecture](docs/ARCHITECTURE.md), [Firebase setup](docs/FIREBASE_SETUP.md) and [Security](SECURITY.md).
