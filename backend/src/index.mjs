@@ -16,6 +16,7 @@ import {
 } from "./staff-invitations.mjs";
 import { handleRetailWriteRoutes } from "./retail-operations.mjs";
 import { handleGovernanceRoutes } from "./governance.mjs";
+import { handleHrRoutes } from "./hr.mjs";
 
 const REQUIRED_TABLES = [
   "companies", "branches", "staff_memberships", "company_creation_requests", "idempotency_records",
@@ -694,6 +695,8 @@ async function handle(request, env) {
   if (providerOperatorResponse) return providerOperatorResponse;
   const assignmentResponse = await handleWorkAssignmentRoutes(request, env, identity, membership, url, requestId);
   if (assignmentResponse) return assignmentResponse;
+  const hrResponse = await handleHrRoutes(request, env, identity, membership, url, requestId);
+  if (hrResponse) return hrResponse;
   const governanceResponse = await handleGovernanceRoutes(request, env, identity, membership, url, requestId);
   if (governanceResponse) return governanceResponse;
 
