@@ -134,7 +134,7 @@ export async function handleHrRoutes(request, env, identity, membership, url, re
   }
 
   if (request.method === "GET" && url.pathname === "/v1/hr/reference-data") {
-    const [departments, positions, branches] = await Promise.all([
+    const [departments, positions, branches, eligibleStaff] = await Promise.all([
       env.DB.prepare(
         "SELECT id,department_code,name,status FROM departments WHERE company_id=?1 ORDER BY name LIMIT 200",
       ).bind(companyId).all(),
@@ -144,12 +144,16 @@ export async function handleHrRoutes(request, env, identity, membership, url, re
       env.DB.prepare(
         "SELECT id,branch_code,name,status FROM branches WHERE company_id=?1 ORDER BY name LIMIT 100",
       ).bind(companyId).all(),
+      env.DB.prepare(
+        "SELECT sm.id AS staff_membership_id,sm.display_name,sm.email,sm.role_key,sm.status FROM staff_memberships sm LEFT JOIN employee_profiles ep ON ep.company_id=sm.company_id AND ep.staff_membership_id=sm.id WHERE sm.company_id=?1 AND sm.status IN ('ACTIVE','PENDING') AND ep.id IS NULL ORDER BY sm.display_name LIMIT 300",
+      ).bind(companyId).all(),
     ]);
     return json({
       data: {
         departments: departments.results ?? [],
         positions: positions.results ?? [],
         branches: branches.results ?? [],
+        eligibleStaff: eligibleStaff.results ?? [],
       },
       requestId,
     }, 200, requestId);
