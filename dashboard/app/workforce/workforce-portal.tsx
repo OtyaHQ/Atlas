@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import CompanyGovernancePanel from "./governance-panel";
 
 type Identity = { userId: string; email: string | null; emailVerified: boolean };
 type Membership = {
@@ -147,7 +148,7 @@ export default function WorkforcePortal() {
   const [pendingMemberships, setPendingMemberships] = useState<PendingMembership[]>([]);
   const [companyId, setCompanyId] = useState("");
   const [branchFilter, setBranchFilter] = useState("");
-  const [tab, setTab] = useState<"staff" | "invitations" | "assignments">("staff");
+  const [tab, setTab] = useState<"staff" | "invitations" | "assignments" | "governance">("staff");
   const [staff, setStaff] = useState<Staff[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
@@ -186,6 +187,7 @@ export default function WorkforcePortal() {
   );
   const isPrivileged = activeMembership?.role_key === "OWNER" || activeMembership?.role_key === "ADMIN";
   const isOwner = activeMembership?.role_key === "OWNER";
+  const canViewGovernance = ["OWNER", "ADMIN", "ACCOUNTANT", "AUDITOR"].includes(activeMembership?.role_key ?? "");
   const assignableStaff = staff.filter(item => item.membership_status === "ACTIVE" && !["OWNER", "ADMIN"].includes(item.role_key));
 
   async function loadSession() {
@@ -622,8 +624,9 @@ export default function WorkforcePortal() {
             <button className={"side-link " + (tab === "assignments" ? "active" : "")} onClick={() => setTab("assignments")}><ClipboardList size={15} /> Work assignments</button>
           </>
         ) : (
-          <button className="side-link active"><UserCheck size={15} /> My work</button>
+          <button className={"side-link " + (tab !== "governance" ? "active" : "")}><UserCheck size={15} /> My work</button>
         )}
+        {canViewGovernance ? <button className={"side-link " + (tab === "governance" ? "active" : "")} onClick={() => setTab("governance")}><ShieldCheck size={15} /> Governance & compliance</button> : null}
         <div className="side-note">
           <strong><ShieldCheck size={13} style={{ display: "inline", verticalAlign: "middle", marginRight: 5 }} /> Access controls active</strong>
           Roles and branch permissions are validated by the Opoint API, not by this interface.
@@ -649,8 +652,8 @@ export default function WorkforcePortal() {
           <div className="page-head">
             <div>
               <p className="eyebrow">COMPANY OPERATIONS</p>
-              <h1>{isPrivileged ? "Workforce management" : "My work assignments"}</h1>
-              <p className="page-subtitle">Manage staff access, branch duties and Mobile Money operator responsibilities.</p>
+              <h1>{tab === "governance" ? "Company governance and compliance" : isPrivileged ? "Workforce management" : "My work assignments"}</h1>
+              <p className="page-subtitle">{tab === "governance" ? "Maintain legal identity evidence, statutory obligations and independently reviewed company records." : "Manage staff access, branch duties and Mobile Money operator responsibilities."}</p>
             </div>
             <div className="toolbar">
               <span className="user-chip"><CheckCircle2 size={12} style={{ display: "inline", verticalAlign: "middle", marginRight: 5 }} /> {identity.emailVerified ? "Email verified" : "Email not verified"}</span>
@@ -706,7 +709,9 @@ export default function WorkforcePortal() {
                 <button className={"tab " + (tab === "staff" ? "active" : "")} onClick={() => setTab("staff")} role="tab" aria-selected={tab === "staff"}>Staff directory</button>
                 <button className={"tab " + (tab === "invitations" ? "active" : "")} onClick={() => setTab("invitations")} role="tab" aria-selected={tab === "invitations"}>Invitations</button>
                 <button className={"tab " + (tab === "assignments" ? "active" : "")} onClick={() => setTab("assignments")} role="tab" aria-selected={tab === "assignments"}>Work assignments</button>
+                {canViewGovernance ? <button className={"tab " + (tab === "governance" ? "active" : "")} onClick={() => setTab("governance")} role="tab" aria-selected={tab === "governance"}>Governance & compliance</button> : null}
               </div>
+              {tab === "governance" && canViewGovernance ? <CompanyGovernancePanel companyId={activeMembership.company_id} role={activeMembership.role_key} /> : null}
 
               {tab === "staff" ? (
                 <section className="panel">
@@ -791,6 +796,8 @@ export default function WorkforcePortal() {
                 </>
               ) : null}
             </>
+          ) : tab === "governance" && canViewGovernance ? (
+            <CompanyGovernancePanel companyId={activeMembership.company_id} role={activeMembership.role_key} />
           ) : (
             <section className="panel">
               <div className="panel-head"><div><h2>Your active duties</h2><p>Only work areas and branches assigned to your active membership are shown.</p></div><Activity size={17} /></div>
