@@ -122,6 +122,71 @@ void main() {
     ]);
   });
 
+  test('invitation redemption requires an exact token and reloads pending membership', () async {
+    final store = MemoryTokenStore()
+      ..accessToken = 'saved-access'
+      ..refreshToken = 'saved-refresh';
+    final validToken = 'a' * 64;
+    final seen = <http.Request>[];
+    final client = MockClient((request) async {
+      seen.add(request);
+      if (request.url.path == '/v1/opoint/staff/invitations/accept') {
+        expect(request.headers['authorization'], 'Bearer saved-access');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['token'], validToken);
+        return jsonResponse({
+          'data': {
+            'companyId': 'company-2',
+            'membershipId': 'membership-2',
+            'roleKey': 'MANAGER',
+            'status': 'PENDING',
+          },
+          'message': 'Invitation accepted.',
+        }, 201);
+      }
+      if (request.url.path == '/v1/auth/verify') {
+        return jsonResponse({
+          'ok': true,
+          'user_id': 'identity-1',
+          'email': 'staff@example.com',
+          'email_verified': true,
+        }, 200);
+      }
+      if (request.url.path == '/v1/opoint/me') {
+        return jsonResponse({'data': {'memberships': []}}, 200);
+      }
+      if (request.url.path == '/v1/opoint/me/pending-memberships') {
+        return jsonResponse({
+          'data': [
+            {
+              'membership_id': 'membership-2',
+              'company_name': 'Example Company',
+              'role_key': 'MANAGER',
+              'created_at': '2026-11-24T08:00:00Z',
+            },
+          ],
+        }, 200);
+      }
+      return jsonResponse({'error': 'unexpected_route'}, 404);
+    });
+    final repository = OidAuthRepository(tokenStore: store, client: client);
+
+    final updated = await repository.acceptInvitation(validToken);
+
+    expect(updated.userId, 'identity-1');
+    expect(updated.email, 'staff@example.com');
+    expect(updated.memberships, isEmpty);
+    expect(updated.pendingMemberships, hasLength(1));
+    expect(updated.pendingMemberships.single.companyName, 'Example Company');
+    expect(seen.first.url.path, '/v1/opoint/staff/invitations/accept');
+    expect(seen.map((request) => request.url.path), [
+      '/v1/opoint/staff/invitations/accept',
+      '/v1/auth/verify',
+      '/v1/opoint/me',
+      '/v1/opoint/me/pending-memberships',
+    ]);
+  });
+
   test('partial OID session response is rejected without storing tokens',
       () async {
     final store = MemoryTokenStore();
