@@ -57,3 +57,15 @@ The private backend also provides an owner/admin-scoped company legal profile, c
 Routes are available under `/v1/governance/`: `summary`, `legal-profile`, `documents`, `obligation-templates`, `obligations`, and obligation event history. All data remains company-scoped and uses the authenticated OID identity plus the active Opoint membership.
 
 The migration is forward-only: `0013_company_governance_compliance.sql`. It must be backed up, reviewed and applied through the approved Opoint staging/production migration process; code deployment alone does not apply it.
+
+## Employee lifecycle and HR controls
+
+The authenticated Opoint company backend exposes owner/admin-only HR routes under `/v1/hr/` for the existing enterprise schema: employee profile summary and directory, department/position/branch reference data, preboarding profile creation, employment-status transitions, branch/department/position assignments and confidential employee-document links.
+
+- Staff membership and employment are separate records. Creating a staff invitation does not automatically create an employee record; a company Owner/Admin must explicitly create a preboarding profile.
+- Employment status starts at PREBOARDING. Activation requires a hire date and an active Opoint membership.
+- ON_LEAVE suspends employee work assignments without automatically revoking the person's Otya account. SUSPENDED employment suspends Opoint membership access; termination revokes membership access and ends active assignments in the same database batch. Owner membership termination requires a separate ownership-transfer process.
+- Returning from leave/suspension does not silently reactivate operational assignments. Access and work assignments require their own authorised review.
+- HR APIs are limited to Owner/Admin because employee records are confidential. They do not store national ID values, personal bank credentials, provider PINs or unnecessary medical data. Employee document references must point to existing private company files.
+
+Employment, leave, termination, assignment and document changes are recorded in the company audit log. This operational module is not a substitute for employment contracts, lawful HR practices, PAYE or NSSF compliance.
