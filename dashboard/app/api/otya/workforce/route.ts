@@ -65,6 +65,8 @@ async function forwardGet(request: Request): Promise<Response> {
     "hr-employees": "/v1/hr/employees",
     "hr-employee-assignments": "/v1/hr/employees",
     "hr-employee-documents": "/v1/hr/employees",
+    "finance-overview": "/v1/finance/overview",
+    "finance-records": "/v1/finance/records",
   };
   const path = routes[view];
   if (!path) return jsonResponse({ error: "unsupported_workforce_view" }, 400);
@@ -80,6 +82,7 @@ async function forwardGet(request: Request): Promise<Response> {
     "governance-summary", "legal-profile", "governance-documents", "compliance-templates",
     "compliance-obligations", "obligation-events",
     "hr-summary", "hr-reference-data", "hr-employees", "hr-employee-assignments", "hr-employee-documents",
+    "finance-overview", "finance-records",
   ].includes(view)) {
     return jsonResponse({ error: "company_selection_required" }, 400);
   }
@@ -99,6 +102,13 @@ async function forwardGet(request: Request): Promise<Response> {
     if (!idIsSafe(employeeId)) return jsonResponse({ error: "employee_id_required" }, 400);
     const suffix = view === "hr-employee-assignments" ? "assignments" : "documents";
     target.pathname = "/v1/hr/employees/" + encodeURIComponent(employeeId) + "/" + suffix;
+  }
+  if (view === "finance-records") {
+    const kind = clean(url.searchParams.get("kind"), 32).toLowerCase();
+    if (!["expenses","purchases","reconciliations","journals","payments","cash-sessions","suppliers"].includes(kind)) {
+      return jsonResponse({ error: "invalid_finance_record_type" }, 400);
+    }
+    target.searchParams.set("kind", kind);
   }
   if (branchId) {
     if (!idIsSafe(branchId)) return jsonResponse({ error: "invalid_branch" }, 400);
