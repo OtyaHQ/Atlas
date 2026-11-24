@@ -198,12 +198,16 @@ class _NoCompanyAccessState extends State<_NoCompanyAccess> {
                       textInputAction: TextInputAction.done,
                       onChanged: (value) {
                         final normalized = value.toLowerCase().replaceAll(RegExp(r'[^a-f0-9]'), '');
-                        if (normalized != value) {
-                          _tokenController.value = TextEditingValue(
-                            text: normalized,
-                            selection: TextSelection.collapsed(offset: normalized.length),
-                          );
-                        }
+                        setState(() {
+                          _error = null;
+                          _notice = null;
+                          if (normalized != value) {
+                            _tokenController.value = TextEditingValue(
+                              text: normalized,
+                              selection: TextSelection.collapsed(offset: normalized.length),
+                            );
+                          }
+                        });
                       },
                       onSubmitted: (_) => _acceptInvitation(),
                       decoration: const InputDecoration(
