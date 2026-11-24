@@ -14,7 +14,7 @@ class FakeAuthRepository implements OpointSessionRepository {
 
   @override
   Future<OpointSession> signIn({
-    required String email,
+    required String identifier,
     required String password,
     String? totpCode,
     String? recoveryCode,
@@ -52,6 +52,21 @@ void setWideViewport(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets('Opoint sign-in requests a public Otya ID', (tester) async {
+    setWideViewport(tester);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      OpointApp(authRepository: FakeAuthRepository(null)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Otya User ID'), findsOneWidget);
+    expect(find.text('Email address'), findsNothing);
+    expect(find.text('2IS12345678'), findsOneWidget);
+  });
+
   testWidgets('user without a company membership cannot see workspace data',
       (tester) async {
     setWideViewport(tester);
