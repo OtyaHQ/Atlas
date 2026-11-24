@@ -64,13 +64,13 @@ class _OpointAppState extends State<OpointApp> {
   }
 
   Future<OpointSession> _signIn(
-    String email,
+    String identifier,
     String password, {
     String? totpCode,
     String? recoveryCode,
   }) async {
     final session = await _authRepository.signIn(
-      email: email,
+      identifier: identifier,
       password: password,
       totpCode: totpCode,
       recoveryCode: recoveryCode,
