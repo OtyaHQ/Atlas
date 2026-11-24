@@ -344,9 +344,19 @@ class OidAuthRepository implements OpointSessionRepository {
             .timeout(const Duration(seconds: 10));
         final refreshData = _decode(refreshResponse);
         final renewedAccess = _stringOrNull(refreshData['access_token']);
+        if (refreshResponse.statusCode == 401 ||
+            refreshResponse.statusCode == 403) {
+          await _tokenStore.clear();
+          return null;
+        }
         if (refreshResponse.statusCode < 200 ||
-            refreshResponse.statusCode >= 300 ||
-            renewedAccess == null) {
+            refreshResponse.statusCode >= 300) {
+          throw const OpointAuthException(
+            'Otya ID is temporarily unavailable. Your saved session was kept.',
+            code: 'session_refresh_unavailable',
+          );
+        }
+        if (renewedAccess == null) {
           await _tokenStore.clear();
           return null;
         }
@@ -369,17 +379,20 @@ class OidAuthRepository implements OpointSessionRepository {
       }
 
       if (verifyResponse.statusCode == 401 ||
-          verifyResponse.statusCode == 403 ||
-          verifyData['ok'] != true) {
+          verifyResponse.statusCode == 403) {
         await _tokenStore.clear();
         return null;
       }
       if (verifyResponse.statusCode < 200 ||
           verifyResponse.statusCode >= 300) {
         throw const OpointAuthException(
-          'Could not verify the saved Otya ID session.',
+          'Could not verify the saved Otya ID session. Your tokens were kept.',
           code: 'session_verification_unavailable',
         );
+      }
+      if (verifyData['ok'] != true) {
+        await _tokenStore.clear();
+        return null;
       }
       identity = verifyData;
     } on OpointAuthException {
