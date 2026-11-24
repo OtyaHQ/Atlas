@@ -137,6 +137,12 @@ abstract interface class OpointSessionRepository {
     String? recoveryCode,
   });
   Future<OpointSession> acceptInvitation(String token);
+  Future<void> requestPasswordReset({required String email});
+  Future<void> resetPassword({
+    required String email,
+    required String otp,
+    required String newPassword,
+  });
   Future<void> signOut();
 }
 
@@ -233,6 +239,101 @@ class OidAuthRepository implements OpointSessionRepository {
       memberships: activeMemberships,
       pendingMemberships: pendingMemberships,
     );
+  }
+
+  @override
+  Future<void> requestPasswordReset({required String email}) async {
+    final normalizedEmail = email.trim().toLowerCase();
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(normalizedEmail)) {
+      throw const OpointAuthException(
+        'Enter the verified email address on your Otya account.',
+        code: 'invalid_email',
+      );
+    }
+
+    late final http.Response response;
+    try {
+      response = await _client
+          .post(
+            _uri('/auth/forgot-password'),
+            headers: _jsonHeaders,
+            body: jsonEncode({'email': normalizedEmail}),
+          )
+          .timeout(const Duration(seconds: 20));
+    } catch (_) {
+      throw const OpointAuthException(
+        'Could not reach Otya account recovery. Try again.',
+        code: 'identity_unavailable',
+      );
+    }
+
+    final data = _decode(response);
+    if (response.statusCode < 200 ||
+        response.statusCode >= 300 ||
+        data['ok'] != true) {
+      throw OpointAuthException(
+        _string(data['error']).isNotEmpty
+            ? _string(data['error'])
+            : 'Password recovery is temporarily unavailable.',
+        code: _stringOrNull(data['code']),
+      );
+    }
+  }
+
+  @override
+  Future<void> resetPassword({
+    required String email,
+    required String otp,
+    required String newPassword,
+  }) async {
+    final normalizedEmail = email.trim().toLowerCase();
+    final normalizedOtp = otp.trim().toUpperCase();
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(normalizedEmail)) {
+      throw const OpointAuthException(
+        'Enter the verified email address on your Otya account.',
+        code: 'invalid_email',
+      );
+    }
+    if (!RegExp(r'^[A-Z][0-9]{4}$').hasMatch(normalizedOtp) ||
+        newPassword.length < 8 ||
+        newPassword.length > 128) {
+      throw const OpointAuthException(
+        'Enter a valid reset code and a password of 8 to 128 characters.',
+        code: 'invalid_reset_input',
+      );
+    }
+
+    late final http.Response response;
+    try {
+      response = await _client
+          .post(
+            _uri('/auth/reset-password'),
+            headers: _jsonHeaders,
+            body: jsonEncode({
+              'email': normalizedEmail,
+              'otp': normalizedOtp,
+              'new_password': newPassword,
+            }),
+          )
+          .timeout(const Duration(seconds: 20));
+    } catch (_) {
+      throw const OpointAuthException(
+        'Could not reach Otya account recovery. Try again.',
+        code: 'identity_unavailable',
+      );
+    }
+
+    final data = _decode(response);
+    if (response.statusCode < 200 ||
+        response.statusCode >= 300 ||
+        data['ok'] != true) {
+      throw OpointAuthException(
+        _string(data['error']).isNotEmpty
+            ? _string(data['error'])
+            : 'The reset code is invalid or expired. Request a new code.',
+        code: _stringOrNull(data['code']),
+      );
+    }
   }
 
   @override

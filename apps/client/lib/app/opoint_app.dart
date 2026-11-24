@@ -120,6 +120,14 @@ class _OpointAppState extends State<OpointApp> {
       return SignInScreen(
         initialError: _authError,
         onSignIn: _signIn,
+        onRequestPasswordReset: (email) =>
+            _authRepository.requestPasswordReset(email: email),
+        onResetPassword: (email, otp, newPassword) =>
+            _authRepository.resetPassword(
+          email: email,
+          otp: otp,
+          newPassword: newPassword,
+        ),
       );
     }
 

@@ -26,6 +26,16 @@ class FakeAuthRepository implements OpointSessionRepository {
   Future<OpointSession> acceptInvitation(String token) async => session!;
 
   @override
+  Future<void> requestPasswordReset({required String email}) async {}
+
+  @override
+  Future<void> resetPassword({
+    required String email,
+    required String otp,
+    required String newPassword,
+  }) async {}
+
+  @override
   Future<void> signOut() async {}
 }
 
@@ -77,6 +87,25 @@ void main() {
     expect(decorator.decoration.labelText, 'Otya User ID');
     expect(decorator.decoration.hintText, '3id35189');
     expect(editable.keyboardType, TextInputType.text);
+  });
+
+  testWidgets('Opoint sign-in offers password setup for an existing Otya account',
+      (tester) async {
+    setWideViewport(tester);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      OpointApp(authRepository: FakeAuthRepository(null)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Forgot or set a password?'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Set or reset your Otya password'), findsOneWidget);
+    expect(find.textContaining('Already use Google in Omy?'), findsOneWidget);
+    expect(find.textContaining('does not create another account'), findsOneWidget);
   });
 
   testWidgets('user without a company membership cannot see workspace data',

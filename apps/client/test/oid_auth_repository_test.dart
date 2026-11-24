@@ -40,6 +40,54 @@ http.Response jsonResponse(Map<String, dynamic> body, int status) {
 }
 
 void main() {
+  test('password setup requests a code from the shared OID account', () async {
+    final seen = <http.Request>[];
+    final repository = OidAuthRepository(
+      tokenStore: MemoryTokenStore(),
+      client: MockClient((request) async {
+        seen.add(request);
+        expect(request.url.path, '/v1/auth/forgot-password');
+        return jsonResponse({
+          'ok': true,
+          'message': 'If that email exists, a verification code has been sent.',
+        }, 200);
+      }),
+    );
+
+    await repository.requestPasswordReset(email: ' Person@Example.com ');
+
+    expect(seen, hasLength(1));
+    final body = jsonDecode(seen.single.body) as Map<String, dynamic>;
+    expect(body['email'], 'person@example.com');
+  });
+
+  test('password reset updates the same OID account using its email code', () async {
+    final store = MemoryTokenStore();
+    final seen = <http.Request>[];
+    final repository = OidAuthRepository(
+      tokenStore: store,
+      client: MockClient((request) async {
+        seen.add(request);
+        expect(request.url.path, '/v1/auth/reset-password');
+        return jsonResponse({
+          'ok': true,
+          'message': 'Password updated successfully. Please sign in again.',
+        }, 200);
+      }),
+    );
+
+    await repository.resetPassword(
+      email: ' PERSON@example.com ',
+      otp: 'a1234',
+      newPassword: 'new-secure-password',
+    );
+
+    final body = jsonDecode(seen.single.body) as Map<String, dynamic>;
+    expect(body['email'], 'person@example.com');
+    expect(body['otp'], 'A1234');
+    expect(body['new_password'], 'new-secure-password');
+  });
+
   test('sign-in uses OID then loads active and pending Opoint memberships',
       () async {
     final store = MemoryTokenStore();
