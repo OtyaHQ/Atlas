@@ -65,13 +65,15 @@ class _OpointAppState extends State<OpointApp> {
 
   Future<OpointSession> _signIn(
     String email,
-    String password,
-    String? secondFactorCode,
-  ) async {
+    String password, {
+    String? totpCode,
+    String? recoveryCode,
+  }) async {
     final session = await _authRepository.signIn(
       email: email,
       password: password,
-      totpCode: secondFactorCode,
+      totpCode: totpCode,
+      recoveryCode: recoveryCode,
     );
     if (mounted) {
       setState(() {
