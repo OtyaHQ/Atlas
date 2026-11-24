@@ -143,19 +143,13 @@ class OpointAuthException implements Exception {
   String toString() => message;
 }
 
-String _string(dynamic value) => value is String ? value.trim() : '';
-
-String? _nullableString(dynamic value) {
-  final result = _string(value);
-  return result.isEmpty ? null : result;
-}
-
 class OidAuthRepository implements OpointSessionRepository {
   OidAuthRepository({
-    required this._tokenStore,
+    required SessionTokenStore tokenStore,
     http.Client? client,
     this.apiBase = 'https://api.otya.site/v1',
-  }) : _client = client ?? http.Client();
+  })  : _tokenStore = tokenStore,
+        _client = client ?? http.Client();
 
   final SessionTokenStore _tokenStore;
   final http.Client _client;
@@ -467,6 +461,9 @@ class OidAuthRepository implements OpointSessionRepository {
     return <String, dynamic>{};
   }
 
+  static String _string(dynamic value) =>
+      value is String ? value.trim() : '';
+
   static String? _stringOrNull(dynamic value) {
     final result = _string(value);
     return result.isEmpty ? null : result;
@@ -509,7 +506,8 @@ class OidAuthRepository implements OpointSessionRepository {
             'This invitation was not found or has already been used.',
         'invitation_email_mismatch':
             'This invitation belongs to a different email address.',
-        'invitation_expired': 'This invitation has expired. Ask your company administrator for a new one.',
+        'invitation_expired':
+            'This invitation has expired. Ask your company administrator for a new one.',
         'invitation_scope_unavailable':
             'The invited company or branch is not currently available.',
         'company_membership_already_exists':
@@ -557,6 +555,9 @@ class OidAuthRepository implements OpointSessionRepository {
     }
     return <String, dynamic>{};
   }
+
+  static String _string(dynamic value) =>
+      value is String ? value.trim() : '';
 
   static String? _stringOrNull(dynamic value) {
     final result = _string(value);
