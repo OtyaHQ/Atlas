@@ -10,7 +10,7 @@ The Flutter app is built from apps/client for Android and Web. Android OID email
 
 OID authenticates a person. OPoint decides whether that person belongs to a company, which branches they can access, what their role permits and whether they may perform a financial action.
 
-A person can hold an Otya ID and still have no OPoint company membership. The Android client now shows a safe no-company or pending-membership screen in that case and no business data. An invitation still requires a verified account email match and owner/admin activation. Company IDs, branch IDs, role claims and permissions supplied by the client are never trusted without server-side resolution.
+A person can hold an Otya ID and still have no OPoint company membership. The Android client shows a safe no-company or pending-membership screen with no business data. A signed-in user with a verified OID email can redeem the 64-character, email-bound staff invitation at `/v1/staff/invitations/accept`. Redemption creates a pending membership only; an Owner/Admin must activate it before the workspace becomes available. Company IDs, branch IDs, role claims and permissions supplied by the client are never trusted without server-side resolution.
 
 Do not use Cloudflare Access for the general OPoint workspace because OPoint serves staff of external customer companies. Cloudflare Access is reserved for internal owner/admin surfaces.
 
