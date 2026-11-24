@@ -195,3 +195,7 @@ td strong { color:var(--ink); font-weight:650; }
   .governance-stack .full-width { grid-column:auto; }
   .governance-stack .grid-4 { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+/* People operations input and employment lifecycle */
+.compact-input { min-width: 132px; max-width: 164px; padding: 7px 8px; font-size: 11px; }
+.hr-change-reason { margin-top: 4px; }
