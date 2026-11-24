@@ -1,0 +1,22 @@
+# LOCAL DEVELOPMENT ONLY.
+# This config is not connected to the Opoint production D1 database.
+# Do not use this file with a production deploy command.
+name = "opoint-python-local"
+main = "src/worker.py"
+compatibility_date = "2026-11-24"
+compatibility_flags = ["python_workers"]
+workers_dev = false
+preview_urls = false
+
+[vars]
+ENVIRONMENT = "local"
+PRODUCT_CODE = "OPOINT"
+PAYMENT_EXECUTION_ENABLED = "false"
+PROVIDER_EXECUTION_ENABLED = "false"
+AI_ENABLED = "false"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "opoint-python-local-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "../schema/migrations"
