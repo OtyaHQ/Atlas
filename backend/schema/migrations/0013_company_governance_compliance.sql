@@ -312,4 +312,4 @@ BEGIN SELECT RAISE(ABORT,'FILED_REQUIRES_VERIFIED_EVIDENCE'); END;
 
 -- Checksum covers the DDL above and excludes this migration-ledger insert.
 INSERT INTO opoint_schema_migrations (version, checksum_sha256, applied_at)
-VALUES ('0013_company_governance_compliance', '62c453af1f6af0a21b88af3b1c524ba6d58186ab715e13cbf8e3eed711453259', CURRENT_TIMESTAMP);
+VALUES ('0013_company_governance_compliance', 'edc0866e5e7db5c455a48b9572cfd37c72e03f97c0d731f5672f8ab371489687', CURRENT_TIMESTAMP);
