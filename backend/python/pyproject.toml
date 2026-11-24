@@ -1,0 +1,16 @@
+[project]
+name = "opoint-python-worker"
+version = "0.1.0"
+description = "Staged Python parity implementation for Opoint Cloudflare Worker."
+requires-python = ">=3.13"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "workers-py",
+    "workers-runtime-sdk",
+]
+
+[tool.ruff]
+line-length = 88
+target-version = "py313"
