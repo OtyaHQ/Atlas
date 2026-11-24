@@ -60,6 +60,11 @@ async function forwardGet(request: Request): Promise<Response> {
     "compliance-templates": "/v1/governance/obligation-templates",
     "compliance-obligations": "/v1/governance/obligations",
     "obligation-events": "/v1/governance/obligations",
+    "hr-summary": "/v1/hr/summary",
+    "hr-reference-data": "/v1/hr/reference-data",
+    "hr-employees": "/v1/hr/employees",
+    "hr-employee-assignments": "/v1/hr/employees",
+    "hr-employee-documents": "/v1/hr/employees",
   };
   const path = routes[view];
   if (!path) return jsonResponse({ error: "unsupported_workforce_view" }, 400);
@@ -70,7 +75,12 @@ async function forwardGet(request: Request): Promise<Response> {
       return jsonResponse({ error: "company_access_denied" }, 403);
     }
     headers.set("X-Company-ID", companyId);
-  } else if (["staff", "branches", "invitations", "assignments"].includes(view)) {
+  } else if ([
+    "staff", "branches", "invitations", "assignments",
+    "governance-summary", "legal-profile", "governance-documents", "compliance-templates",
+    "compliance-obligations", "obligation-events",
+    "hr-summary", "hr-reference-data", "hr-employees", "hr-employee-assignments", "hr-employee-documents",
+  ].includes(view)) {
     return jsonResponse({ error: "company_selection_required" }, 400);
   }
 
@@ -79,6 +89,16 @@ async function forwardGet(request: Request): Promise<Response> {
     const obligationId = clean(url.searchParams.get("obligationId"), 80);
     if (!idIsSafe(obligationId)) return jsonResponse({ error: "obligation_id_required" }, 400);
     target.pathname = "/v1/governance/obligations/" + encodeURIComponent(obligationId) + "/events";
+  }
+  if (view === "hr-employees") {
+    const status = clean(url.searchParams.get("status"), 24).toUpperCase();
+    if (status) target.searchParams.set("status", status);
+  }
+  if (view === "hr-employee-assignments" || view === "hr-employee-documents") {
+    const employeeId = clean(url.searchParams.get("employeeId"), 80);
+    if (!idIsSafe(employeeId)) return jsonResponse({ error: "employee_id_required" }, 400);
+    const suffix = view === "hr-employee-assignments" ? "assignments" : "documents";
+    target.pathname = "/v1/hr/employees/" + encodeURIComponent(employeeId) + "/" + suffix;
   }
   if (branchId) {
     if (!idIsSafe(branchId)) return jsonResponse({ error: "invalid_branch" }, 400);
@@ -300,6 +320,84 @@ async function forwardPost(request: Request): Promise<Response> {
         }
         path = "/v1/governance/documents/" + encodeURIComponent(documentId) + "/verify";
         payload = { decision, reason };
+        break;
+      }
+
+      case "create-employee": {
+        const staffMembershipId = clean(body.staffMembershipId, 80);
+        const employeeNumber = clean(body.employeeNumber, 32).toUpperCase();
+        const employmentType = clean(body.employmentType || "PERMANENT", 24).toUpperCase();
+        const hireDate = body.hireDate || null;
+        const workPhone = clean(body.workPhone, 30) || null;
+        const workEmail = clean(body.workEmail, 254).toLowerCase() || null;
+        if (!idIsSafe(staffMembershipId) || !/^[A-Z0-9][A-Z0-9._-]{1,31}$/.test(employeeNumber) || reason.length < 4) {
+          return jsonResponse({ error: "employee_profile_fields_invalid" }, 400);
+        }
+        path = "/v1/hr/employees";
+        payload = { staffMembershipId, employeeNumber, employmentType, hireDate, workPhone, workEmail, notes: clean(body.notes, 1000) || null, reason };
+        break;
+      }
+      case "update-employee": {
+        const employeeId = clean(body.employeeId, 80);
+        const employmentStatus = clean(body.employmentStatus, 24).toUpperCase();
+        if (!idIsSafe(employeeId) || !employmentStatus || reason.length < 4) {
+          return jsonResponse({ error: "employee_id_status_and_reason_required" }, 400);
+        }
+        path = "/v1/hr/employees/" + encodeURIComponent(employeeId);
+        method = "PATCH";
+        payload = {
+          employmentStatus,
+          ...(body.employmentType !== undefined ? { employmentType: clean(body.employmentType, 24).toUpperCase() } : {}),
+          ...(body.hireDate !== undefined ? { hireDate: body.hireDate || null } : {}),
+          ...(body.endDate !== undefined ? { endDate: body.endDate || null } : {}),
+          ...(body.workPhone !== undefined ? { workPhone: clean(body.workPhone, 30) || null } : {}),
+          ...(body.workEmail !== undefined ? { workEmail: clean(body.workEmail, 254).toLowerCase() || null } : {}),
+          ...(body.notes !== undefined ? { notes: clean(body.notes, 1000) || null } : {}),
+          reason,
+        };
+        break;
+      }
+      case "create-employee-assignment": {
+        const employeeId = clean(body.employeeId, 80);
+        const branchId = clean(body.branchId, 80);
+        const departmentId = clean(body.departmentId, 80);
+        const positionId = clean(body.positionId, 80);
+        const assignmentType = clean(body.assignmentType || "PRIMARY", 16).toUpperCase();
+        if (!idIsSafe(employeeId) || !idIsSafe(branchId)
+          || (departmentId && !idIsSafe(departmentId)) || (positionId && !idIsSafe(positionId))
+          || reason.length < 4) {
+          return jsonResponse({ error: "employee_assignment_fields_invalid" }, 400);
+        }
+        path = "/v1/hr/employees/" + encodeURIComponent(employeeId) + "/assignments";
+        payload = {
+          branchId, departmentId: departmentId || null, positionId: positionId || null,
+          assignmentType, startsAt: body.startsAt || null, endsAt: body.endsAt || null, reason,
+        };
+        break;
+      }
+      case "update-employee-assignment": {
+        const assignmentId = clean(body.assignmentId, 80);
+        const status = clean(body.status, 16).toUpperCase();
+        if (!idIsSafe(assignmentId) || !status || reason.length < 4) {
+          return jsonResponse({ error: "employee_assignment_id_status_and_reason_required" }, 400);
+        }
+        path = "/v1/hr/assignments/" + encodeURIComponent(assignmentId);
+        method = "PATCH";
+        payload = { status, reason };
+        break;
+      }
+      case "register-employee-document": {
+        const employeeId = clean(body.employeeId, 80);
+        const storedFileId = clean(body.storedFileId, 80);
+        const documentType = clean(body.documentType, 40).toUpperCase();
+        if (!idIsSafe(employeeId) || !idIsSafe(storedFileId) || !documentType || reason.length < 4) {
+          return jsonResponse({ error: "employee_document_fields_invalid" }, 400);
+        }
+        path = "/v1/hr/employees/" + encodeURIComponent(employeeId) + "/documents";
+        payload = {
+          storedFileId, documentType, classification: clean(body.classification || "CONFIDENTIAL", 16).toUpperCase(),
+          issuedAt: body.issuedAt || null, expiresAt: body.expiresAt || null, reason,
+        };
         break;
       }
       default:
