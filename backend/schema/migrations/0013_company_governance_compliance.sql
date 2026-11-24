@@ -222,6 +222,76 @@ BEFORE UPDATE OF verification_status ON governance_documents
 WHEN OLD.verification_status<>'UNVERIFIED'
 BEGIN SELECT RAISE(ABORT,'governance_document_verification_is_terminal'); END;
 
+
+CREATE TRIGGER IF NOT EXISTS governance_document_file_company_guard_insert
+BEFORE INSERT ON governance_documents
+WHEN NOT EXISTS (
+  SELECT 1 FROM stored_files f
+   WHERE f.id=NEW.stored_file_id AND f.company_id=NEW.company_id
+     AND f.classification IN ('INTERNAL','CONFIDENTIAL','RESTRICTED')
+     AND f.size_bytes>0
+)
+BEGIN SELECT RAISE(ABORT,'PRIVATE_COMPANY_FILE_REQUIRED'); END;
+
+CREATE TRIGGER IF NOT EXISTS governance_document_file_company_guard_update
+BEFORE UPDATE OF company_id,stored_file_id ON governance_documents
+WHEN NOT EXISTS (
+  SELECT 1 FROM stored_files f
+   WHERE f.id=NEW.stored_file_id AND f.company_id=NEW.company_id
+     AND f.classification IN ('INTERNAL','CONFIDENTIAL','RESTRICTED')
+     AND f.size_bytes>0
+)
+BEGIN SELECT RAISE(ABORT,'PRIVATE_COMPANY_FILE_REQUIRED'); END;
+
+CREATE TRIGGER IF NOT EXISTS governance_document_independent_reviewer_guard
+BEFORE UPDATE OF verification_status ON governance_documents
+WHEN OLD.verification_status='UNVERIFIED'
+ AND (
+   NEW.verified_by IS NULL
+   OR NEW.verified_by=OLD.uploaded_by
+   OR NEW.verified_at IS NULL
+   OR length(trim(COALESCE(NEW.verification_reason,'')))<4
+ )
+BEGIN SELECT RAISE(ABORT,'INDEPENDENT_DOCUMENT_REVIEWER_REQUIRED'); END;
+
+CREATE TRIGGER IF NOT EXISTS compliance_responsible_membership_guard_insert
+BEFORE INSERT ON compliance_obligations
+WHEN NEW.responsible_membership_id IS NOT NULL
+ AND NOT EXISTS (
+   SELECT 1 FROM staff_memberships sm
+    WHERE sm.id=NEW.responsible_membership_id
+      AND sm.company_id=NEW.company_id
+      AND sm.status='ACTIVE'
+ )
+BEGIN SELECT RAISE(ABORT,'ACTIVE_COMPANY_MEMBERSHIP_REQUIRED'); END;
+
+CREATE TRIGGER IF NOT EXISTS compliance_responsible_membership_guard_update
+BEFORE UPDATE OF responsible_membership_id,company_id ON compliance_obligations
+WHEN NEW.responsible_membership_id IS NOT NULL
+ AND NOT EXISTS (
+   SELECT 1 FROM staff_memberships sm
+    WHERE sm.id=NEW.responsible_membership_id
+      AND sm.company_id=NEW.company_id
+      AND sm.status='ACTIVE'
+ )
+BEGIN SELECT RAISE(ABORT,'ACTIVE_COMPANY_MEMBERSHIP_REQUIRED'); END;
+
+CREATE TRIGGER IF NOT EXISTS compliance_filed_obligation_guard_insert
+BEFORE INSERT ON compliance_obligations
+WHEN NEW.workflow_status='FILED'
+ AND (
+   NEW.applicability_status<>'APPLICABLE'
+   OR NEW.evidence_document_id IS NULL
+   OR NEW.completed_at IS NULL
+   OR NOT EXISTS (
+     SELECT 1 FROM governance_documents d
+      WHERE d.company_id=NEW.company_id
+        AND d.id=NEW.evidence_document_id
+        AND d.verification_status='VERIFIED'
+   )
+ )
+BEGIN SELECT RAISE(ABORT,'FILED_REQUIRES_VERIFIED_EVIDENCE'); END;
+
 CREATE TRIGGER IF NOT EXISTS compliance_filed_obligation_guard
 BEFORE UPDATE OF workflow_status ON compliance_obligations
 WHEN NEW.workflow_status='FILED'
@@ -240,4 +310,4 @@ BEGIN SELECT RAISE(ABORT,'FILED_REQUIRES_VERIFIED_EVIDENCE'); END;
 
 -- Checksum covers the DDL above and excludes this migration-ledger insert.
 INSERT INTO opoint_schema_migrations (version, checksum_sha256, applied_at)
-VALUES ('0013_company_governance_compliance', '35426beb5008e4e551223455d2a41673f4b696757c3b8787a95c89cd9f13b29e', CURRENT_TIMESTAMP);
+VALUES ('0013_company_governance_compliance', '8d197b3be44d08eeefc5eca5618b8765c0904e4115868ad73ab38669a3f11fec', CURRENT_TIMESTAMP);
