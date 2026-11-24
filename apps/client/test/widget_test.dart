@@ -75,7 +75,7 @@ void main() {
       ),
     );
     expect(decorator.decoration.labelText, 'Otya User ID');
-    expect(decorator.decoration.hintText, '2IS12345678');
+    expect(decorator.decoration.hintText, '3id35189');
     expect(editable.keyboardType, TextInputType.text);
   });
 
