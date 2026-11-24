@@ -624,7 +624,7 @@ export default function WorkforcePortal() {
             <button className={"side-link " + (tab === "assignments" ? "active" : "")} onClick={() => setTab("assignments")}><ClipboardList size={15} /> Work assignments</button>
           </>
         ) : (
-          <button className={"side-link " + (tab !== "governance" ? "active" : "")}><UserCheck size={15} /> My work</button>
+          <button className={"side-link " + (tab !== "governance" ? "active" : "")} onClick={() => setTab("staff")}><UserCheck size={15} /> My work</button>
         )}
         {canViewGovernance ? <button className={"side-link " + (tab === "governance" ? "active" : "")} onClick={() => setTab("governance")}><ShieldCheck size={15} /> Governance & compliance</button> : null}
         <div className="side-note">
@@ -797,7 +797,7 @@ export default function WorkforcePortal() {
               ) : null}
             </>
           ) : tab === "governance" && canViewGovernance ? (
-            <CompanyGovernancePanel companyId={activeMembership.company_id} role={activeMembership.role_key} />
+            <CompanyGovernancePanel companyId={activeMembership?.company_id ?? ""} role={activeMembership?.role_key ?? ""} userId={identity?.userId ?? ""} />
           ) : (
             <section className="panel">
               <div className="panel-head"><div><h2>Your active duties</h2><p>Only work areas and branches assigned to your active membership are shown.</p></div><Activity size={17} /></div>
