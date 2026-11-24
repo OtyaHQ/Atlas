@@ -1,9 +1,27 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../auth/data/oid_auth_repository.dart';
 import '../domain/workspace_section.dart';
 
 class WorkspaceShell extends StatefulWidget {
-  const WorkspaceShell({super.key});
+  const WorkspaceShell({
+    required this.companyName,
+    required this.role,
+    required this.email,
+    required this.memberships,
+    required this.selectedCompanyId,
+    required this.onCompanyChanged,
+    required this.onSignOut,
+    super.key,
+  });
+
+  final String companyName;
+  final String role;
+  final String email;
+  final List<OpointMembership> memberships;
+  final String selectedCompanyId;
+  final ValueChanged<String> onCompanyChanged;
+  final VoidCallback onSignOut;
 
   @override
   State<WorkspaceShell> createState() => _WorkspaceShellState();
@@ -23,12 +41,24 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: isWide ? 24 : null,
-        title: const _OpointWordmark(),
-        actions: const [
+        title: _OpointWordmark(companyName: widget.companyName),
+        actions: [
+          if (widget.memberships.length > 1)
+            _CompanyPicker(
+              memberships: widget.memberships,
+              selectedCompanyId: widget.selectedCompanyId,
+              onChanged: widget.onCompanyChanged,
+            ),
           Padding(
-            padding: EdgeInsets.only(right: 16),
-            child: _BuildStatus(),
+            padding: const EdgeInsets.only(right: 8),
+            child: _BuildStatus(role: widget.role),
           ),
+          IconButton(
+            onPressed: widget.onSignOut,
+            tooltip: 'Sign out',
+            icon: const Icon(Icons.logout_outlined),
+          ),
+          const SizedBox(width: 8),
         ],
       ),
       drawer: isWide
@@ -36,6 +66,7 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
           : Drawer(
               child: SafeArea(
                 child: _MobileNavigation(
+                  companyName: widget.companyName,
                   selected: _selectedSection,
                   onSelected: (section) {
                     Navigator.of(context).pop();
@@ -53,7 +84,12 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
               onSelected: _selectSection,
             ),
           Expanded(
-            child: _WorkspaceContent(section: _selectedSection),
+            child: _WorkspaceContent(
+              section: _selectedSection,
+              companyName: widget.companyName,
+              role: widget.role,
+              email: widget.email,
+            ),
           ),
         ],
       ),
@@ -61,8 +97,53 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
   }
 }
 
+class _CompanyPicker extends StatelessWidget {
+  const _CompanyPicker({
+    required this.memberships,
+    required this.selectedCompanyId,
+    required this.onChanged,
+  });
+
+  final List<OpointMembership> memberships;
+  final String selectedCompanyId;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 240),
+      child: Padding(
+        padding: const EdgeInsets.only(right: 10),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<String>(
+            value: memberships.any((item) => item.companyId == selectedCompanyId)
+                ? selectedCompanyId
+                : memberships.first.companyId,
+            isExpanded: true,
+            items: [
+              for (final membership in memberships)
+                DropdownMenuItem(
+                  value: membership.companyId,
+                  child: Text(
+                    membership.companyName,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            onChanged: (value) {
+              if (value != null) onChanged(value);
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _OpointWordmark extends StatelessWidget {
-  const _OpointWordmark();
+  const _OpointWordmark({this.companyName});
+
+  final String? companyName;
 
   @override
   Widget build(BuildContext context) {
@@ -98,7 +179,9 @@ class _OpointWordmark extends StatelessWidget {
                   ),
             ),
             Text(
-              'BUSINESS WORKSPACE',
+              companyName == null || companyName!.isEmpty
+                  ? 'BUSINESS WORKSPACE'
+                  : companyName!,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: colors.onSurfaceVariant,
                     letterSpacing: 0.8,
@@ -112,7 +195,9 @@ class _OpointWordmark extends StatelessWidget {
 }
 
 class _BuildStatus extends StatelessWidget {
-  const _BuildStatus();
+  const _BuildStatus({required this.role});
+
+  final String role;
 
   @override
   Widget build(BuildContext context) {
@@ -125,7 +210,7 @@ class _BuildStatus extends StatelessWidget {
         borderRadius: BorderRadius.circular(99),
       ),
       child: Text(
-        'Foundation build',
+        role,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
               color: colors.onSurfaceVariant,
               fontWeight: FontWeight.w600,
@@ -181,8 +266,10 @@ class _MobileNavigation extends StatelessWidget {
   const _MobileNavigation({
     required this.selected,
     required this.onSelected,
+    required this.companyName,
   });
 
+  final String companyName;
   final WorkspaceSection selected;
   final ValueChanged<WorkspaceSection> onSelected;
 
@@ -196,7 +283,7 @@ class _MobileNavigation extends StatelessWidget {
         Container(
           color: colors.surfaceContainerLow,
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
-          child: const _OpointWordmark(),
+          child: _OpointWordmark(companyName: companyName),
         ),
         const SizedBox(height: 10),
         for (final section in WorkspaceSection.values)
@@ -212,9 +299,17 @@ class _MobileNavigation extends StatelessWidget {
 }
 
 class _WorkspaceContent extends StatelessWidget {
-  const _WorkspaceContent({required this.section});
+  const _WorkspaceContent({
+    required this.section,
+    required this.companyName,
+    required this.role,
+    required this.email,
+  });
 
   final WorkspaceSection section;
+  final String companyName;
+  final String role;
+  final String email;
 
   @override
   Widget build(BuildContext context) {
@@ -241,14 +336,14 @@ class _WorkspaceContent extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 section == WorkspaceSection.overview
-                    ? 'Business operations, people and financial controls in one company workspace.'
+                    ? '$companyName · $role · $email'
                     : section.description,
                 style: theme.textTheme.bodyLarge?.copyWith(
                   color: colors.onSurfaceVariant,
                 ),
               ),
               const SizedBox(height: 26),
-              _AccessBoundaryCard(section: section),
+              _AccessBoundaryCard(section: section, companyName: companyName),
               const SizedBox(height: 18),
               if (section == WorkspaceSection.overview)
                 const _WorkspacePrinciples()
@@ -264,9 +359,13 @@ class _WorkspaceContent extends StatelessWidget {
 }
 
 class _AccessBoundaryCard extends StatelessWidget {
-  const _AccessBoundaryCard({required this.section});
+  const _AccessBoundaryCard({
+    required this.section,
+    required this.companyName,
+  });
 
   final WorkspaceSection section;
+  final String companyName;
 
   @override
   Widget build(BuildContext context) {
@@ -304,18 +403,18 @@ class _AccessBoundaryCard extends StatelessWidget {
                 children: [
                   Text(
                     section == WorkspaceSection.overview
-                        ? 'Company access is not connected in this build'
-                        : 'Live company data is not connected in this build',
+                        ? 'Company access verified'
+                        : 'Live business data is not connected yet',
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'This is the initial application foundation. Otya ID sign-in, '
-                    'active company membership, branch permissions and live API '
-                    'data will be connected in the next implementation stage. '
-                    'No sample balances, staff records or transactions are shown.',
+                    'Your Otya ID is signed in and Opoint has confirmed your company membership. '
+                    'The $companyName business-data screens are being connected '
+                    'to the existing Opoint API. No sample balances, staff '
+                    'records or transactions are shown.',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: colors.onSurfaceVariant,
                       height: 1.5,
