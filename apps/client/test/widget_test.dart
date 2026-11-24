@@ -1,6 +1,7 @@
 import 'dart:ui' show Size;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:opoint_client/app/opoint_app.dart';
 import 'package:opoint_client/features/auth/data/oid_auth_repository.dart';
 
@@ -62,9 +63,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Otya User ID'), findsOneWidget);
-    expect(find.text('Email address'), findsNothing);
-    expect(find.text('2IS12345678'), findsOneWidget);
+    final fields = tester.widgetList<TextFormField>(
+      find.byType(TextFormField),
+    ).toList();
+    expect(fields, hasLength(2));
+    expect(fields.first.decoration.labelText, 'Otya User ID');
+    expect(fields.first.decoration.hintText, '2IS12345678');
+    expect(fields.first.keyboardType, TextInputType.text);
   });
 
   testWidgets('user without a company membership cannot see workspace data',
