@@ -32,6 +32,7 @@ db.executemany(
 )
 migration = (ROOT / "schema" / "migrations" / "0012_branch_operations_metadata.sql").read_text(encoding="utf-8")
 db.executescript(migration)
+db.executescript((ROOT / "schema" / "migrations" / "0013_company_governance_compliance.sql").read_text(encoding="utf-8"))
 
 columns = {row[1] for row in db.execute("PRAGMA table_info(branches)")}
 assert {"town_council", "location_label", "public_phone", "is_primary"} <= columns
