@@ -13,6 +13,7 @@ import {
   handleStaffInvitationAcceptance,
   handleStaffInvitationManagement,
   handleStaffMembershipStatusManagement,
+  dispatchOpointStaffAccountOutbox,
 } from "./staff-invitations.mjs";
 import { handleRetailWriteRoutes } from "./retail-operations.mjs";
 
@@ -1003,6 +1004,9 @@ async function handle(request, env) {
 }
 
 const worker = {
+  async scheduled(_controller, env, context) {
+    context.waitUntil(dispatchOpointStaffAccountOutbox(env));
+  },
   async fetch(request, env) {
     try {
       return await handle(request, env);
