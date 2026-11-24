@@ -7,11 +7,13 @@ class WorkspaceAccessGate extends StatefulWidget {
   const WorkspaceAccessGate({
     required this.session,
     required this.onSignOut,
+    required this.onAcceptInvitation,
     super.key,
   });
 
   final OpointSession session;
   final VoidCallback onSignOut;
+  final Future<OpointSession> Function(String token) onAcceptInvitation;
 
   @override
   State<WorkspaceAccessGate> createState() => _WorkspaceAccessGateState();
@@ -27,6 +29,7 @@ class _WorkspaceAccessGateState extends State<WorkspaceAccessGate> {
       return _NoCompanyAccess(
         session: widget.session,
         onSignOut: widget.onSignOut,
+        onAcceptInvitation: widget.onAcceptInvitation,
       );
     }
 
@@ -48,19 +51,69 @@ class _WorkspaceAccessGateState extends State<WorkspaceAccessGate> {
   }
 }
 
-class _NoCompanyAccess extends StatelessWidget {
+class _NoCompanyAccess extends StatefulWidget {
   const _NoCompanyAccess({
     required this.session,
     required this.onSignOut,
+    required this.onAcceptInvitation,
   });
 
   final OpointSession session;
   final VoidCallback onSignOut;
+  final Future<OpointSession> Function(String token) onAcceptInvitation;
+
+  @override
+  State<_NoCompanyAccess> createState() => _NoCompanyAccessState();
+}
+
+class _NoCompanyAccessState extends State<_NoCompanyAccess> {
+  final _tokenController = TextEditingController();
+  bool _submitting = false;
+  String? _error;
+  String? _notice;
+
+  @override
+  void dispose() {
+    _tokenController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _acceptInvitation() async {
+    final token = _tokenController.text.trim().toLowerCase();
+    if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(token)) {
+      setState(() => _error = 'Enter the complete 64-character invitation code.');
+      return;
+    }
+
+    setState(() {
+      _submitting = true;
+      _error = null;
+      _notice = null;
+    });
+
+    try {
+      await widget.onAcceptInvitation(token);
+      if (!mounted) return;
+      setState(() {
+        _tokenController.clear();
+        _notice = 'Invitation accepted. Your company Owner or Admin must activate your membership before you can access operations.';
+      });
+    } on OpointAuthException catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'The invitation could not be accepted. Please try again.');
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final session = widget.session;
     final hasPending = session.pendingMemberships.isNotEmpty;
 
     return Scaffold(
@@ -68,7 +121,7 @@ class _NoCompanyAccess extends StatelessWidget {
         title: const Text('Opoint access'),
         actions: [
           TextButton.icon(
-            onPressed: onSignOut,
+            onPressed: widget.onSignOut,
             icon: const Icon(Icons.logout_outlined),
             label: const Text('Sign out'),
           ),
@@ -116,6 +169,89 @@ class _NoCompanyAccess extends StatelessWidget {
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: colors.onSurfaceVariant,
                         height: 1.55,
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    Text(
+                      'Accept a company invitation',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Paste the one-time code sent to this verified email. '
+                      'Your membership remains pending until the company Owner or Admin activates it.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                        height: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _tokenController,
+                      enabled: session.emailVerified && !_submitting,
+                      maxLength: 64,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      keyboardType: TextInputType.visiblePassword,
+                      textInputAction: TextInputAction.done,
+                      onChanged: (value) {
+                        final normalized = value.toLowerCase().replaceAll(RegExp(r'[^a-f0-9]'), '');
+                        if (normalized != value) {
+                          _tokenController.value = TextEditingValue(
+                            text: normalized,
+                            selection: TextSelection.collapsed(offset: normalized.length),
+                          );
+                        }
+                      },
+                      onSubmitted: (_) => _acceptInvitation(),
+                      decoration: const InputDecoration(
+                        labelText: '64-character invitation code',
+                        hintText: 'Paste the code from your invitation email',
+                        prefixIcon: Icon(Icons.key_outlined),
+                        counterText: '',
+                      ),
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        _error!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.error,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                    if (_notice != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        _notice!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.primary,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: session.emailVerified &&
+                                !_submitting &&
+                                _tokenController.text.length == 64
+                            ? _acceptInvitation
+                            : null,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: _submitting
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Text('Accept invitation'),
+                        ),
                       ),
                     ),
                     if (hasPending) ...[
