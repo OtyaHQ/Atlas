@@ -58,6 +58,12 @@ jobs:
       - name: Test complete schema health readiness
         run: node --test cloudflare-api/tests/health-readiness.test.mjs
 
+      - name: Test staged Python Worker health and capability contracts
+        run: |
+          set -euo pipefail
+          python3 -m py_compile backend/python/src/*.py
+          python3 -m unittest discover -s backend/python/tests -v
+
       - name: Test permanent Opoint brand contract
         run: npm run test:branding
 
