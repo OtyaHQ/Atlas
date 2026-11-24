@@ -89,6 +89,25 @@ void main() {
     expect(editable.keyboardType, TextInputType.text);
   });
 
+  testWidgets('Opoint sign-in offers password setup for an existing Otya account',
+      (tester) async {
+    setWideViewport(tester);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      OpointApp(authRepository: FakeAuthRepository(null)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Forgot or set a password?'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Set or reset your Otya password'), findsOneWidget);
+    expect(find.textContaining('Already use Google in Omy?'), findsOneWidget);
+    expect(find.textContaining('does not create another account'), findsOneWidget);
+  });
+
   testWidgets('user without a company membership cannot see workspace data',
       (tester) async {
     setWideViewport(tester);
