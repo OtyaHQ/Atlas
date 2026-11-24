@@ -69,3 +69,13 @@ The authenticated Opoint company backend exposes owner/admin-only HR routes unde
 - HR APIs are limited to Owner/Admin because employee records are confidential. They do not store national ID values, personal bank credentials, provider PINs or unnecessary medical data. Employee document references must point to existing private company files.
 
 Employment, leave, termination, assignment and document changes are recorded in the company audit log. This operational module is not a substitute for employment contracts, lawful HR practices, PAYE or NSSF compliance.
+
+## Finance and accounting oversight
+
+The Owner, Admin, Accountant and Auditor roles can use read-only finance endpoints under `/v1/finance/`. The `overview` endpoint aggregates the existing company ledger, expense, supplier, purchase-order, cash-session, reconciliation, payment-intent, commission and sales records. The `records` endpoint provides bounded lists of individual expense, purchase, reconciliation, journal, payment, cash-session or supplier records.
+
+- Finance data is company-scoped and optionally branch-filtered after validating the branch is active.
+- Payment reference values are not returned by finance record lists; only a flag states whether provider/external references exist.
+- Posted journal balances are displayed from the existing journal-entry balance view; this module does not create or alter journal entries.
+- This is reporting and oversight, not a substitute for double-entry source records, bank statements, formal monthly close, tax returns or professional accounting review.
+- The API is read-only. Expense, purchase, payment and reconciliation mutations remain governed by their existing operational services.
