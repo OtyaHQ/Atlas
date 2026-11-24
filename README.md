@@ -46,7 +46,7 @@ Provider integrations are independent and must not be conflated: Quickteller Bus
 
 OPoint is a company workspace. A person may have an Otya ID without having access to a company. OID authenticates the person; OPoint separately checks active company membership, branch access, role and financial permissions. Do not place Cloudflare Access in front of the normal staff portal because customer-company staff are not members of the Otya Cloudflare account.
 
-Omy Play remains a separate public consumer product. Public Omy registration does not grant OPoint company access.
+Omy Play remains a separate public consumer product but uses the same OID person account. Media-player display, artist and creator names are profile data, not a second login. Public Omy registration does not grant OPoint company membership.
 
 ## Technology ownership
 
