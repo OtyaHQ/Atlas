@@ -247,6 +247,10 @@ export default function PeopleOperationsPanel({companyId,reason,onReasonChange}:
         </tbody></table></div>
       </section>
     </>:null}
+    <div className="field full-width hr-change-reason">
+      <label htmlFor="hrChangeReason">Reason for HR changes</label>
+      <input className="input" id="hrChangeReason" value={reason} onChange={event=>onReasonChange(event.target.value)} maxLength={300} minLength={4} required/>
+    </div>
     <div className="toolbar"><p className="form-hint">HR records are confidential and separate from Opoint account memberships. This is not payroll, tax or legal advice; confirm employment obligations with a qualified adviser.</p><button className="button" onClick={()=>void load()} disabled={loading||busy}><RefreshCw size={13}/> Refresh HR records</button></div>
     {loading?<div className="empty"><span className="spinner"/> Loading people operations…</div>:null}
   </div>;
