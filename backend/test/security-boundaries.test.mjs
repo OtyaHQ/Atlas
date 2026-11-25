@@ -61,6 +61,7 @@ function makeEnv(options = {}) {
       },
     },
     OPOINT_PHONE_SERVICE_TOKEN: options.phoneServiceToken ?? "synthetic-opoint-phone-service-token-32-bytes",
+    PHONE_VERIFICATION_ENABLED: options.phoneVerificationEnabled ?? "true",
     DB: {
       prepare(sql) {
         const statement = {
@@ -235,6 +236,15 @@ test("a person without active Opoint company membership cannot request SMS", asy
 
   assert.equal(response.status, 403);
   assert.equal((await response.json()).error, "company_access_denied");
+  assert.equal(calls.phone.length, 0);
+});
+
+test("Opoint phone verification stays disabled until the product rollout flag is enabled", async () => {
+  const { env, calls } = makeEnv({ phoneVerificationEnabled: "false" });
+  const response = await worker.fetch(phoneVerificationRequest("request", { phone_number: "+256700123456" }), env);
+
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error, "phone_verification_disabled");
   assert.equal(calls.phone.length, 0);
 });
 
