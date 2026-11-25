@@ -25,7 +25,7 @@ const activeAssignment = {
 };
 
 function makeEnv(options = {}) {
-  const calls = { identity: [], queries: [] };
+  const calls = { identity: [], queries: [], phone: [] };
   const userId = options.userId ?? "user-otya-a";
   const membership = options.membership === undefined ? activeMembership : options.membership;
   const assignment = options.assignment === undefined ? activeAssignment : options.assignment;
@@ -33,6 +33,19 @@ function makeEnv(options = {}) {
   const env = {
     OID: {
       async fetch(request) {
+        const url = new URL(request.url);
+        if (url.pathname.startsWith("/internal/opoint/phone/")) {
+          calls.phone.push({
+            url: request.url,
+            method: request.method,
+            hasAuthorization: Boolean(request.headers.get("authorization")),
+            service: request.headers.get("x-otya-service"),
+            serviceToken: request.headers.get("x-otya-service-token"),
+            body: await request.clone().json(),
+          });
+          if (options.phoneError) throw options.phoneError;
+          return options.phoneResponse ?? Response.json({ ok: true, status: "accepted" }, { status: 202 });
+        }
         calls.identity.push({
           url: request.url,
           method: request.method,
@@ -176,6 +189,61 @@ test("denies a verified person who is not a member of the selected company", asy
   assert.equal(calls.queries.length, 1);
   assert.deepEqual(calls.queries[0].values, ["user-otya-a", "another-company"]);
   assert.equal(calls.queries.some(query => query.sql.includes("FROM products")), false);
+});
+
+function phoneVerificationRequest(action, body, { token = "synthetic-access-token", companyId = "company-otya" } = {}) {
+  return new Request("https://opoint.test/v1/account/phone/" + action, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token}`,
+      "x-company-id": companyId,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+test("active Opoint members can request phone verification only through the private OID service boundary", async () => {
+  const { env, calls } = makeEnv();
+  const response = await worker.fetch(phoneVerificationRequest("request", { phone_number: "+256700123456" }), env);
+
+  assert.equal(response.status, 202);
+  assert.deepEqual(await response.json(), { ok: true, status: "accepted" });
+  assert.equal(calls.identity.length, 1);
+  assert.equal(calls.phone.length, 1);
+  assert.equal(new URL(calls.phone[0].url).pathname, "/internal/opoint/phone/request");
+  assert.equal(calls.phone[0].method, "POST");
+  assert.equal(calls.phone[0].hasAuthorization, true);
+  assert.equal(calls.phone[0].service, "opoint");
+  assert.equal(calls.phone[0].serviceToken, "synthetic-opoint-phone-service-token-32-bytes");
+  assert.deepEqual(calls.phone[0].body, { phone_number: "+256700123456" });
+});
+
+test("Opoint phone verification consumes only the A1234-shaped code through the private OID boundary", async () => {
+  const { env, calls } = makeEnv();
+  const response = await worker.fetch(phoneVerificationRequest("verify", { otp: "a1234" }), env);
+
+  assert.equal(response.status, 202);
+  assert.equal(new URL(calls.phone[0].url).pathname, "/internal/opoint/phone/verify");
+  assert.deepEqual(calls.phone[0].body, { otp: "A1234" });
+});
+
+test("a person without active Opoint company membership cannot request SMS", async () => {
+  const { env, calls } = makeEnv({ membership: null });
+  const response = await worker.fetch(phoneVerificationRequest("request", { phone_number: "+256700123456" }), env);
+
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, "company_access_denied");
+  assert.equal(calls.phone.length, 0);
+});
+
+test("Opoint phone verification fails closed without its dedicated service secret", async () => {
+  const { env, calls } = makeEnv({ phoneServiceToken: "" });
+  const response = await worker.fetch(phoneVerificationRequest("request", { phone_number: "+256700123456" }), env);
+
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error, "phone_verification_unavailable");
+  assert.equal(calls.phone.length, 0);
 });
 
 test("denies a member selecting a branch outside their membership scope", async () => {
