@@ -75,13 +75,13 @@ Never commit API tokens, service-account keys, provider credentials, signing key
 
 ## Communications identity
 
-**Otya Communications** is the shared sender identity for Opoint transactional emails and approved ecosystem notices. Staff invitations and membership lifecycle notices are delivered through OID/Resend; Opoint never receives or embeds the Resend API key.
+**Otya** is the shared sender identity for Opoint transactional emails and approved ecosystem notices. Staff invitations and membership lifecycle notices are delivered through OID/Resend; Opoint never receives or embeds the Resend API key.
 
 Phone SMS verification is **Opoint-only**. An authenticated person must have an active Opoint company membership before the Opoint API forwards a phone-verification request to OID through the private service binding. The flow uses the `A1234` verification code and EgoSMS as transport only. It does not enable phone login, phone password recovery or marketing SMS. Omy Play does not use this SMS capability.
 
 Public product routes are `/v1/opoint/account/phone/request` and `/v1/opoint/account/phone/verify`; the OID phone routes are private service-binding routes only. The rollout remains disabled until dedicated service-secret bindings, the OID migration, provider sender approval and controlled staging acceptance are complete.
 
-See the [Otya Communications Standard](https://github.com/OtyaHQ/OEnd/blob/main/docs/architecture/COMMUNICATIONS_STANDARD.md).
+See the [Otya Standard](https://github.com/OtyaHQ/OEnd/blob/main/docs/architecture/COMMUNICATIONS_STANDARD.md).
 
 ## Financial safety rules
 
