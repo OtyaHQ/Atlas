@@ -172,3 +172,34 @@ td strong { color:var(--ink); font-weight:650; }
   .tab { flex:1; padding:9px 7px; }
   .workspace-box { margin-bottom:10px; }
 }
+
+/* Company governance and compliance register */
+.governance-stack { display:grid; gap:15px; min-width:0; }
+.governance-stack .panel { margin-top:0; }
+.governance-stack .form-grid { align-items:end; }
+.governance-stack .full-width { grid-column:1/-1; }
+.governance-stack .form-hint {
+  color:var(--muted); font-size:10px; line-height:1.65;
+  border:1px dashed var(--line); border-radius:9px; padding:11px 12px;
+  background:#27E8FF08; margin:0;
+}
+.governance-stack .action-row { display:flex; flex-wrap:wrap; gap:5px; margin-top:7px; }
+.governance-stack .status-value { font-size:13px; overflow-wrap:anywhere; letter-spacing:0; }
+.governance-stack .table-wrap { margin-top:14px; }
+.governance-stack table { min-width:960px; }
+.governance-stack td { vertical-align:top; }
+.governance-stack td small { display:inline-block; color:var(--subtle); margin-top:3px; font-size:9px; line-height:1.5; }
+.governance-stack .toolbar { justify-content:flex-end; }
+@media (max-width:720px) {
+  .governance-stack .form-grid { grid-template-columns:1fr; }
+  .governance-stack .full-width { grid-column:auto; }
+  .governance-stack .grid-4 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
+/* People operations input and employment lifecycle */
+.compact-input { min-width: 132px; max-width: 164px; padding: 7px 8px; font-size: 11px; }
+.hr-change-reason { margin-top: 4px; }
+
+/* Finance reporting cards */
+.finance-secondary { margin-top: 12px; }
+.finance-secondary .stat { min-width: 0; }

@@ -43,3 +43,39 @@ npm --prefix backend run verify:schema
 ```
 
 The private Worker can be deployed without exposing a public endpoint. Opoint's company onboarding and browser session bridge must pass their acceptance checks before the OEnd gateway exposes it to the owner dashboard.
+
+## Company governance and compliance register
+
+The private backend also provides an owner/admin-scoped company legal profile, confidential governance-document register and statutory-obligation register. These records are metadata linked to Opoint's existing private file store; files are not made public and the API does not return object keys or file contents.
+
+- Legal, URA and PDPO registration states default to **UNVERIFIED**. Setting a registration to REGISTERED requires a same-company document of the correct type that has been independently reviewed and marked VERIFIED.
+- A document uploader cannot verify their own upload. Verification requires a different active company reviewer in an Owner, Admin or Auditor role.
+- Compliance obligations default to applicability UNVERIFIED. The system does not assume that a tax, employment or regulatory duty applies to the company until an authorised owner confirms applicability.
+- An obligation cannot be marked FILED without a verified evidence document. Filing history and governance events are append-only.
+- Templates are reminders and source links, not legal determinations. The owner must verify current applicability, statutory position and actual filing status with the relevant authority or qualified adviser.
+
+Routes are available under `/v1/governance/`: `summary`, `legal-profile`, `documents`, `obligation-templates`, `obligations`, and obligation event history. All data remains company-scoped and uses the authenticated OID identity plus the active Opoint membership.
+
+The migration is forward-only: `0013_company_governance_compliance.sql`. It must be backed up, reviewed and applied through the approved Opoint staging/production migration process; code deployment alone does not apply it.
+
+## Employee lifecycle and HR controls
+
+The authenticated Opoint company backend exposes owner/admin-only HR routes under `/v1/hr/` for the existing enterprise schema: employee profile summary and directory, department/position/branch reference data, preboarding profile creation, employment-status transitions, branch/department/position assignments and confidential employee-document links.
+
+- Staff membership and employment are separate records. Creating a staff invitation does not automatically create an employee record; a company Owner/Admin must explicitly create a preboarding profile.
+- Employment status starts at PREBOARDING. Activation requires a hire date and an active Opoint membership.
+- ON_LEAVE suspends employee work assignments without automatically revoking the person's Otya account. SUSPENDED employment suspends Opoint membership access; termination revokes membership access and ends active assignments in the same database batch. Owner membership termination requires a separate ownership-transfer process.
+- Returning from leave/suspension does not silently reactivate operational assignments. Access and work assignments require their own authorised review.
+- HR APIs are limited to Owner/Admin because employee records are confidential. They do not store national ID values, personal bank credentials, provider PINs or unnecessary medical data. Employee document references must point to existing private company files.
+
+Employment, leave, termination, assignment and document changes are recorded in the company audit log. This operational module is not a substitute for employment contracts, lawful HR practices, PAYE or NSSF compliance.
+
+## Finance and accounting oversight
+
+The Owner, Admin, Accountant and Auditor roles can use read-only finance endpoints under `/v1/finance/`. The `overview` endpoint aggregates the existing company ledger, expense, supplier, purchase-order, cash-session, reconciliation, payment-intent, commission and sales records. The `records` endpoint provides bounded lists of individual expense, purchase, reconciliation, journal, payment, cash-session or supplier records.
+
+- Finance data is company-scoped and optionally branch-filtered after validating the branch is active.
+- Payment reference values are not returned by finance record lists; only a flag states whether provider/external references exist.
+- Posted journal balances are displayed from the existing journal-entry balance view; this module does not create or alter journal entries.
+- This is reporting and oversight, not a substitute for double-entry source records, bank statements, formal monthly close, tax returns or professional accounting review.
+- The API is read-only. Expense, purchase, payment and reconciliation mutations remain governed by their existing operational services.

@@ -14,6 +14,7 @@ migration_paths = [
     "0010_provider_float_integrity.sql",
     "0011_single_company_guard.sql",
     "0012_branch_operations_metadata.sql",
+    "0013_company_governance_compliance.sql",
 ]
 
 db = sqlite3.connect(":memory:")

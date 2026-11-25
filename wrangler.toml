@@ -32,6 +32,7 @@ enabled = true
 binding = "DB"
 database_name = "opoint-prod-db"
 database_id = "06ded416-1ae9-4f28-b50a-d408317ad60c"
+migrations_dir = "backend/schema/migrations"
 
 [[services]]
 binding = "OID"

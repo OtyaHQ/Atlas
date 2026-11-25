@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const workflow = readFileSync(new URL("../.github/workflows/deploy-api.yml", import.meta.url), "utf8");
+const runner = readFileSync(new URL("./apply-opoint-production-migrations.mjs", import.meta.url), "utf8");
+
+test("production deployment requires manual explicit DEPLOY selection on main", () => {
+  assert.ok(workflow.includes("workflow_dispatch:"));
+  assert.ok(workflow.includes("default: NO"));
+  assert.ok(workflow.includes("- DEPLOY"));
+  assert.ok(workflow.includes("github.ref == 'refs/heads/main'"));
+  assert.ok(workflow.includes("environment: production"));
+});
+
+test("production deployment verifies private R2 backup before SQL migrations and Worker deploy", () => {
+  const backup = workflow.indexOf("Export a consistent production D1 snapshot");
+  const upload = workflow.indexOf("Upload the snapshot to private R2 and verify its checksum");
+  const migrate = workflow.indexOf("Apply only checksum-verified Opoint production migrations 0012 and 0013");
+  const deploy = workflow.indexOf("Deploy the private production Worker after backup and schema verification");
+  assert.ok(backup >= 0 && upload > backup && migrate > upload && deploy > migrate);
+  assert.ok(workflow.includes("OTYAPOINT_BACKUP_CLOUDFLARE_API_TOKEN"));
+  assert.ok(workflow.includes("ACTUAL_SHA256"));
+  assert.ok(workflow.includes("ACTUAL_BYTES"));
+});
+
+test("production workflow never replays Wrangler migration history", () => {
+  assert.ok(!workflow.includes("d1 migrations apply"));
+  assert.ok(workflow.includes("scripts/apply-opoint-production-migrations.mjs"));
+  assert.ok(runner.includes("opoint_schema_migrations"));
+  assert.ok(runner.includes("verifyMigrationSourceChecksum"));
+  assert.ok(runner.includes("Partial branch metadata exists without migration 0012 ledger evidence"));
+  assert.ok(runner.includes("Partial governance schema exists without migration 0013 ledger evidence"));
+});
+
+test("production deployment keeps payment, provider and AI execution disabled in Worker config", () => {
+  const config = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
+  assert.ok(config.includes('PAYMENT_EXECUTION_ENABLED = "false"'));
+  assert.ok(config.includes('PROVIDER_EXECUTION_ENABLED = "false"'));
+  assert.ok(config.includes('AI_ENABLED = "false"'));
+});
