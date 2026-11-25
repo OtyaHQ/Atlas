@@ -36,6 +36,21 @@ class FakeAuthRepository implements OpointSessionRepository {
   }) async {}
 
   @override
+  Future<bool> phoneVerificationEnabled() async => false;
+
+  @override
+  Future<void> requestPhoneVerification({
+    required String companyId,
+    required String phoneNumber,
+  }) async {}
+
+  @override
+  Future<void> verifyPhoneVerification({
+    required String companyId,
+    required String otp,
+  }) async {}
+
+  @override
   Future<void> signOut() async {}
 }
 
