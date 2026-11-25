@@ -275,6 +275,9 @@ async function handleOpointPhoneVerification(request, env, membership, url, requ
   if (!membership || membership.status !== "ACTIVE") {
     return json({ error: "company_access_denied", requestId }, 403, requestId);
   }
+  if (env.PHONE_VERIFICATION_ENABLED !== "true") {
+    return json({ error: "phone_verification_disabled", requestId }, 503, requestId);
+  }
   if (!env.OID?.fetch) {
     return json({ error: "identity_service_unavailable", requestId }, 503, requestId);
   }
@@ -715,6 +718,7 @@ async function handle(request, env) {
       paymentsEnabled: false,
       providerExecutionEnabled: false,
       aiAssistantEnabled: false,
+      phoneVerificationEnabled: env.PHONE_VERIFICATION_ENABLED === "true",
       salesPostingEnabled: true,
       journalPostingEnabled: true,
       cashMovementEnabled: true,
