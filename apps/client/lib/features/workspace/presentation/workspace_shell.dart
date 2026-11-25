@@ -660,14 +660,16 @@ class _OpointPhoneVerificationCardState
       _notice = null;
     });
     try {
-      await widget.repository.requestPhoneVerification(
+      final status = await widget.repository.requestPhoneVerification(
         companyId: widget.companyId,
         phoneNumber: _phoneController.text,
       );
       if (!mounted) return;
       setState(() {
-        _codeRequested = true;
-        _notice = 'A verification message was accepted for delivery. Enter the code when it arrives.';
+        _codeRequested = status != 'already_verified';
+        _notice = status == 'already_verified'
+            ? 'This phone number is already verified for your Opoint account.'
+            : 'A verification message was accepted for delivery. Enter the code when it arrives.';
       });
     } on OpointAuthException catch (error) {
       if (!mounted) return;
