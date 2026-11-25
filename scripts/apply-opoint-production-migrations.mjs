@@ -168,6 +168,14 @@ async function main() {
   console.log("Verified " + count + " consecutive production migration records and their checksums.");
 
   if (count === 11) {
+    const schemaPreflight = await query("SELECT " +
+      "(SELECT COUNT(*) FROM pragma_table_info('branches') WHERE name IN ('town_council','location_label','public_phone','is_primary')) AS existing_columns," +
+      "(SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name IN ('branches_one_active_primary_per_company','idx_branches_company_status_primary')) AS existing_indexes," +
+      "(SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name='branch_primary_status_guard') AS existing_guards");
+    if (!schemaPreflight[0] || Number(schemaPreflight[0].existing_columns) !== 0 ||
+        Number(schemaPreflight[0].existing_indexes) !== 0 || Number(schemaPreflight[0].existing_guards) !== 0) {
+      fail("Partial branch metadata exists without migration 0012 ledger evidence; refusing duplicate DDL");
+    }
     const preflight = await query("SELECT COUNT(DISTINCT company_id) AS companies," +
       "SUM(CASE WHEN status='ACTIVE' THEN 1 ELSE 0 END) AS active_branches FROM branches");
     if (Number(preflight[0]?.companies) !== 1 || Number(preflight[0]?.active_branches) < 1) {
@@ -181,10 +189,27 @@ async function main() {
   }
 
   if (count === 12) {
-    const partial = await query("SELECT COUNT(*) AS existing_governance_tables FROM sqlite_master " +
-      "WHERE type='table' AND name IN ('governance_documents','company_legal_profiles','compliance_obligations')");
-    if (Number(partial[0]?.existing_governance_tables) !== 0) {
-      fail("Governance tables exist without migration 0013 ledger evidence; refusing a potentially partial re-apply");
+    const partial = await query("SELECT " +
+      "(SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN (" +
+        "'governance_documents','company_legal_profiles','company_legal_profile_events'," +
+        "'compliance_obligations','compliance_obligation_events','governance_document_events')) AS tables," +
+      "(SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name IN (" +
+        "'idx_governance_documents_company_type','idx_company_legal_profile_events_company'," +
+        "'idx_compliance_obligations_due','idx_compliance_obligations_owner'," +
+        "'idx_compliance_obligation_events_timeline','idx_governance_document_events_timeline'," +
+        "'governance_document_event_type_once')) AS indexes," +
+      "(SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN (" +
+        "'company_legal_profile_events_no_update','company_legal_profile_events_no_delete'," +
+        "'company_legal_profile_evidence_guard_insert','company_legal_profile_evidence_guard_update'," +
+        "'governance_document_file_company_guard_insert','governance_document_file_company_guard_update'," +
+        "'governance_document_independent_reviewer_guard','governance_document_verification_guard'," +
+        "'governance_document_events_no_update','governance_document_events_no_delete'," +
+        "'compliance_responsible_membership_guard_insert','compliance_responsible_membership_guard_update'," +
+        "'compliance_obligation_events_no_update','compliance_obligation_events_no_delete'," +
+        "'compliance_filed_obligation_guard_insert','compliance_filed_obligation_guard')) AS guards");
+    if (!partial[0] || Number(partial[0].tables) !== 0 ||
+        Number(partial[0].indexes) !== 0 || Number(partial[0].guards) !== 0) {
+      fail("Partial governance schema exists without migration 0013 ledger evidence; refusing duplicate DDL");
     }
     console.log("Applying reviewed forward-only migration 0013.");
     executeMigration("0013_company_governance_compliance");
