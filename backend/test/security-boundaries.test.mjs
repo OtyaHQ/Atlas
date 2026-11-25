@@ -60,6 +60,7 @@ function makeEnv(options = {}) {
         }, { status: options.identityStatus ?? 200 });
       },
     },
+    OPOINT_PHONE_SERVICE_TOKEN: options.phoneServiceToken ?? "synthetic-opoint-phone-service-token-32-bytes",
     DB: {
       prepare(sql) {
         const statement = {
