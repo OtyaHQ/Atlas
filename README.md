@@ -10,6 +10,10 @@ Opoint is a product within the Otya ecosystem. Otya Holdings Limited is the inte
 
 See [Opoint brand usage](docs/BRANDING.md) for the approved Otya master artwork, Opoint product icon, palette and naming rules.
 
+## Ecosystem architecture
+
+Opoint follows the [canonical Otya architecture index](https://github.com/OtyaHQ/OEnd/blob/main/docs/architecture/README.md) for shared identity integration, the single public API gateway, browser BFF rules and platform operations. Opoint remains the authority for company membership, branch permissions, retail, inventory and financial records; these are not moved into OEnd or a shared database.
+
 ## Product principles
 
 - Financial correctness before convenience.
