@@ -144,7 +144,7 @@ abstract interface class OpointSessionRepository {
     required String newPassword,
   });
   Future<bool> phoneVerificationEnabled();
-  Future<void> requestPhoneVerification({
+  Future<String> requestPhoneVerification({
     required String companyId,
     required String phoneNumber,
   });
@@ -658,7 +658,7 @@ class OidAuthRepository implements OpointSessionRepository {
   }
 
   @override
-  Future<void> requestPhoneVerification({
+  Future<String> requestPhoneVerification({
     required String companyId,
     required String phoneNumber,
   }) async {
@@ -670,13 +670,14 @@ class OidAuthRepository implements OpointSessionRepository {
       );
     }
     final token = await _requireAccessToken();
-    await _submitPhoneVerification(
+    final result = await _submitPhoneVerification(
       path: '/opoint/account/phone/request',
       companyId: companyId,
       token: token,
       body: {'phone_number': normalizedPhone},
       acceptedStatuses: const {200, 202},
     );
+    return _stringOrNull(result['status']) ?? 'accepted';
   }
 
   @override
@@ -701,7 +702,7 @@ class OidAuthRepository implements OpointSessionRepository {
     );
   }
 
-  Future<void> _submitPhoneVerification({
+  Future<Map<String, dynamic>> _submitPhoneVerification({
     required String path,
     required String companyId,
     required String token,
@@ -744,6 +745,7 @@ class OidAuthRepository implements OpointSessionRepository {
         code: code,
       );
     }
+    return data;
   }
 
   @override
