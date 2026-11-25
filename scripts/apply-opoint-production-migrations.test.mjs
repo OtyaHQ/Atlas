@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { EXPECTED_MIGRATIONS, validateMigrationLedger } from "./apply-opoint-production-migrations.mjs";
+import { EXPECTED_MIGRATIONS, validateMigrationLedger, verifyMigrationSourceChecksum } from "./apply-opoint-production-migrations.mjs";
 
 const rowsFor = count => EXPECTED_MIGRATIONS.slice(0, count).map(([version, checksum_sha256]) => ({ version, checksum_sha256 }));
 
@@ -27,4 +27,9 @@ test("rejects unexpected extra migration rows", () => {
   const rows = rowsFor(13);
   rows.push({ version: "0014_unreviewed", checksum_sha256: "a".repeat(64) });
   assert.throws(() => validateMigrationLedger(rows), /beyond the reviewed Opoint migration chain/);
+});
+
+test("forward migration source files match their reviewed embedded SHA-256 checksums", () => {
+  assert.equal(verifyMigrationSourceChecksum("0012_branch_operations_metadata"), true);
+  assert.equal(verifyMigrationSourceChecksum("0013_company_governance_compliance"), true);
 });
