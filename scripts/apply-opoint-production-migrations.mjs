@@ -1,0 +1,183 @@
+#!/usr/bin/env node
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { spawnSync } from "node:child_process";
+
+const ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID;
+const API_TOKEN = process.env.CLOUDFLARE_API_TOKEN;
+const CONFIG = "wrangler.toml";
+const DATABASE_ID = "06ded416-1ae9-4f28-b50a-d408317ad60c";
+const DATABASE_NAME = "opoint-prod-db";
+
+export const EXPECTED_MIGRATIONS = Object.freeze([
+  ["0001_opoint_core", "22c119954d58b7ae6887cf3a215fdeb9caaf1c9bb7b3560e61fef52abd47c224"],
+  ["0002_operational_hardening", "1176f077bb80a3aa3c86c68f0f1647d43cbe6e47a2b254669c5bc1c6dc24f45a"],
+  ["0003_financial_integrity_guards", "10dc15adb79c67a47db28ffa8582cfc8bad973edec07999e47d7d9b15fb45868"],
+  ["0004_staff_work_assignments", "fa3666d4eb0e62322800d5b9f0e9b762d24851b282fd01a7c20a4f1eed3a9090"],
+  ["0005_enterprise_automation", "0a18fcb1eeb7f1bc6e658dd86b4f49e808b62bbd6a1833d3404415b3dceebe3e"],
+  ["0006_message_capture_and_receipts", "db7576a526fefd6d585fb94539281f00996929404437ecc6b5f79fef05da07c1"],
+  ["0007_provider_operator_access", "94b6f4af7180571c2c284d3f40813a4e80fd5c88ecb32e455c84ca57979a92e1"],
+  ["0008_staff_invitations", "9c9d4b29b5bfffa4efad98590ef12edb3d2731f2e2aba707f49c233cab6fa850"],
+  ["0009_cash_session_lifecycle", "9969372fbf063beec9cecd0dc20681cf9ba36b93978ea0ac8c4d31a8af542504"],
+  ["0010_provider_float_integrity", "bdeacbdff987842c06750d420896181e1a0e0ee2d1b33f7d50990ddc86e37857"],
+  ["0011_single_company_guard", "75025e09e9d950fd69d852cc97cecd1fb41e94c80f0c6a5d415eea7b5d12b123"],
+  ["0012_branch_operations_metadata", "7c1d7f871332ed5640a3434f3a1f8d850f27a82d12035943c02b033d92bcea60"],
+  ["0013_company_governance_compliance", "edc0866e5e7db5c455a48b9572cfd37c72e03f97c0d731f5672f8ab371489687"],
+]);
+
+function fail(message) {
+  throw new Error(message);
+}
+
+export function validateMigrationLedger(rows) {
+  if (!Array.isArray(rows)) fail("D1 migration ledger response is invalid");
+  if (rows.length > EXPECTED_MIGRATIONS.length) {
+    fail("D1 has migration rows beyond the reviewed Opoint migration chain");
+  }
+  for (let i = 0; i < rows.length; i += 1) {
+    const expected = EXPECTED_MIGRATIONS[i];
+    const row = rows[i];
+    if (row?.version !== expected[0] || row?.checksum_sha256 !== expected[1]) {
+      fail("D1 migration ledger mismatch at position " + (i + 1) + "; refusing to execute further SQL");
+    }
+  }
+  if (rows.length < 11) {
+    fail("Production D1 is missing one or more required migrations 0001–0011; stop for manual reconciliation");
+  }
+  return rows.length;
+}
+
+function queryEndpoint() {
+  return "https://api.cloudflare.com/client/v4/accounts/" + ACCOUNT_ID +
+    "/d1/database/" + DATABASE_ID + "/query";
+}
+
+async function query(sql) {
+  const response = await fetch(queryEndpoint(), {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + API_TOKEN,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ sql }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok || body?.success !== true || !Array.isArray(body?.result?.[0]?.results)) {
+    const safeErrors = (body?.errors ?? []).map(item => item.message).filter(Boolean).join("; ");
+    fail("Production D1 query failed (" + response.status + ")" + (safeErrors ? ": " + safeErrors : ""));
+  }
+  return body.result[0].results;
+}
+
+function executeMigration(version) {
+  const file = version === "0012_branch_operations_metadata"
+    ? "backend/schema/migrations/0012_branch_operations_metadata.sql"
+    : version === "0013_company_governance_compliance"
+      ? "backend/schema/migrations/0013_company_governance_compliance.sql"
+      : null;
+  if (!file) fail("Only the reviewed Opoint production migrations 0012 and 0013 may be run here");
+  const result = spawnSync("npx", [
+    "--yes", "wrangler@4.159.0", "d1", "execute", DATABASE_NAME,
+    "--remote", "--file", file, "--config", CONFIG,
+  ], {
+    env: process.env,
+    encoding: "utf8",
+    timeout: 10 * 60 * 1000,
+    maxBuffer: 8 * 1024 * 1024,
+    windowsHide: true,
+  });
+  if (result.stdout) process.stdout.write(result.stdout);
+  if (result.stderr) process.stderr.write(result.stderr);
+  if (result.error) fail("Wrangler could not execute " + version + ": " + result.error.message);
+  if (result.status !== 0) {
+    fail("Wrangler failed while applying " + version + "; inspect the verified backup before recovery");
+  }
+}
+
+async function verifyBranchMigration() {
+  const rows = await query("SELECT " +
+    "EXISTS(SELECT 1 FROM pragma_table_info('branches') WHERE name='is_primary') AS primary_column," +
+    "EXISTS(SELECT 1 FROM sqlite_master WHERE type='index' AND name='branches_one_active_primary_per_company') AS primary_index," +
+    "EXISTS(SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='branch_primary_status_guard') AS primary_guard");
+  const row = rows[0];
+  if (!row || Number(row.primary_column) !== 1 ||
+      Number(row.primary_index) !== 1 || Number(row.primary_guard) !== 1) {
+    fail("Migration 0012 ledger row exists but one or more required branch schema guards are missing");
+  }
+  const branchRows = await query("SELECT COUNT(DISTINCT company_id) AS companies," +
+    "SUM(CASE WHEN status='ACTIVE' THEN 1 ELSE 0 END) AS active_branches," +
+    "SUM(CASE WHEN status='ACTIVE' AND is_primary=1 THEN 1 ELSE 0 END) AS active_primaries FROM branches");
+  const branch = branchRows[0];
+  if (!branch || Number(branch.companies) !== 1 ||
+      Number(branch.active_branches) < 1 || Number(branch.active_primaries) !== 1) {
+    fail("Primary-branch backfill did not produce exactly one active primary branch for the single Opoint company");
+  }
+}
+
+async function verifyGovernanceMigration() {
+  const rows = await query("SELECT " +
+    "EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='governance_documents') AS documents," +
+    "EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='company_legal_profiles') AS legal_profiles," +
+    "EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='compliance_obligations') AS obligations," +
+    "EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='compliance_obligation_events') AS obligation_events," +
+    "EXISTS(SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='governance_document_independent_reviewer_guard') AS reviewer_guard," +
+    "EXISTS(SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='compliance_filed_obligation_guard') AS filing_guard");
+  const row = rows[0];
+  if (!row || ["documents","legal_profiles","obligations","obligation_events","reviewer_guard","filing_guard"]
+    .some(key => Number(row[key]) !== 1)) {
+    fail("Migration 0013 ledger row exists but one or more governance schema guards are missing");
+  }
+}
+
+async function main() {
+  if (!ACCOUNT_ID || !API_TOKEN) fail("Production Cloudflare credentials are required");
+  const config = readFileSync(CONFIG, "utf8");
+  if (!config.includes('database_id = "' + DATABASE_ID + '"') ||
+      !config.includes('migrations_dir = "backend/schema/migrations"')) {
+    fail("Production Wrangler configuration does not identify the reviewed D1 database and migrations directory");
+  }
+
+  let rows = await query("SELECT version,checksum_sha256 FROM opoint_schema_migrations ORDER BY version");
+  let count = validateMigrationLedger(rows);
+  console.log("Verified " + count + " consecutive production migration records and their checksums.");
+
+  if (count === 11) {
+    const preflight = await query("SELECT COUNT(DISTINCT company_id) AS companies," +
+      "SUM(CASE WHEN status='ACTIVE' THEN 1 ELSE 0 END) AS active_branches FROM branches");
+    if (Number(preflight[0]?.companies) !== 1 || Number(preflight[0]?.active_branches) < 1) {
+      fail("Production branch data does not match the single-company migration precondition");
+    }
+    console.log("Applying reviewed forward-only migration 0012.");
+    executeMigration("0012_branch_operations_metadata");
+    rows = await query("SELECT version,checksum_sha256 FROM opoint_schema_migrations ORDER BY version");
+    count = validateMigrationLedger(rows);
+    if (count !== 12) fail("Migration 0012 did not append the expected ledger record");
+  }
+
+  if (count === 12) {
+    const partial = await query("SELECT COUNT(*) AS existing_governance_tables FROM sqlite_master " +
+      "WHERE type='table' AND name IN ('governance_documents','company_legal_profiles','compliance_obligations')");
+    if (Number(partial[0]?.existing_governance_tables) !== 0) {
+      fail("Governance tables exist without migration 0013 ledger evidence; refusing a potentially partial re-apply");
+    }
+    console.log("Applying reviewed forward-only migration 0013.");
+    executeMigration("0013_company_governance_compliance");
+    rows = await query("SELECT version,checksum_sha256 FROM opoint_schema_migrations ORDER BY version");
+    count = validateMigrationLedger(rows);
+    if (count !== 13) fail("Migration 0013 did not append the expected ledger record");
+  }
+
+  if (count !== 13) fail("Production migration sequence is incomplete");
+  await verifyBranchMigration();
+  await verifyGovernanceMigration();
+  console.log("Production Opoint D1 now has the reviewed 0012 and 0013 schemas and guards. No application records were seeded.");
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch(error => {
+    process.stderr.write("Opoint production D1 migration stopped: " +
+      (error instanceof Error ? error.message : "unknown error") + "\n");
+    process.exitCode = 1;
+  });
+}
