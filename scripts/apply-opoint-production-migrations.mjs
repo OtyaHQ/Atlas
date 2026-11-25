@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 
@@ -45,6 +46,28 @@ export function validateMigrationLedger(rows) {
     fail("Production D1 is missing one or more required migrations 0001–0011; stop for manual reconciliation");
   }
   return rows.length;
+}
+
+export function verifyMigrationSourceChecksum(version) {
+  const entry = EXPECTED_MIGRATIONS.find(([name]) => name === version);
+  if (!entry || !["0012_branch_operations_metadata", "0013_company_governance_compliance"].includes(version)) {
+    fail("Only reviewed forward migration sources 0012 and 0013 can be checksum-verified here");
+  }
+  const path = version === "0012_branch_operations_metadata"
+    ? "backend/schema/migrations/0012_branch_operations_metadata.sql"
+    : "backend/schema/migrations/0013_company_governance_compliance.sql";
+  const sql = readFileSync(path, "utf8");
+  const marker = version === "0012_branch_operations_metadata"
+    ? "-- Checksum covers the DDL/backfill above and excludes this ledger insert."
+    : "-- Checksum covers the DDL above and excludes this migration-ledger insert.";
+  const ddl = sql.split(marker)[0];
+  if (ddl === sql || createHash("sha256").update(ddl, "utf8").digest("hex") !== entry[1]) {
+    fail("Reviewed migration source checksum does not match " + version);
+  }
+  if (!sql.includes("VALUES ('" + version + "', '" + entry[1] + "'")) {
+    fail("Migration source ledger insert does not match the reviewed checksum for " + version);
+  }
+  return true;
 }
 
 function queryEndpoint() {
@@ -132,6 +155,8 @@ async function verifyGovernanceMigration() {
 
 async function main() {
   if (!ACCOUNT_ID || !API_TOKEN) fail("Production Cloudflare credentials are required");
+  verifyMigrationSourceChecksum("0012_branch_operations_metadata");
+  verifyMigrationSourceChecksum("0013_company_governance_compliance");
   const config = readFileSync(CONFIG, "utf8");
   if (!config.includes('database_id = "' + DATABASE_ID + '"') ||
       !config.includes('migrations_dir = "backend/schema/migrations"')) {
