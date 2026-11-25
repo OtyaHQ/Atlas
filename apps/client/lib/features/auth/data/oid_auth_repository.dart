@@ -663,40 +663,7 @@ class OidAuthRepository implements OpointSessionRepository {
     required String phoneNumber,
   }) async {
     final normalizedPhone = phoneNumber.trim();
-    if (!RegExp(r'^\\+256[0-9]{9}
-    final refreshToken = await _tokenStore.readRefreshToken();
-    await _tokenStore.clear();
-    if (refreshToken == null || refreshToken.isEmpty) return;
-    try {
-      await _client.post(
-        _uri('/auth/logout'),
-        headers: _jsonHeaders,
-        body: jsonEncode({'refresh_token': refreshToken}),
-      ).timeout(const Duration(seconds: 8));
-    } catch (_) {
-      // Local sign-out always completes, even when the network is unavailable.
-    }
-  }
-
-  Map<String, dynamic> _decode(http.Response response) {
-    try {
-      final value = jsonDecode(response.body);
-      if (value is Map<String, dynamic>) return value;
-    } catch (_) {
-      // Avoid returning server HTML or raw upstream details to the UI.
-    }
-    return <String, dynamic>{};
-  }
-
-  static String _string(dynamic value) =>
-      value is String ? value.trim() : '';
-
-  static String? _stringOrNull(dynamic value) {
-    final result = _string(value);
-    return result.isEmpty ? null : result;
-  }
-}
-).hasMatch(normalizedPhone)) {
+    if (!RegExp(r'^[+]256[0-9]{9}$').hasMatch(normalizedPhone)) {
       throw const OpointAuthException(
         'Enter a Uganda mobile number in +256 format.',
         code: 'invalid_uganda_phone_number',
@@ -718,40 +685,7 @@ class OidAuthRepository implements OpointSessionRepository {
     required String otp,
   }) async {
     final normalizedOtp = otp.trim().toUpperCase();
-    if (!RegExp(r'^[A-Z][0-9]{4}
-    final refreshToken = await _tokenStore.readRefreshToken();
-    await _tokenStore.clear();
-    if (refreshToken == null || refreshToken.isEmpty) return;
-    try {
-      await _client.post(
-        _uri('/auth/logout'),
-        headers: _jsonHeaders,
-        body: jsonEncode({'refresh_token': refreshToken}),
-      ).timeout(const Duration(seconds: 8));
-    } catch (_) {
-      // Local sign-out always completes, even when the network is unavailable.
-    }
-  }
-
-  Map<String, dynamic> _decode(http.Response response) {
-    try {
-      final value = jsonDecode(response.body);
-      if (value is Map<String, dynamic>) return value;
-    } catch (_) {
-      // Avoid returning server HTML or raw upstream details to the UI.
-    }
-    return <String, dynamic>{};
-  }
-
-  static String _string(dynamic value) =>
-      value is String ? value.trim() : '';
-
-  static String? _stringOrNull(dynamic value) {
-    final result = _string(value);
-    return result.isEmpty ? null : result;
-  }
-}
-).hasMatch(normalizedOtp)) {
+    if (!RegExp(r'^[A-Z][0-9]{4}$').hasMatch(normalizedOtp)) {
       throw const OpointAuthException(
         'Enter the five-character code sent to your phone.',
         code: 'invalid_verification_code',
@@ -795,21 +729,14 @@ class OidAuthRepository implements OpointSessionRepository {
       );
     }
     final data = _decode(response);
-    if (!acceptedStatuses.contains(response.statusCode) ||
-        data['ok'] != true) {
-      final code = _stringOrNull(data['error']) ??
-          _stringOrNull(data['code']);
+    if (!acceptedStatuses.contains(response.statusCode) || data['ok'] != true) {
+      final code = _stringOrNull(data['error']) ?? _stringOrNull(data['code']);
       const messages = {
-        'phone_verification_disabled':
-            'Opoint phone verification is not enabled yet.',
-        'company_access_denied':
-            'An active Opoint company membership is required.',
-        'invalid_uganda_phone_number':
-            'Enter a valid Uganda mobile number in +256 format.',
-        'invalid_or_expired_verification_code':
-            'That code is invalid or expired. Request a new code.',
-        'phone_verification_unavailable':
-            'Opoint phone verification is temporarily unavailable.',
+        'phone_verification_disabled': 'Opoint phone verification is not enabled yet.',
+        'company_access_denied': 'An active Opoint company membership is required.',
+        'invalid_uganda_phone_number': 'Enter a valid Uganda mobile number in +256 format.',
+        'invalid_or_expired_verification_code': 'That code is invalid or expired. Request a new code.',
+        'phone_verification_unavailable': 'Opoint phone verification is temporarily unavailable.',
       };
       throw OpointAuthException(
         (code == null ? null : messages[code]) ??
