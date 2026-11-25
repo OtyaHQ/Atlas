@@ -836,4 +836,4 @@ class _OpointPhoneVerificationCardState
     );
   }
 }
-\n
+
