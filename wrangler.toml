@@ -12,6 +12,7 @@ PRODUCT_CODE = "OPOINT"
 PAYMENT_EXECUTION_ENABLED = "false"
 PROVIDER_EXECUTION_ENABLED = "false"
 AI_ENABLED = "false"
+PHONE_VERIFICATION_ENABLED = "false"
 
 [observability]
 enabled = true
@@ -42,3 +43,8 @@ service = "oid"
 binding = "OPOINT_INVITE_SERVICE_TOKEN"
 store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
 secret_name = "OPOINT_INVITE_SERVICE_TOKEN"
+
+[[secrets_store_secrets]]
+binding = "OPOINT_PHONE_SERVICE_TOKEN"
+store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
+secret_name = "OPOINT_PHONE_SERVICE_TOKEN"

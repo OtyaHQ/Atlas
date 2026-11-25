@@ -6,12 +6,14 @@ import 'workspace_shell.dart';
 class WorkspaceAccessGate extends StatefulWidget {
   const WorkspaceAccessGate({
     required this.session,
+    required this.authRepository,
     required this.onSignOut,
     required this.onAcceptInvitation,
     super.key,
   });
 
   final OpointSession session;
+  final OpointSessionRepository authRepository;
   final VoidCallback onSignOut;
   final Future<OpointSession> Function(String token) onAcceptInvitation;
 
@@ -41,6 +43,7 @@ class _WorkspaceAccessGateState extends State<WorkspaceAccessGate> {
       companyName: selected.companyName,
       role: selected.role,
       email: widget.session.email,
+      authRepository: widget.authRepository,
       memberships: memberships,
       selectedCompanyId: selected.companyId,
       onCompanyChanged: (value) {

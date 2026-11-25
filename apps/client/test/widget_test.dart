@@ -4,9 +4,10 @@ import 'package:opoint_client/app/opoint_app.dart';
 import 'package:opoint_client/features/auth/data/oid_auth_repository.dart';
 
 class FakeAuthRepository implements OpointSessionRepository {
-  FakeAuthRepository(this.session);
+  FakeAuthRepository(this.session, {this.phoneEnabled = false});
 
   final OpointSession? session;
+  final bool phoneEnabled;
 
   @override
   Future<OpointSession?> restoreSession() async => session;
@@ -33,6 +34,21 @@ class FakeAuthRepository implements OpointSessionRepository {
     required String email,
     required String otp,
     required String newPassword,
+  }) async {}
+
+  @override
+  Future<bool> phoneVerificationEnabled() async => phoneEnabled;
+
+  @override
+  Future<String> requestPhoneVerification({
+    required String companyId,
+    required String phoneNumber,
+  }) async => 'accepted';
+
+  @override
+  Future<void> verifyPhoneVerification({
+    required String companyId,
+    required String otp,
   }) async {}
 
   @override
@@ -125,6 +141,68 @@ void main() {
     );
     expect(find.text('Welcome to Opoint'), findsNothing);
     expect(find.text('Inventory'), findsNothing);
+  });
+
+  testWidgets('Opoint phone verification stays hidden until the server enables it',
+      (tester) async {
+    setWideViewport(tester);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final activeMembership = OpointMembership(
+      membershipId: 'membership-1',
+      companyId: 'company-1',
+      companyName: 'Otya Holdings',
+      companySlug: 'otya-holdings',
+      displayName: 'Owner',
+      role: 'OWNER',
+      branchName: 'Main branch',
+    );
+
+    await tester.pumpWidget(
+      OpointApp(
+        authRepository: FakeAuthRepository(
+          session(memberships: [activeMembership]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Phone verification'), findsNothing);
+  });
+
+  testWidgets('Opoint phone verification appears only in enabled Opoint settings',
+      (tester) async {
+    setWideViewport(tester);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final activeMembership = OpointMembership(
+      membershipId: 'membership-1',
+      companyId: 'company-1',
+      companyName: 'Otya Holdings',
+      companySlug: 'otya-holdings',
+      displayName: 'Owner',
+      role: 'OWNER',
+      branchName: 'Main branch',
+    );
+
+    await tester.pumpWidget(
+      OpointApp(
+        authRepository: FakeAuthRepository(
+          session(memberships: [activeMembership]),
+          phoneEnabled: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Phone verification'), findsOneWidget);
+    expect(find.textContaining('does not enable phone sign-in'), findsOneWidget);
   });
 
   testWidgets('active company membership opens the company workspace',

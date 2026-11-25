@@ -133,6 +133,7 @@ class _OpointAppState extends State<OpointApp> {
 
     return WorkspaceAccessGate(
       session: session,
+      authRepository: _authRepository,
       onSignOut: _signOut,
       onAcceptInvitation: _acceptInvitation,
     );
