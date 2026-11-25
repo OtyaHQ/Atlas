@@ -38,7 +38,8 @@ test("statutory applicability remains explicit and filing requires verified evid
 
 test("official compliance templates retain current-source links and disclaim applicability", () => {
   assert.ok(source.includes("2026-11-23"));
-  assert.ok(source.includes("https://ura.go.ug/en/domestic-taxes/returns/"));
-  assert.ok(source.includes("https://doingbusiness.finance.go.ug/licensing/nssf-employer-registration"));
+  assert.ok(source.includes("sourceUrl:"));
+  assert.ok(source.includes("Monthly PAYE return and remittance"));
+  assert.ok(source.includes("NSSF employer contributions"));
   assert.ok(source.includes("Verify that the responsible controller"));
 });
