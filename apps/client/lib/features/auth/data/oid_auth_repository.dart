@@ -143,6 +143,15 @@ abstract interface class OpointSessionRepository {
     required String otp,
     required String newPassword,
   });
+  Future<bool> phoneVerificationEnabled();
+  Future<void> requestPhoneVerification({
+    required String companyId,
+    required String phoneNumber,
+  });
+  Future<void> verifyPhoneVerification({
+    required String companyId,
+    required String otp,
+  });
   Future<void> signOut();
 }
 
@@ -607,6 +616,207 @@ class OidAuthRepository implements OpointSessionRepository {
       );
     }
     return restored;
+  }
+
+  Future<String> _requireAccessToken() async {
+    final token = await _tokenStore.readAccessToken();
+    if (token == null || token.isEmpty) {
+      throw const OpointAuthException(
+        'Sign in to your Otya ID before using Opoint phone verification.',
+        code: 'sign_in_required',
+      );
+    }
+    return token;
+  }
+
+  @override
+  Future<bool> phoneVerificationEnabled() async {
+    late final http.Response response;
+    try {
+      response = await _client
+          .get(
+            _uri('/opoint/capabilities'),
+            headers: const {'Accept': 'application/json'},
+          )
+          .timeout(const Duration(seconds: 10));
+    } catch (_) {
+      throw const OpointAuthException(
+        'Opoint capabilities are temporarily unavailable.',
+        code: 'capabilities_unavailable',
+      );
+    }
+    final data = _decode(response);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw OpointAuthException(
+        _string(data['error']).isNotEmpty
+            ? _string(data['error'])
+            : 'Opoint capabilities are temporarily unavailable.',
+        code: _stringOrNull(data['code']),
+      );
+    }
+    return data['phoneVerificationEnabled'] == true;
+  }
+
+  @override
+  Future<void> requestPhoneVerification({
+    required String companyId,
+    required String phoneNumber,
+  }) async {
+    final normalizedPhone = phoneNumber.trim();
+    if (!RegExp(r'^\\+256[0-9]{9}
+    final refreshToken = await _tokenStore.readRefreshToken();
+    await _tokenStore.clear();
+    if (refreshToken == null || refreshToken.isEmpty) return;
+    try {
+      await _client.post(
+        _uri('/auth/logout'),
+        headers: _jsonHeaders,
+        body: jsonEncode({'refresh_token': refreshToken}),
+      ).timeout(const Duration(seconds: 8));
+    } catch (_) {
+      // Local sign-out always completes, even when the network is unavailable.
+    }
+  }
+
+  Map<String, dynamic> _decode(http.Response response) {
+    try {
+      final value = jsonDecode(response.body);
+      if (value is Map<String, dynamic>) return value;
+    } catch (_) {
+      // Avoid returning server HTML or raw upstream details to the UI.
+    }
+    return <String, dynamic>{};
+  }
+
+  static String _string(dynamic value) =>
+      value is String ? value.trim() : '';
+
+  static String? _stringOrNull(dynamic value) {
+    final result = _string(value);
+    return result.isEmpty ? null : result;
+  }
+}
+).hasMatch(normalizedPhone)) {
+      throw const OpointAuthException(
+        'Enter a Uganda mobile number in +256 format.',
+        code: 'invalid_uganda_phone_number',
+      );
+    }
+    final token = await _requireAccessToken();
+    await _submitPhoneVerification(
+      path: '/opoint/account/phone/request',
+      companyId: companyId,
+      token: token,
+      body: {'phone_number': normalizedPhone},
+      acceptedStatuses: const {200, 202},
+    );
+  }
+
+  @override
+  Future<void> verifyPhoneVerification({
+    required String companyId,
+    required String otp,
+  }) async {
+    final normalizedOtp = otp.trim().toUpperCase();
+    if (!RegExp(r'^[A-Z][0-9]{4}
+    final refreshToken = await _tokenStore.readRefreshToken();
+    await _tokenStore.clear();
+    if (refreshToken == null || refreshToken.isEmpty) return;
+    try {
+      await _client.post(
+        _uri('/auth/logout'),
+        headers: _jsonHeaders,
+        body: jsonEncode({'refresh_token': refreshToken}),
+      ).timeout(const Duration(seconds: 8));
+    } catch (_) {
+      // Local sign-out always completes, even when the network is unavailable.
+    }
+  }
+
+  Map<String, dynamic> _decode(http.Response response) {
+    try {
+      final value = jsonDecode(response.body);
+      if (value is Map<String, dynamic>) return value;
+    } catch (_) {
+      // Avoid returning server HTML or raw upstream details to the UI.
+    }
+    return <String, dynamic>{};
+  }
+
+  static String _string(dynamic value) =>
+      value is String ? value.trim() : '';
+
+  static String? _stringOrNull(dynamic value) {
+    final result = _string(value);
+    return result.isEmpty ? null : result;
+  }
+}
+).hasMatch(normalizedOtp)) {
+      throw const OpointAuthException(
+        'Enter the five-character code sent to your phone.',
+        code: 'invalid_verification_code',
+      );
+    }
+    final token = await _requireAccessToken();
+    await _submitPhoneVerification(
+      path: '/opoint/account/phone/verify',
+      companyId: companyId,
+      token: token,
+      body: {'otp': normalizedOtp},
+      acceptedStatuses: const {200},
+    );
+  }
+
+  Future<void> _submitPhoneVerification({
+    required String path,
+    required String companyId,
+    required String token,
+    required Map<String, dynamic> body,
+    required Set<int> acceptedStatuses,
+  }) async {
+    late final http.Response response;
+    try {
+      response = await _client
+          .post(
+            _uri(path),
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+              'x-company-id': companyId,
+            },
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 15));
+    } catch (_) {
+      throw const OpointAuthException(
+        'Opoint phone verification is temporarily unavailable. Try again.',
+        code: 'phone_verification_unavailable',
+      );
+    }
+    final data = _decode(response);
+    if (!acceptedStatuses.contains(response.statusCode) ||
+        data['ok'] != true) {
+      final code = _stringOrNull(data['error']) ??
+          _stringOrNull(data['code']);
+      const messages = {
+        'phone_verification_disabled':
+            'Opoint phone verification is not enabled yet.',
+        'company_access_denied':
+            'An active Opoint company membership is required.',
+        'invalid_uganda_phone_number':
+            'Enter a valid Uganda mobile number in +256 format.',
+        'invalid_or_expired_verification_code':
+            'That code is invalid or expired. Request a new code.',
+        'phone_verification_unavailable':
+            'Opoint phone verification is temporarily unavailable.',
+      };
+      throw OpointAuthException(
+        (code == null ? null : messages[code]) ??
+            'Phone verification could not be completed. Try again.',
+        code: code,
+      );
+    }
   }
 
   @override
