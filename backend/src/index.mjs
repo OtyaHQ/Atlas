@@ -267,7 +267,7 @@ async function resolveOpointPhoneSecret(value) {
 }
 
 async function handleOpointPhoneVerification(request, env, membership, url, requestId) {
-  const match = url.pathname.match(/^\\/v1\\/account\\/phone\\/(request|verify)$/);
+  const match = url.pathname.match(/^\/v1\/account\/phone\/(request|verify)$/);
   if (!match) return null;
   if (request.method !== "POST") {
     return json({ error: "method_not_allowed", requestId }, 405, requestId);
@@ -290,7 +290,7 @@ async function handleOpointPhoneVerification(request, env, membership, url, requ
   let payload;
   if (match[1] === "request") {
     const phoneNumber = clean(parsed.value.phone_number, 24);
-    if (!/^\\+256[0-9]{9}$/.test(phoneNumber)) {
+    if (!/^\+256[0-9]{9}$/.test(phoneNumber)) {
       return json({ error: "invalid_uganda_phone_number", requestId }, 400, requestId);
     }
     payload = { phone_number: phoneNumber };
