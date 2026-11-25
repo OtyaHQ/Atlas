@@ -255,6 +255,86 @@ async function requireMembership(env, userId, companyId) {
   ).bind(userId, companyId).first();
 }
 
+async function resolveOpointPhoneSecret(value) {
+  if (typeof value === "string") return value.trim();
+  if (!value || typeof value.get !== "function") return "";
+  try {
+    const secret = await value.get();
+    return typeof secret === "string" ? secret.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+async function handleOpointPhoneVerification(request, env, membership, url, requestId) {
+  const match = url.pathname.match(/^\\/v1\\/account\\/phone\\/(request|verify)$/);
+  if (!match) return null;
+  if (request.method !== "POST") {
+    return json({ error: "method_not_allowed", requestId }, 405, requestId);
+  }
+  if (!membership || membership.status !== "ACTIVE") {
+    return json({ error: "company_access_denied", requestId }, 403, requestId);
+  }
+  if (!env.OID?.fetch) {
+    return json({ error: "identity_service_unavailable", requestId }, 503, requestId);
+  }
+
+  const serviceToken = await resolveOpointPhoneSecret(env.OPOINT_PHONE_SERVICE_TOKEN);
+  if (serviceToken.length < 32 || serviceToken.length > 512) {
+    return json({ error: "phone_verification_unavailable", requestId }, 503, requestId);
+  }
+
+  const parsed = await readJson(request, 4096);
+  if (parsed.error) return json({ error: parsed.error, requestId }, parsed.status, requestId);
+
+  let payload;
+  if (match[1] === "request") {
+    const phoneNumber = clean(parsed.value.phone_number, 24);
+    if (!/^\\+256[0-9]{9}$/.test(phoneNumber)) {
+      return json({ error: "invalid_uganda_phone_number", requestId }, 400, requestId);
+    }
+    payload = { phone_number: phoneNumber };
+  } else {
+    const otp = clean(parsed.value.otp, 8).toUpperCase();
+    if (!/^[A-Z][0-9]{4}$/.test(otp)) {
+      return json({ error: "invalid_or_expired_verification_code", requestId }, 400, requestId);
+    }
+    payload = { otp };
+  }
+
+  const authorization = request.headers.get("authorization") || "";
+  try {
+    const upstream = await env.OID.fetch(new Request(
+      "https://oid/internal/opoint/phone/" + match[1],
+      {
+        method: "POST",
+        headers: {
+          authorization,
+          "content-type": "application/json",
+          accept: "application/json",
+          "x-otya-service": "opoint",
+          "x-otya-service-token": serviceToken,
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000),
+      },
+    ));
+    const body = await upstream.text();
+    return new Response(body, {
+      status: upstream.status,
+      headers: {
+        "content-type": upstream.headers.get("content-type") || "application/json; charset=utf-8",
+        "cache-control": "private, no-store",
+        "x-content-type-options": "nosniff",
+        ...(requestId ? { "x-request-id": requestId } : {}),
+      },
+    });
+  } catch (error) {
+    console.error("[opoint] Opoint phone verification service unavailable", { type: error?.name || "Error" });
+    return json({ error: "identity_service_unavailable", requestId }, 503, requestId);
+  }
+}
+
 async function requireWorkAreaAssignment(env, membership, branchId, workArea) {
   if (canManageWorkAssignments(membership.role_key)) {
     return { ok: true, assignment: null };
@@ -688,6 +768,8 @@ async function handle(request, env) {
   const companyId = clean(request.headers.get("x-company-id") || url.searchParams.get("companyId"), 80);
   const membership = await requireMembership(env, identity.userId, companyId);
   if (!membership) return json({ error: "company_access_denied", requestId }, 403, requestId);
+  const phoneVerificationResponse = await handleOpointPhoneVerification(request, env, membership, url, requestId);
+  if (phoneVerificationResponse) return phoneVerificationResponse;
   const staffInvitationResponse = await handleStaffInvitationManagement(request, env, identity, membership, url, requestId);
   if (staffInvitationResponse) return staffInvitationResponse;
   const staffMembershipStatusResponse = await handleStaffMembershipStatusManagement(request, env, identity, membership, url, requestId);
