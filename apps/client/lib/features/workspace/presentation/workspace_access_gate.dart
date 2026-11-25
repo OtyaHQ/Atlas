@@ -43,7 +43,6 @@ class _WorkspaceAccessGateState extends State<WorkspaceAccessGate> {
       companyName: selected.companyName,
       role: selected.role,
       email: widget.session.email,
-      accessToken: widget.session.accessToken,
       authRepository: widget.authRepository,
       memberships: memberships,
       selectedCompanyId: selected.companyId,
