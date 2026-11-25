@@ -8,6 +8,8 @@ class WorkspaceShell extends StatefulWidget {
     required this.companyName,
     required this.role,
     required this.email,
+    required this.accessToken,
+    required this.authRepository,
     required this.memberships,
     required this.selectedCompanyId,
     required this.onCompanyChanged,
@@ -18,6 +20,8 @@ class WorkspaceShell extends StatefulWidget {
   final String companyName;
   final String role;
   final String email;
+  final String accessToken;
+  final OpointSessionRepository authRepository;
   final List<OpointMembership> memberships;
   final String selectedCompanyId;
   final ValueChanged<String> onCompanyChanged;
@@ -89,6 +93,8 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
               companyName: widget.companyName,
               role: widget.role,
               email: widget.email,
+              companyId: widget.selectedCompanyId,
+              authRepository: widget.authRepository,
             ),
           ),
         ],
@@ -304,12 +310,16 @@ class _WorkspaceContent extends StatelessWidget {
     required this.companyName,
     required this.role,
     required this.email,
+    required this.companyId,
+    required this.authRepository,
   });
 
   final WorkspaceSection section;
   final String companyName;
   final String role;
   final String email;
+  final String companyId;
+  final OpointSessionRepository authRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -349,6 +359,13 @@ class _WorkspaceContent extends StatelessWidget {
                 const _WorkspacePrinciples()
               else
                 _SectionPlaceholder(section: section),
+              if (section == WorkspaceSection.settings) ...[
+                const SizedBox(height: 18),
+                _OpointPhoneVerificationCard(
+                  companyId: companyId,
+                  repository: authRepository,
+                ),
+              ],
               const SizedBox(height: 32),
             ],
           ),
@@ -570,3 +587,255 @@ class _SectionPlaceholder extends StatelessWidget {
     );
   }
 }
+
+class _OpointPhoneVerificationCard extends StatefulWidget {
+  const _OpointPhoneVerificationCard({
+    required this.companyId,
+    required this.repository,
+  });
+
+  final String companyId;
+  final OpointSessionRepository repository;
+
+  @override
+  State<_OpointPhoneVerificationCard> createState() =>
+      _OpointPhoneVerificationCardState();
+}
+
+class _OpointPhoneVerificationCardState
+    extends State<_OpointPhoneVerificationCard> {
+  final _phoneController = TextEditingController();
+  final _codeController = TextEditingController();
+  bool _loading = true;
+  bool _enabled = false;
+  bool _sending = false;
+  bool _verifying = false;
+  bool _codeRequested = false;
+  String? _notice;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCapability();
+  }
+
+  @override
+  void didUpdateWidget(covariant _OpointPhoneVerificationCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.companyId != widget.companyId) {
+      _codeRequested = false;
+      _codeController.clear();
+      _notice = null;
+      _error = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _phoneController.dispose();
+    _codeController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadCapability() async {
+    try {
+      final enabled = await widget.repository.phoneVerificationEnabled();
+      if (!mounted) return;
+      setState(() {
+        _enabled = enabled;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _enabled = false;
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _requestCode() async {
+    setState(() {
+      _sending = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      await widget.repository.requestPhoneVerification(
+        companyId: widget.companyId,
+        phoneNumber: _phoneController.text,
+      );
+      if (!mounted) return;
+      setState(() {
+        _codeRequested = true;
+        _notice = 'A verification message was accepted for delivery. Enter the code when it arrives.';
+      });
+    } on OpointAuthException catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'Phone verification is temporarily unavailable.');
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _verifyCode() async {
+    setState(() {
+      _verifying = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      await widget.repository.verifyPhoneVerification(
+        companyId: widget.companyId,
+        otp: _codeController.text,
+      );
+      if (!mounted) return;
+      setState(() {
+        _codeRequested = false;
+        _codeController.clear();
+        _notice = 'Your Opoint phone number has been verified.';
+      });
+    } on OpointAuthException catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'The verification code could not be confirmed.');
+    } finally {
+      if (mounted) setState(() => _verifying = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading || !_enabled) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final busy = _sending || _verifying;
+    return Card(
+      elevation: 0,
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.verified_user_outlined, color: colors.primary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Phone verification',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'For Opoint company operations only. This does not enable phone sign-in or password recovery.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _phoneController,
+              enabled: !busy && !_codeRequested,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'Uganda mobile number',
+                hintText: '+256700123456',
+                prefixIcon: Icon(Icons.phone_android_outlined),
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (!_codeRequested)
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: busy ? null : _requestCode,
+                  icon: _sending
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.sms_outlined),
+                  label: const Text('Send verification code'),
+                ),
+              )
+            else ...[
+              TextField(
+                controller: _codeController,
+                enabled: !_verifying,
+                maxLength: 5,
+                textCapitalization: TextCapitalization.characters,
+                autocorrect: false,
+                decoration: const InputDecoration(
+                  labelText: 'Verification code',
+                  hintText: 'A1234',
+                  prefixIcon: Icon(Icons.password_outlined),
+                  counterText: '',
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: busy ? null : _verifyCode,
+                  icon: _verifying
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.verified_outlined),
+                  label: const Text('Verify phone number'),
+                ),
+              ),
+              TextButton(
+                onPressed: busy
+                    ? null
+                    : () => setState(() {
+                          _codeRequested = false;
+                          _codeController.clear();
+                          _notice = null;
+                          _error = null;
+                        }),
+                child: const Text('Use a different number'),
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                style: theme.textTheme.bodySmall?.copyWith(color: colors.error),
+              ),
+            ],
+            if (_notice != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _notice!,
+                style: theme.textTheme.bodySmall?.copyWith(color: colors.primary),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+\n
