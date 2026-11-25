@@ -40,6 +40,80 @@ http.Response jsonResponse(Map<String, dynamic> body, int status) {
 }
 
 void main() {
+  test('phone verification capability is read from the Opoint API', () async {
+    final seen = <http.Request>[];
+    final repository = OidAuthRepository(
+      tokenStore: MemoryTokenStore(),
+      client: MockClient((request) async {
+        seen.add(request);
+        expect(request.method, 'GET');
+        expect(request.url.path, '/v1/opoint/capabilities');
+        return jsonResponse({'phoneVerificationEnabled': true}, 200);
+      }),
+    );
+
+    expect(await repository.phoneVerificationEnabled(), isTrue);
+    expect(seen, hasLength(1));
+  });
+
+  test('Opoint phone verification uses product routes and company scope', () async {
+    final store = MemoryTokenStore()..accessToken = 'saved-access';
+    final seen = <http.Request>[];
+    final repository = OidAuthRepository(
+      tokenStore: store,
+      client: MockClient((request) async {
+        seen.add(request);
+        expect(request.headers['authorization'], 'Bearer saved-access');
+        expect(request.headers['x-company-id'], 'company-otya');
+        if (request.url.path == '/v1/opoint/account/phone/request') {
+          return jsonResponse({'ok': true, 'status': 'accepted'}, 202);
+        }
+        if (request.url.path == '/v1/opoint/account/phone/verify') {
+          return jsonResponse({'ok': true, 'status': 'verified'}, 200);
+        }
+        return jsonResponse({'error': 'unexpected_route'}, 404);
+      }),
+    );
+
+    await repository.requestPhoneVerification(
+      companyId: 'company-otya',
+      phoneNumber: '+256700123456',
+    );
+    await repository.verifyPhoneVerification(
+      companyId: 'company-otya',
+      otp: 'a1234',
+    );
+
+    expect(seen, hasLength(2));
+    final requestBody = jsonDecode(seen[0].body) as Map<String, dynamic>;
+    final verifyBody = jsonDecode(seen[1].body) as Map<String, dynamic>;
+    expect(requestBody, {'phone_number': '+256700123456'});
+    expect(verifyBody, {'otp': 'A1234'});
+  });
+
+  test('Opoint phone verification rejects invalid phone and code formats locally', () async {
+    final store = MemoryTokenStore()..accessToken = 'saved-access';
+    final repository = OidAuthRepository(
+      tokenStore: store,
+      client: MockClient((_) async =>
+          jsonResponse({'ok': true, 'status': 'accepted'}, 202)),
+    );
+
+    await expectLater(
+      repository.requestPhoneVerification(
+        companyId: 'company-otya',
+        phoneNumber: '0700123456',
+      ),
+      throwsA(isA<OpointAuthException>()),
+    );
+    await expectLater(
+      repository.verifyPhoneVerification(
+        companyId: 'company-otya',
+        otp: '12345',
+      ),
+      throwsA(isA<OpointAuthException>()),
+    );
+  });
   test('password setup requests a code from the shared OID account', () async {
     final seen = <http.Request>[];
     final repository = OidAuthRepository(
