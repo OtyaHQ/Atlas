@@ -8,7 +8,6 @@ class WorkspaceShell extends StatefulWidget {
     required this.companyName,
     required this.role,
     required this.email,
-    required this.accessToken,
     required this.authRepository,
     required this.memberships,
     required this.selectedCompanyId,
@@ -20,7 +19,6 @@ class WorkspaceShell extends StatefulWidget {
   final String companyName;
   final String role;
   final String email;
-  final String accessToken;
   final OpointSessionRepository authRepository;
   final List<OpointMembership> memberships;
   final String selectedCompanyId;
