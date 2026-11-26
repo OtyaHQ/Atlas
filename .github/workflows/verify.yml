@@ -84,6 +84,9 @@ jobs:
       - name: Test Otya workspace server-side logout revocation contract
         run: node --test tests/otya-workspace-logout-contract.test.mjs
 
+      - name: Test Otya workspace refresh continuity contract
+        run: npm run test:workspace-refresh
+
       - name: Test agency transaction list authorization and filtering
         run: npm run test:agency-list
 
