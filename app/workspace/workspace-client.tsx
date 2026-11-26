@@ -372,7 +372,7 @@ export default function OtyaWorkspace() {
               <>
                 <p style={eyebrow}>FIRST-OWNER SETUP</p>
                 <h2>Set up Otya’s company workspace</h2>
-                <p style={muted}>Opoint is a private, single-company system. This one-time setup is accepted only for the verified OID identity explicitly allowlisted in the Opoint Worker’s Cloudflare Secrets Store. A verified email alone does not grant the right to claim the Owner role.</p>
+                <p style={muted}>Opoint is a private, single-company system. This one-time setup is accepted only for the verified OID identity explicitly allowlisted by the Worker Secrets Store binding OTYAPOINT_BOOTSTRAP_OWNER_ID. A verified email alone does not grant the right to claim the Owner role.</p>
                 <form onSubmit={bootstrapCompany} style={{ display: "grid", gap: 12, marginTop: 16 }}>
                   <div style={inviteGrid}>
                     <label style={field}>Company display name
