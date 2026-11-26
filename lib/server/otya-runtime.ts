@@ -169,7 +169,7 @@ async function verifyAccessToken(
 async function refreshAccessToken(
   auth: ServiceBinding,
   refreshToken: string,
-): Promise<string | null> {
+): Promise<Awaited<ReturnType<typeof parseRefreshResponse>>> {
   const response = await auth.fetch(new Request("https://auth/auth/refresh", {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
