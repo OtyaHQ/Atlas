@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.mjs";
+import { createHash } from "node:crypto";
 
 function makeRequest() {
   return new Request("https://opoint.internal/v1/companies", {
@@ -27,7 +28,7 @@ function makeEnv(userId, ownerBinding, options = {}) {
       if (options.rejectDatabaseAccess) throw new Error("database must not be accessed");
       const statement = {
         bind() { return statement; },
-        async first() { return null; },
+        async first() { return options.firstResults?.shift?.() ?? null; },
       };
       return statement;
     },
@@ -82,5 +83,39 @@ test("the configured verified founder can create the single company through the 
   assert.equal(body.data.company.status, "SETUP");
   assert.equal(body.data.membership.role, "OWNER");
   assert.equal(body.data.membership.status, "ACTIVE");
+  assert.equal(fixture.wasDatabaseTouched(), true);
+});
+
+test("a retry of the original first-owner request replays the same company result", async () => {
+  const payload = {
+    displayName: "Otya",
+    legalName: "Otya Ecosystem",
+    branchName: "Main branch",
+    ownerName: "Founder",
+  };
+  const fingerprint = createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+  const stored = {
+    company: { id: "company-1", slug: "otya-company-1", displayName: "Otya", legalName: "Otya Ecosystem", status: "SETUP", currency: "UGX", countryCode: "UG" },
+    branch: { id: "branch-1", code: "MAIN", name: "Main branch" },
+    membership: { id: "owner-1", role: "OWNER", status: "ACTIVE" },
+  };
+  const fixture = makeEnv("approved-founder-oid-subject", "approved-founder-oid-subject", {
+    firstResults: [{ request_fingerprint: fingerprint, response_body_json: JSON.stringify(stored) }],
+  });
+  const response = await worker.fetch(makeRequest(), fixture.env);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.idempotentReplay, true);
+  assert.deepEqual(body.data, stored);
+  assert.equal(fixture.wasDatabaseTouched(), true);
+});
+
+test("an already provisioned company rejects a new first-owner request", async () => {
+  const fixture = makeEnv("approved-founder-oid-subject", "approved-founder-oid-subject", {
+    firstResults: [null, { id: "existing-company" }],
+  });
+  const response = await worker.fetch(makeRequest(), fixture.env);
+  assert.equal(response.status, 409);
+  assert.deepEqual(await response.json(), { error: "company_already_provisioned" });
   assert.equal(fixture.wasDatabaseTouched(), true);
 });
