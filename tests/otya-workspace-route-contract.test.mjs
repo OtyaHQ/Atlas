@@ -1,0 +1,57 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+
+const writeRoutes = [
+  ["app/api/otyapoint/workforce/invitations/route.ts", "/v1/staff/invitations"],
+  ["app/api/otyapoint/workforce/invitations/accept/route.ts", "/v1/staff/invitations/accept"],
+  ["app/api/otyapoint/workforce/invitations/[invitationId]/revoke/route.ts", "/v1/staff/invitations/"],
+  ["app/api/otyapoint/workforce/staff/[membershipId]/status/route.ts", "/v1/staff/"],
+  ["app/api/otyapoint/workforce/assignments/route.ts", "/v1/staff/work-assignments"],
+  ["app/api/otyapoint/workforce/assignments/[assignmentId]/status/route.ts", "/v1/staff/work-assignments/"],
+];
+
+test("every workforce mutation is same-origin protected and proxies only to its intended API route", () => {
+  for (const [path, upstreamPath] of writeRoutes) {
+    const source = read(path);
+    assert.match(source, /export async function POST[\s\S]*?proxyOpointRequest\(/, path);
+    assert.match(source, /requireSameOrigin:\s*true/, path);
+    assert.ok(source.includes(upstreamPath), `${path} must map to ${upstreamPath}`);
+  }
+});
+
+test("invitation acceptance requires a verified identity and creates pending, not active, membership", () => {
+  const acceptance = read("backend/src/staff-invitations.mjs");
+  assert.match(acceptance, /identity\.emailVerified !== true \|\| !identity\.email/);
+  assert.match(acceptance, /INSERT INTO staff_memberships[\s\S]*?'PENDING'/);
+  assert.match(acceptance, /membershipStatus: "PENDING"/);
+  assert.match(acceptance, /verified account redeemed an email-bound invitation; membership remains pending/i);
+});
+
+test("the BFF session lookup reads memberships from Opoint after verifying the OID identity", () => {
+  const runtime = read("lib/server/otya-runtime.ts");
+  const verify = runtime.indexOf("verifyAccessToken(bindings.OTYA_ID");
+  const membershipFetch = runtime.indexOf('new Request(\n      "https://opoint/v1/me"');
+  assert.ok(verify >= 0);
+  assert.ok(membershipFetch > verify);
+  assert.match(runtime, /emailVerified:\s*verified\.body\.email_verified === true/);
+  assert.match(runtime, /memberships,\s*accessToken/);
+});
+
+test("the browser workspace uses same-origin BFF routes and never stores bearer tokens", () => {
+  const client = read("app/workspace/workspace-client.tsx");
+  assert.match(client, /credentials:\s*"same-origin"/);
+  assert.match(client, /fetch\(path/);
+  assert.doesNotMatch(client, /localStorage|sessionStorage|Authorization\s*:/);
+  assert.doesNotMatch(client, /access_token|refresh_token/);
+});
+
+test("server session cookies use host-only secure HttpOnly cookie attributes", () => {
+  const runtime = read("lib/server/otya-runtime.ts");
+  assert.match(runtime, /const ACCESS_COOKIE = "__Host-otya_access"/);
+  assert.match(runtime, /const REFRESH_COOKIE = "__Host-otya_refresh"/);
+  assert.match(runtime, /Path=\/; Max-Age=\$\{ACCESS_MAX_AGE\}; Secure; HttpOnly; SameSite=Lax/);
+  assert.doesNotMatch(runtime, /Domain=/);
+});
