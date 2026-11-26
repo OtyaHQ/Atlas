@@ -8,6 +8,7 @@ const INVITATION_ROLES = new Set([
 ]);
 const INVITATION_TTL_MS = 48 * 60 * 60 * 1000;
 const INVITATION_EMAIL_PATH = "/internal/notifications/opoint/staff-invitation";
+const ACCOUNT_EVENT_EMAIL_PATH = "/internal/notifications/opoint/account-event";
 
 function response(body, status = 200, requestId) {
   return new Response(JSON.stringify(body), {
@@ -115,6 +116,42 @@ function eventInsert(env, { companyId, invitationId, eventType, previousStatus, 
   );
 }
 
+
+
+async function notifyOpointAccountEvent(requestEnv, event) {
+  const serviceToken = await resolveSecret(requestEnv.OPOINT_INVITE_SERVICE_TOKEN);
+  if (serviceToken.length < 32 || serviceToken.length > 512 || !requestEnv.OID?.fetch) {
+    return { accepted: false, reason: "account_email_not_configured" };
+  }
+  try {
+    const result = await requestEnv.OID.fetch(new Request(
+      "https://oid" + ACCOUNT_EVENT_EMAIL_PATH,
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-otya-service": "opoint",
+          "x-otya-service-token": serviceToken,
+        },
+        body: JSON.stringify(event),
+        signal: AbortSignal.timeout(8000),
+      },
+    ));
+    const body = await result.json().catch(() => ({}));
+    return result.ok && body?.accepted === true
+      ? { accepted: true }
+      : { accepted: false, reason: body?.reason || "account_email_delivery_failed" };
+  } catch {
+    return { accepted: false, reason: "account_email_delivery_failed" };
+  }
+}
+
+function accountEventOutboxInsert(env, companyId, membershipId, event) {
+  return env.DB.prepare(
+    "INSERT INTO outbox_events (id,company_id,aggregate_type,aggregate_id,event_type,event_version,payload_json,status,attempts,available_at) VALUES (?1,?2,'STAFF_MEMBERSHIP',?3,'STAFF_ACCOUNT_EMAIL',1,?4,'PENDING',0,CURRENT_TIMESTAMP)"
+  ).bind(crypto.randomUUID(), companyId, membershipId, JSON.stringify(event));
+}
+
 async function markDelivery(env, invitation, actorId, requestId, status, reason) {
   const eventType = status === "SENT" ? "EMAIL_SENT" : "EMAIL_FAILED";
   await env.DB.batch([
@@ -198,7 +235,7 @@ export async function handleStaffInvitationAcceptance(request, env, identity, ur
   const email = clean(identity.email, 254).toLowerCase();
   const tokenDigest = await sha256Hex(token);
   const invitation = await env.DB.prepare(
-    "SELECT i.id,i.company_id,i.email_normalized,i.display_name,i.branch_id,i.role_key,i.status,i.expires_at,c.status AS company_status,b.status AS branch_status FROM staff_invitations i JOIN companies c ON c.id=i.company_id LEFT JOIN branches b ON b.company_id=i.company_id AND b.id=i.branch_id WHERE i.token_digest=?1 AND i.status='PENDING' LIMIT 1"
+    "SELECT i.id,i.company_id,i.email_normalized,i.display_name,i.branch_id,i.role_key,i.status,i.expires_at,c.status AS company_status,c.display_name AS company_name,b.status AS branch_status FROM staff_invitations i JOIN companies c ON c.id=i.company_id LEFT JOIN branches b ON b.company_id=i.company_id AND b.id=i.branch_id WHERE i.token_digest=?1 AND i.status='PENDING' LIMIT 1"
   ).bind(tokenDigest).first();
 
   if (!invitation) return response({ error: "invitation_not_found_or_used", requestId }, 404, requestId);
@@ -290,6 +327,14 @@ export async function handleStaffInvitationAcceptance(request, env, identity, ur
         reason: "Verified account redeemed an email-bound invitation; membership remains pending",
         requestId,
         after: { membershipId, roleKey: invitation.role_key, membershipStatus: "PENDING" },
+      }),
+      accountEventOutboxInsert(env, invitation.company_id, membershipId, {
+        identitySubject: identity.userId,
+        eventKey: "invitation-accepted:" + invitation.id,
+        eventType: "INVITATION_ACCEPTED",
+        role: invitation.role_key,
+        status: "PENDING",
+        companyName: invitation.company_name || "Opoint",
       }),
     ]);
     return response({
@@ -586,6 +631,17 @@ export async function handleStaffMembershipStatusManagement(request, env, identi
         requestId,
         after: { status, roleKey: current.role_key, assignmentCascade: status === "SUSPENDED" || status === "REVOKED" },
       }),
+      accountEventOutboxInsert(env, membership.company_id, targetId, {
+        identitySubject: current.identity_subject,
+        eventKey: "membership:" + targetId + ":" + eventType + ":" + requestId,
+        eventType: eventType === "ACTIVATED" ? "MEMBERSHIP_ACTIVATED"
+          : eventType === "SUSPENDED" ? "MEMBERSHIP_SUSPENDED"
+          : eventType === "RESUMED" ? "MEMBERSHIP_RESUMED"
+          : "MEMBERSHIP_REVOKED",
+        role: current.role_key,
+        status,
+        companyName: "Opoint",
+      }),
     ]);
     return response({
       data: {
@@ -602,5 +658,51 @@ export async function handleStaffMembershipStatusManagement(request, env, identi
   } catch (error) {
     console.error("[opoint] staff membership status change failed", { type: error?.name || "Error" });
     return response({ error: "staff_membership_status_change_failed", requestId }, 500, requestId);
+  }
+}
+
+
+export async function dispatchOpointStaffAccountOutbox(env, limit = 20) {
+  if (!env?.DB?.prepare || !env?.OID?.fetch) return;
+  try {
+    const pending = await env.DB.prepare(
+      "SELECT id,company_id,payload_json,status,attempts FROM outbox_events WHERE event_type='STAFF_ACCOUNT_EMAIL' AND status IN ('PENDING','FAILED','PROCESSING') AND attempts<3 AND available_at<=CURRENT_TIMESTAMP ORDER BY created_at ASC LIMIT ?"
+    ).bind(Math.max(1, Math.min(50, Number(limit) || 20))).all();
+
+    for (const item of pending.results || []) {
+      const claim = await env.DB.prepare(
+        "UPDATE outbox_events SET status='PROCESSING',attempts=attempts+1,available_at=datetime('now','+10 minutes') WHERE id=? AND status=? AND attempts=?"
+      ).bind(item.id, item.status, item.attempts).run();
+      if (Number(claim.meta?.changes || 0) !== 1) continue;
+
+      let event;
+      try {
+        event = JSON.parse(item.payload_json);
+        if (!event || typeof event !== "object" || Array.isArray(event)) throw new Error("invalid_event_payload");
+      } catch {
+        await env.DB.prepare(
+          "UPDATE outbox_events SET status='DEAD_LETTER',last_error='invalid_event_payload' WHERE id=? AND status='PROCESSING'"
+        ).bind(item.id).run();
+        continue;
+      }
+
+      const delivery = await notifyOpointAccountEvent(env, event);
+      if (delivery.accepted) {
+        await env.DB.prepare(
+          "UPDATE outbox_events SET status='DELIVERED',delivered_at=CURRENT_TIMESTAMP,last_error=NULL WHERE id=? AND status='PROCESSING'"
+        ).bind(item.id).run();
+        continue;
+      }
+
+      const attempts = Number(item.attempts || 0) + 1;
+      const nextStatus = attempts >= 3 ? "DEAD_LETTER" : "FAILED";
+      const delayMinutes = attempts === 1 ? 5 : 30;
+      const lastError = clean(delivery.reason || "account_email_delivery_failed", 120) || "account_email_delivery_failed";
+      await env.DB.prepare(
+        "UPDATE outbox_events SET status=?,available_at=datetime('now',?),last_error=? WHERE id=? AND status='PROCESSING'"
+      ).bind(nextStatus, "+" + delayMinutes + " minutes", lastError, item.id).run();
+    }
+  } catch (error) {
+    console.error("[opoint] staff account email outbox deferred", { type: error?.name || "Error" });
   }
 }

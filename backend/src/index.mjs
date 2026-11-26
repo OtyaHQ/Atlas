@@ -13,6 +13,7 @@ import {
   handleStaffInvitationAcceptance,
   handleStaffInvitationManagement,
   handleStaffMembershipStatusManagement,
+  dispatchOpointStaffAccountOutbox,
 } from "./staff-invitations.mjs";
 import { handleRetailWriteRoutes } from "./retail-operations.mjs";
 import { handleGovernanceRoutes } from "./governance.mjs";
@@ -1108,6 +1109,12 @@ async function handle(request, env) {
 }
 
 const worker = {
+  async scheduled(_controller, env, context) {
+    // Delivery remains explicitly off until OID's private endpoint passes staged acceptance.
+    if (env.ACCOUNT_EVENT_EMAIL_ENABLED === "true") {
+      context.waitUntil(dispatchOpointStaffAccountOutbox(env));
+    }
+  },
   async fetch(request, env) {
     try {
       return await handle(request, env);

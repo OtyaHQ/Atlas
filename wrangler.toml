@@ -13,6 +13,7 @@ PAYMENT_EXECUTION_ENABLED = "false"
 PROVIDER_EXECUTION_ENABLED = "false"
 AI_ENABLED = "false"
 PHONE_VERIFICATION_ENABLED = "false"
+ACCOUNT_EVENT_EMAIL_ENABLED = "false"
 
 [observability]
 enabled = true
@@ -48,3 +49,6 @@ secret_name = "OPOINT_INVITE_SERVICE_TOKEN"
 binding = "OPOINT_PHONE_SERVICE_TOKEN"
 store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
 secret_name = "OPOINT_PHONE_SERVICE_TOKEN"
+
+[triggers]
+crons = ["*/5 * * * *"]
