@@ -250,9 +250,9 @@ test("Verified email mismatch does not consume the invitation", async () => {
   assert.equal(env.DB.batches.length, 0);
 });
 
-test("Verified matching email redeems the token into a PENDING membership only", async () => {
+test("Verified matching email redeems the token and sends a transactional account notice", async () => {
   const token = "a".repeat(64);
-  const { env } = makeEnv({
+  const { env, calls } = makeEnv({
     invitation: {
       id: "invite-1", company_id: "company-1", email_normalized: "worker@example.invalid",
       display_name: "Teller", branch_id: "branch-1", role_key: "AGENT", status: "PENDING",
@@ -268,6 +268,12 @@ test("Verified matching email redeems the token into a PENDING membership only",
   const body = await result.json();
   assert.equal(body.data.status, "PENDING");
   assert.equal(body.data.roleKey, "AGENT");
+  assert.equal(calls.length, 0, "email delivery is handled from the durable outbox");
+  const outbox = env.DB.batches.flat().find(row => row.sql.includes("INSERT INTO outbox_events"));
+  assert.ok(outbox, "acceptance and email intent must commit atomically");
+  const accountEvent = JSON.parse(outbox.values[3]);
+  assert.equal(accountEvent.eventType, "INVITATION_ACCEPTED");
+  assert.equal(accountEvent.status, "PENDING");
   assert.match(body.data.membershipId, /^[0-9a-f-]{36}$/i);
   const statements = env.DB.batches.flat();
   const insert = statements.find(row => row.sql.includes("INSERT INTO staff_memberships"));
@@ -325,8 +331,8 @@ test("Invitation lists never expose token digests", async () => {
 });
 
 
-test("Owner explicitly activates an accepted pending membership", async () => {
-  const { env } = makeEnv({
+test("Owner explicitly activates a membership and sends a transactional account notice", async () => {
+  const { env, calls } = makeEnv({
     targetMembership: {
       id: "membership-pending",
       identity_subject: "worker-identity",
@@ -344,6 +350,12 @@ test("Owner explicitly activates an accepted pending membership", async () => {
   );
   assert.equal(result.status, 200);
   assert.equal((await result.json()).data.status, "ACTIVE");
+  assert.equal(calls.length, 0, "email delivery is handled from the durable outbox");
+  const outbox = env.DB.batches.flat().find(row => row.sql.includes("INSERT INTO outbox_events"));
+  assert.ok(outbox, "membership transition and email intent must commit atomically");
+  const accountEvent = JSON.parse(outbox.values[3]);
+  assert.equal(accountEvent.eventType, "MEMBERSHIP_ACTIVATED");
+  assert.equal(accountEvent.status, "ACTIVE");
   const statements = env.DB.batches.flat();
   const update = statements.find(row => row.sql.includes("UPDATE staff_memberships SET status"));
   assert.equal(update.values[0], "ACTIVE");
