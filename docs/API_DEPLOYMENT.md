@@ -10,7 +10,22 @@ The deploy job targets the `production` GitHub Environment. Configure that envir
 
 The workflow deploys only the private Worker from the checked-in `wrangler.toml`. It does not apply D1 migrations, create DNS/custom routes, enable the `workers.dev` subdomain, enable payment-provider writes, or publish the dashboard. Do not run it from an unreviewed branch.
 
-The root `wrangler.toml` keeps `workers_dev = false`, exposes no public route, and binds the Opoint D1 database, the shared `oend-identity` service, the one-time owner/invitation secrets, and the four Quickteller Secrets Store entries scoped only to this Worker. It does not apply remote migrations, alter DNS, enable a public endpoint, or enable payment-provider writes. The Quickteller bindings support an owner-only sandbox OAuth diagnostic; they do not enable checkout or money movement.
+The root `wrangler.toml` keeps `workers_dev = false`, exposes no public route, and binds the Opoint D1 database, the OID service, the invitation/phone Secrets Store entries and the Quickteller Secrets Store entries scoped only to this Worker. It does not apply remote migrations, alter DNS, enable a public endpoint, or enable payment-provider writes. The Quickteller bindings support an owner-only sandbox OAuth diagnostic; they do not enable checkout or money movement.
+
+### First-owner provisioning gate
+
+The canonical `backend/src/index.mjs` company-creation route now requires the verified OID subject to match `OTYAPOINT_BOOTSTRAP_OWNER_ID`. A missing or mismatched binding returns `403 owner_bootstrap_not_authorized` before any D1 query. The dashboard cannot override this check.
+
+Before the first company is created, verify the founder's exact OID `user_id` out-of-band, then add a Cloudflare Secrets Store secret named `OTYAPOINT_BOOTSTRAP_OWNER_ID` and bind it to the `opoint` Worker using the existing Otya account Secrets Store. Add the following binding to `wrangler.toml` only after the secret exists:
+
+```toml
+[[secrets_store_secrets]]
+binding = "OTYAPOINT_BOOTSTRAP_OWNER_ID"
+store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
+secret_name = "OTYAPOINT_BOOTSTRAP_OWNER_ID"
+```
+
+The subject value must come from OID, not a supplied email or GitHub identity. Keep it out of source, GitHub Actions logs and browser code. The current production manifest intentionally does not bind this value, so first-owner provisioning remains fail-closed until the owner identity has been confirmed and the binding has been deliberately provisioned. After the first company is successfully created, remove the binding and redeploy through the protected production workflow. No D1 migration is required for this authorization gate.
 
 ## Required GitHub Actions credentials
 
