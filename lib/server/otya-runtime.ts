@@ -1,4 +1,5 @@
 import "server-only";
+import { parseRefreshResponse } from "./refresh-response.mjs";
 
 export const ACCESS_COOKIE = "__Host-otya_access";
 export const REFRESH_COOKIE = "__Host-otya_refresh";
@@ -175,9 +176,7 @@ async function refreshAccessToken(
     body: JSON.stringify({ refresh_token: refreshToken }),
     signal: AbortSignal.timeout(IDENTITY_TIMEOUT_MS),
   }));
-  if (!response.ok) return null;
-  const body = await readJson(response);
-  return typeof body.access_token === "string" ? body.access_token : null;
+  return parseRefreshResponse(response);
 }
 
 export async function getOtyaSession(request: Request): Promise<SessionLookup> {
@@ -208,12 +207,15 @@ export async function getOtyaSession(request: Request): Promise<SessionLookup> {
       return { authenticated: false, cookieHeaders };
     }
     try {
-      const refreshed = await refreshAccessToken(bindings.OTYA_ID!, refreshToken);
-      if (!refreshed) {
+      const refreshResult = await refreshAccessToken(bindings.OTYA_ID!, refreshToken);
+      if (refreshResult.kind === "transient") {
+        return { error: "identity_service_unavailable", status: 503, cookieHeaders };
+      }
+      if (refreshResult.kind === "invalid") {
         appendClearedSessionCookies(cookieHeaders);
         return { authenticated: false, cookieHeaders };
       }
-      accessToken = refreshed;
+      accessToken = refreshResult.accessToken;
       verified = await verifyAccessToken(bindings.OTYA_ID!, accessToken);
       if (!verified.response.ok) {
         if (verified.response.status >= 500) {
