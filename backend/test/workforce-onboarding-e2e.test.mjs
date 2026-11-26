@@ -284,7 +284,7 @@ class WorkforceMemoryD1 {
     }
 
     if (sql.startsWith("INSERT INTO staff_invitations ")) {
-      const [id, companyId, email, emailNormalized, displayName, branchId, roleKey, tokenDigest, , , invitedBy, expiresAt] = values;
+      const [id, companyId, email, emailNormalized, displayName, branchId, roleKey, tokenDigest, invitedBy, expiresAt] = values;
       this.invitations.set(id, {
         id, company_id: companyId, email, email_normalized: emailNormalized,
         display_name: displayName, branch_id: branchId, role_key: roleKey,
