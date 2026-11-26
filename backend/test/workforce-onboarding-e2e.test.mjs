@@ -261,8 +261,10 @@ class WorkforceMemoryD1 {
     }
 
     if (sql.startsWith("INSERT INTO staff_memberships ")) {
-      const [id, companyId, branchId, identitySubject, displayName, email, roleKey] = values;
-      const status = sql.includes("'PENDING'") ? "PENDING" : "ACTIVE";
+      const [id, companyId, branchId, identitySubject, displayName, email] = values;
+      const isPending = sql.includes("'PENDING'");
+      const roleKey = isPending ? values[6] : "OWNER";
+      const status = isPending ? "PENDING" : "ACTIVE";
       this.memberships.set(id, {
         id, company_id: companyId, branch_id: branchId, identity_subject: identitySubject,
         display_name: displayName, email, role_key: roleKey, status,
