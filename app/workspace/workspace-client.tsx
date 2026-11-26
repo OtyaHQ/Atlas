@@ -46,6 +46,7 @@ function getData<T>(reply: { data?: T }): T | undefined {
 export default function OtyaWorkspace() {
   const [session, setSession] = useState<Session | null>(null);
   const [pendingMemberships, setPendingMemberships] = useState<PendingMembership[]>([]);
+  const [pendingMembershipsLoaded, setPendingMembershipsLoaded] = useState(false);
   const [companyId, setCompanyId] = useState("");
   const [branches, setBranches] = useState<Branch[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
@@ -122,9 +123,15 @@ export default function OtyaWorkspace() {
         if (first?.company_id) setCompanyId(first.company_id);
         try {
           const pending = await api<{ data?: PendingMembership[] }>("/api/otyapoint/pending-memberships");
-          if (!cancelled) setPendingMemberships(getData(pending) || []);
+          if (!cancelled) {
+            setPendingMemberships(getData(pending) || []);
+            setPendingMembershipsLoaded(true);
+          }
         } catch {
-          if (!cancelled) setPendingMemberships([]);
+          if (!cancelled) {
+            setPendingMemberships([]);
+            setPendingMembershipsLoaded(false);
+          }
         }
       } catch (reason) {
         if (!cancelled) setError(reason instanceof Error ? reason.message : "Could not load your Otya account.");
@@ -362,7 +369,13 @@ export default function OtyaWorkspace() {
 
         {session.memberships.length === 0 ? (
           <section style={panel}>
-            {pendingMemberships.length > 0 ? (
+            {!pendingMembershipsLoaded ? (
+              <>
+                <h2>Checking company invitations</h2>
+                <p style={muted}>Opoint could not confirm whether this Otya Account already has a pending company membership. First-owner setup stays unavailable until that check succeeds.</p>
+                <button type="button" onClick={() => window.location.reload()} style={secondaryButton}>Retry company access check</button>
+              </>
+            ) : pendingMemberships.length > 0 ? (
               <>
                 <h2>No active company membership</h2>
                 <p style={muted}>Your accepted invitation is pending approval. An Owner or Administrator must activate it before you can access company operations.</p>
