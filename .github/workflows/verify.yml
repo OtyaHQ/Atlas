@@ -87,6 +87,9 @@ jobs:
       - name: Test Otya workspace refresh continuity contract
         run: npm run test:workspace-refresh
 
+      - name: Test Otya workspace identity and workforce route contracts
+        run: npm run test:workspace-routes
+
       - name: Test agency transaction list authorization and filtering
         run: npm run test:agency-list
 
