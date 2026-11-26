@@ -75,6 +75,10 @@ test("a verified invitee can redeem an invitation before they have an active com
 test("first-owner setup is shown only to a verified identity with no active or pending membership", () => {
   const client = read("app/workspace/workspace-client.tsx");
   assert.match(client, /session\.memberships\.length === 0/);
+  assert.match(client, /pendingMembershipsLoaded/);
+  assert.match(client, /!pendingMembershipsLoaded/);
+  assert.match(client, /First-owner setup stays unavailable until that check succeeds/);
+  assert.match(client, /setPendingMembershipsLoaded\(true\)/);
   assert.match(client, /pendingMemberships\.length > 0/);
   assert.match(client, /session\.user\.emailVerified/);
   assert.match(client, /OTYAPOINT_BOOTSTRAP_OWNER_ID/);
