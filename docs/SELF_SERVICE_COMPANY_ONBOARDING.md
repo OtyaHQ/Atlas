@@ -8,11 +8,13 @@ The production database is protected by a database-level unique index named `com
 
 ## First-time owner provisioning
 
-The one-time bootstrap is restricted to an owner-authorised route and a verified Otya ID identity. The backend derives the owner subject and email from the verified identity response, never from a browser-supplied identity field.
+The workspace exposes a one-time first-owner setup form only when the signed-in identity has no active or pending company membership. The API is the authorization boundary: a verified email is necessary but not sufficient.
 
-The first successful operation creates the company in `SETUP` status, its owner membership, primary branch, main stock location, baseline ledger accounts, cash drawer, audit event and idempotency record in one D1 batch. The owner must complete legal, policy and operating setup before the company is activated.
+Before first-owner provisioning is enabled, an operator must verify the founder's exact OID `user_id` from a trusted OID account record and provision that value as the Cloudflare Secrets Store binding `OTYAPOINT_BOOTSTRAP_OWNER_ID` on the canonical `opoint` Worker. Never accept an email, role, user ID or owner flag from the browser as proof of authority. The backend compares the OID-verified `user_id` with this server-side allowlist and fails closed when the binding is absent or does not match. The secret value is not committed to GitHub, embedded in the dashboard or passed to the browser. Do not infer this identity from a GitHub account.
 
-If the company already exists, a new provisioning request returns `409 company_already_provisioned`. Do not create a second company to test onboarding, demos or staging. Use isolated staging resources for those tests.
+The first successful operation creates the company in `SETUP` status, its owner membership, primary branch, main stock location, baseline ledger accounts, cash drawer, audit event and idempotency record in one D1 batch. The backend derives the owner subject and email only from the verified OID response. The owner must complete legal, policy and operating setup before the company is activated.
+
+If the company already exists, a new provisioning request returns `409 company_already_provisioned`. The single-company database guard remains authoritative. After the first successful bootstrap, remove the `OTYAPOINT_BOOTSTRAP_OWNER_ID` binding from the Worker and follow the documented, separately controlled owner-recovery procedure if a future ownership change is required. Do not create a second company to test onboarding, demos or staging. Use isolated test resources for those tests.
 
 ## Staff onboarding
 
