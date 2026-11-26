@@ -197,6 +197,83 @@ function obligationState(row) {
   };
 }
 
+async function companyActivationReadiness(env, companyId) {
+  const [company, profile, documents, obligations, branches, owners] = await Promise.all([
+    env.DB.prepare(
+      "SELECT id,display_name,legal_name,status FROM companies WHERE id=?1 LIMIT 1",
+    ).bind(companyId).first(),
+    env.DB.prepare(
+      "SELECT registered_name,legal_form,incorporation_status,ura_registration_status,pdpo_registration_status FROM company_legal_profiles WHERE company_id=?1 LIMIT 1",
+    ).bind(companyId).first(),
+    env.DB.prepare(
+      "SELECT COUNT(*) AS total,SUM(CASE WHEN verification_status='UNVERIFIED' THEN 1 ELSE 0 END) AS unverified,SUM(CASE WHEN verification_status='REJECTED' THEN 1 ELSE 0 END) AS rejected FROM governance_documents WHERE company_id=?1",
+    ).bind(companyId).first(),
+    env.DB.prepare(
+      "SELECT COUNT(*) AS total,SUM(CASE WHEN applicability_status='UNVERIFIED' THEN 1 ELSE 0 END) AS applicability_unverified,SUM(CASE WHEN applicability_status='APPLICABLE' AND workflow_status NOT IN ('FILED','NOT_APPLICABLE') AND due_on IS NOT NULL AND due_on<date('now') THEN 1 ELSE 0 END) AS overdue FROM compliance_obligations WHERE company_id=?1",
+    ).bind(companyId).first(),
+    env.DB.prepare(
+      "SELECT COUNT(*) AS total FROM branches WHERE company_id=?1 AND status='ACTIVE' AND is_primary=1",
+    ).bind(companyId).first(),
+    env.DB.prepare(
+      "SELECT COUNT(*) AS total FROM staff_memberships WHERE company_id=?1 AND role_key='OWNER' AND status='ACTIVE'",
+    ).bind(companyId).first(),
+  ]);
+
+  const blockers = [];
+  const add = (code, message) => blockers.push({ code, message });
+  if (!company) add("COMPANY_NOT_FOUND", "The company record could not be verified.");
+  else if (company.status === "ACTIVE") {
+    return { company, ready: true, blockers: [] };
+  } else if (company.status !== "SETUP") {
+    add("COMPANY_NOT_IN_SETUP", "Only a company in SETUP can be activated.");
+  }
+
+  if (!profile) {
+    add("LEGAL_PROFILE_REQUIRED", "Create the company legal profile and resolve its registration classifications.");
+  } else {
+    if (typeof profile.registered_name !== "string" || profile.registered_name.trim().length < 2) {
+      add("REGISTERED_NAME_REQUIRED", "Record the registered legal name.");
+    }
+    if (!LEGAL_FORMS.has(profile.legal_form) || profile.legal_form === "UNKNOWN") {
+      add("LEGAL_FORM_UNRESOLVED", "Select the company's legal form.");
+    }
+    for (const [field, label] of [
+      ["incorporation_status", "incorporation"],
+      ["ura_registration_status", "URA registration"],
+      ["pdpo_registration_status", "PDPO registration"],
+    ]) {
+      if (!REGISTRATION_STATUSES.has(profile[field]) || ["UNVERIFIED", "PENDING"].includes(profile[field])) {
+        add("REGISTRATION_STATUS_UNRESOLVED", "Resolve the " + label + " status as registered, not registered or not applicable.");
+      }
+    }
+    if (company?.legal_name && profile.registered_name
+      && company.legal_name.trim().toLowerCase() !== profile.registered_name.trim().toLowerCase()) {
+      add("LEGAL_NAME_MISMATCH", "The legal profile registered name must match the company legal name.");
+    }
+  }
+
+  if (Number(documents?.unverified ?? 0) > 0) {
+    add("GOVERNANCE_DOCUMENTS_UNVERIFIED", "Review all uploaded governance documents; unverified documents block activation.");
+  }
+  if (Number(documents?.rejected ?? 0) > 0) {
+    add("GOVERNANCE_DOCUMENTS_REJECTED", "Replace or resolve rejected governance documents before activation.");
+  }
+  if (Number(obligations?.applicability_unverified ?? 0) > 0) {
+    add("COMPLIANCE_APPLICABILITY_UNRESOLVED", "Classify every compliance obligation as applicable or not applicable.");
+  }
+  if (Number(obligations?.overdue ?? 0) > 0) {
+    add("COMPLIANCE_OBLIGATIONS_OVERDUE", "Resolve overdue applicable compliance obligations before activation.");
+  }
+  if (Number(branches?.total ?? 0) !== 1) {
+    add("PRIMARY_BRANCH_REQUIRED", "Exactly one active primary branch is required.");
+  }
+  if (Number(owners?.total ?? 0) !== 1) {
+    add("SINGLE_ACTIVE_OWNER_REQUIRED", "Exactly one active Owner membership is required; ownership transfer uses a separate controlled process.");
+  }
+
+  return { company, ready: blockers.length === 0, blockers };
+}
+
 export async function handleGovernanceRoutes(request, env, identity, membership, url, requestId) {
   if (!url.pathname.startsWith("/v1/governance/")) return null;
   if (!env?.DB?.prepare) return json({ error: "database_unavailable", requestId }, 503, requestId);
@@ -204,6 +281,60 @@ export async function handleGovernanceRoutes(request, env, identity, membership,
 
   const companyId = membership.company_id;
   const actorId = identity.userId;
+
+  if (url.pathname === "/v1/governance/activation-readiness") {
+    if (request.method !== "GET") return json({ error: "method_not_allowed", requestId }, 405, requestId);
+    if (!roleAllowed(membership, WRITE_ROLES)) return json({ error: "owner_or_admin_required", requestId }, 403, requestId);
+    const readiness = await companyActivationReadiness(env, companyId);
+    return json({
+      data: {
+        companyStatus: readiness.company?.status ?? "NOT_FOUND",
+        readyToActivate: readiness.ready,
+        blockers: readiness.blockers,
+      },
+      requestId,
+    }, 200, requestId);
+  }
+
+  if (url.pathname === "/v1/governance/activate-company") {
+    if (request.method !== "POST") return json({ error: "method_not_allowed", requestId }, 405, requestId);
+    if (membership.role_key !== "OWNER") return json({ error: "owner_required_to_activate_company", requestId }, 403, requestId);
+    const parsed = await readBody(request, 4_096);
+    if (parsed.error) return json({ error: parsed.error, requestId }, parsed.status, requestId);
+    const confirmation = clean(parsed.value.confirmation, 16);
+    const reason = reasonFrom(parsed.value);
+    if (confirmation !== "ACTIVATE" || reason.length < 12) {
+      return json({ error: "activation_confirmation_and_reason_required", requestId }, 400, requestId);
+    }
+    const readiness = await companyActivationReadiness(env, companyId);
+    if (readiness.company?.status === "ACTIVE") {
+      return json({ data: { companyId, status: "ACTIVE" }, idempotentReplay: true, requestId }, 200, requestId);
+    }
+    if (!readiness.ready) {
+      return json({
+        error: "company_activation_requirements_not_met",
+        blockers: readiness.blockers,
+        requestId,
+      }, 409, requestId);
+    }
+    try {
+      const activated = await env.DB.batch([
+        env.DB.prepare(
+          "UPDATE companies SET status='ACTIVE',updated_at=CURRENT_TIMESTAMP WHERE id=?1 AND status='SETUP'",
+        ).bind(companyId),
+        env.DB.prepare(
+          "INSERT INTO audit_events (id,company_id,actor_id,action,entity_type,entity_id,reason,request_id,after_state_json) SELECT ?1,?2,?3,'COMPANY_ACTIVATED','COMPANY',?2,?4,?5,?6 WHERE changes()=1",
+        ).bind(crypto.randomUUID(), companyId, actorId, reason, requestId, JSON.stringify({ previousStatus: "SETUP", status: "ACTIVE" })),
+      ]);
+      if (Number(activated?.[0]?.meta?.changes ?? 0) !== 1) {
+        return json({ error: "company_activation_changed_retry", requestId }, 409, requestId);
+      }
+      return json({ data: { companyId, status: "ACTIVE" }, requestId }, 200, requestId);
+    } catch (error) {
+      console.error("[opoint/governance] company activation failed", { type: error?.name || "Error" });
+      return json({ error: "company_activation_failed", requestId }, 409, requestId);
+    }
+  }
 
   if (request.method === "GET" && url.pathname === "/v1/governance/summary") {
     const [profile, docs, obligations, workforce] = await Promise.all([
