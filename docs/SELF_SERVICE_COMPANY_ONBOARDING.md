@@ -14,7 +14,7 @@ Before first-owner provisioning is enabled, an operator must verify the founder'
 
 The first successful operation creates the company in `SETUP` status, its owner membership, primary branch, main stock location, baseline ledger accounts, cash drawer, audit event and idempotency record in one D1 batch. The backend derives the owner subject and email only from the verified OID response. The owner must complete legal, policy and operating setup before the company is activated.
 
-If the company already exists, a new provisioning request returns `409 company_already_provisioned`. The single-company database guard remains authoritative. After the first successful bootstrap, remove the `OTYAPOINT_BOOTSTRAP_OWNER_ID` binding from the Worker and follow the documented, separately controlled owner-recovery procedure if a future ownership change is required. Do not create a second company to test onboarding, demos or staging. Use isolated test resources for those tests.
+Keep `OTYAPOINT_BOOTSTRAP_OWNER_ID` bound after the first successful bootstrap so a retry with the original OID identity and idempotency key can safely replay its recorded result. The API and the database-level `companies_single_company_guard` reject every new company-creation request after the first company exists. The binding is an identity allowlist, not a session credential; protect it in Cloudflare Secrets Store and never expose its value. Any future ownership transfer or recovery must use a separately controlled operational procedure, not routine company creation. Do not create a second company to test onboarding, demos or staging. Use isolated test resources for those tests.
 
 ## Staff onboarding
 
