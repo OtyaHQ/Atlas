@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 const writeRoutes = [
+  ["app/api/otyapoint/company/bootstrap/route.ts", "/v1/companies"],
   ["app/api/otyapoint/workforce/invitations/route.ts", "/v1/staff/invitations"],
   ["app/api/otyapoint/workforce/invitations/accept/route.ts", "/v1/staff/invitations/accept"],
   ["app/api/otyapoint/workforce/invitations/[invitationId]/revoke/route.ts", "/v1/staff/invitations/"],
@@ -69,4 +70,14 @@ test("a verified invitee can redeem an invitation before they have an active com
   assert.ok(pendingMembershipList > activeMembershipList);
   assert.ok(membershipGuard > pendingMembershipList);
   assert.ok(activationHandler > membershipGuard);
+});
+
+test("first-owner setup is shown only to a verified identity with no active or pending membership", () => {
+  const client = read("app/workspace/workspace-client.tsx");
+  assert.match(client, /session\.memberships\.length === 0/);
+  assert.match(client, /pendingMemberships\.length > 0/);
+  assert.match(client, /session\.user\.emailVerified/);
+  assert.match(client, /OTYAPOINT_BOOTSTRAP_OWNER_ID/);
+  assert.match(client, /\/api\/otyapoint\/company\/bootstrap/);
+  assert.match(client, /Idempotency-Key/);
 });
