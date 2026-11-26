@@ -14,6 +14,7 @@ class WorkforceMemoryD1 {
     this.creationRequests = new Map();
     this.invitations = new Map();
     this.assignments = new Map();
+    this.legalProfile = null;
     this.preparedQueries = [];
     this.batches = [];
     this.ignoredWrites = [];
@@ -57,6 +58,37 @@ class WorkforceMemoryD1 {
   }
 
   first(sql, values) {
+    if (sql.includes("FROM companies WHERE id=?1")) {
+      const company = this.companies.get(values[0]);
+      return company ? { id: company.id, display_name: company.display_name, legal_name: company.legal_name, status: company.status } : null;
+    }
+
+    if (sql.includes("FROM company_legal_profiles WHERE company_id=?1")) {
+      return this.legalProfile ? { ...this.legalProfile } : null;
+    }
+
+    if (sql.includes("FROM governance_documents WHERE company_id=?1")) {
+      return { total: 0, unverified: 0, rejected: 0 };
+    }
+
+    if (sql.includes("FROM compliance_obligations WHERE company_id=?1")) {
+      return { total: 0, applicability_unverified: 0, overdue: 0 };
+    }
+
+    if (sql.includes("FROM branches WHERE company_id=?1 AND status='ACTIVE' AND is_primary=1")) {
+      const total = [...this.branches.values()].filter(row =>
+        row.company_id === values[0] && row.status === "ACTIVE" && row.is_primary === 1,
+      ).length;
+      return { total };
+    }
+
+    if (sql.includes("FROM staff_memberships WHERE company_id=?1 AND role_key='OWNER' AND status='ACTIVE'")) {
+      const total = [...this.memberships.values()].filter(row =>
+        row.company_id === values[0] && row.role_key === "OWNER" && row.status === "ACTIVE",
+      ).length;
+      return { total };
+    }
+
     if (sql.includes("FROM company_creation_requests")) {
       const key = values[0] + "|" + values[1];
       return this.creationRequests.get(key) ?? null;
@@ -238,10 +270,29 @@ class WorkforceMemoryD1 {
       role_key: row.role_key,
       status: row.status,
       company_name: this.companies.get(row.company_id)?.display_name,
+      company_status: this.companies.get(row.company_id)?.status,
     };
   }
 
   apply(sql, values) {
+    if (sql.startsWith("UPDATE companies SET status='ACTIVE'")) {
+      const company = this.companies.get(values[0]);
+      if (company?.status === "SETUP") company.status = "ACTIVE";
+      return;
+    }
+
+    if (sql.startsWith("INSERT INTO company_legal_profiles ")) {
+      const start = sql.indexOf("(");
+      const end = sql.indexOf(")", start);
+      const columns = sql.slice(start + 1, end).split(",").map(value => value.trim());
+      const profile = {};
+      for (let index = 0; index < columns.length; index += 1) {
+        profile[columns[index]] = values[index];
+      }
+      this.legalProfile = profile;
+      return;
+    }
+
     if (sql.startsWith("INSERT INTO companies ")) {
       const [id, slug, displayName, legalName] = values;
       this.companies.set(id, {
@@ -479,6 +530,48 @@ test("synthetic OID-to-Opoint first-owner and workforce lifecycle is enforced en
   assert.equal(ownerSessionBody.data.memberships.length, 1);
   assert.equal(ownerSessionBody.data.memberships[0].role_key, "OWNER");
 
+  const setupReadiness = await worker.fetch(apiRequest("/v1/governance/activation-readiness", "synthetic-owner-token", {
+    companyId,
+  }), env);
+  const setupReadinessBody = await setupReadiness.json();
+  assert.equal(setupReadiness.status, 200);
+  assert.equal(setupReadinessBody.data.companyStatus, "SETUP");
+  assert.equal(setupReadinessBody.data.readyToActivate, false);
+  assert.ok(setupReadinessBody.data.blockers.some(item => item.code === "LEGAL_PROFILE_REQUIRED"));
+
+  const blockedSetupWrite = await worker.fetch(apiRequest("/v1/products", "synthetic-owner-token", {
+    method: "POST",
+    companyId,
+    branchId,
+    body: { sku: "SYNTH-001", name: "Synthetic test product", costAmount: 1000, sellingAmount: 1500 },
+  }), env);
+  assert.equal(blockedSetupWrite.status, 423);
+  assert.deepEqual((await blockedSetupWrite.json()).error, "company_setup_incomplete");
+
+  const profileUpdate = await worker.fetch(apiRequest("/v1/governance/legal-profile", "synthetic-owner-token", {
+    method: "PUT",
+    companyId,
+    body: {
+      registeredName: "Synthetic Otya Limited",
+      legalForm: "OTHER",
+      jurisdictionCode: "UG",
+      incorporationStatus: "NOT_REGISTERED",
+      uraRegistrationStatus: "NOT_APPLICABLE",
+      pdpoRegistrationStatus: "NOT_APPLICABLE",
+    },
+  }), env);
+  assert.equal(profileUpdate.status, 200);
+  assert.equal(DB.legalProfile.registered_name, "Synthetic Otya Limited");
+
+  const readyToActivate = await worker.fetch(apiRequest("/v1/governance/activation-readiness", "synthetic-owner-token", {
+    companyId,
+  }), env);
+  const readinessBody = await readyToActivate.json();
+  assert.equal(readyToActivate.status, 200);
+  assert.equal(readinessBody.data.companyStatus, "SETUP");
+  assert.equal(readinessBody.data.readyToActivate, true);
+  assert.deepEqual(readinessBody.data.blockers, []);
+
   const invitationResponse = await worker.fetch(apiRequest("/v1/staff/invitations", "synthetic-owner-token", {
     method: "POST",
     companyId,
@@ -554,6 +647,24 @@ test("synthetic OID-to-Opoint first-owner and workforce lifecycle is enforced en
   assert.equal(employeeSessionBody.data.memberships.length, 1);
   assert.equal(employeeSessionBody.data.memberships[0].role_key, "CASHIER");
 
+  const employeeCannotActivate = await worker.fetch(apiRequest("/v1/governance/activate-company", "synthetic-worker-token", {
+    method: "POST",
+    companyId,
+    body: { confirmation: "ACTIVATE", reason: "Synthetic attempt to bypass owner activation" },
+  }), env);
+  assert.equal(employeeCannotActivate.status, 403);
+  assert.deepEqual((await employeeCannotActivate.json()).error, "owner_required_to_activate_company");
+
+  const activation = await worker.fetch(apiRequest("/v1/governance/activate-company", "synthetic-owner-token", {
+    method: "POST",
+    companyId,
+    body: { confirmation: "ACTIVATE", reason: "Synthetic governance checks completed" },
+  }), env);
+  const activationBody = await jsonResponse(activation);
+  assert.equal(activation.status, 200);
+  assert.equal(activationBody.body.data.status, "ACTIVE");
+  assert.equal(DB.companies.get(companyId).status, "ACTIVE");
+
   const blockedWithoutAssignment = await worker.fetch(apiRequest("/v1/products", "synthetic-worker-token", {
     companyId,
     branchId,
@@ -586,6 +697,14 @@ test("synthetic OID-to-Opoint first-owner and workforce lifecycle is enforced en
   }), env);
   assert.equal(allowedRetail.status, 200);
   assert.deepEqual((await allowedRetail.json()).data, []);
+
+  const nowOperationalWrite = await worker.fetch(apiRequest("/v1/products", "synthetic-owner-token", {
+    method: "POST",
+    companyId,
+    branchId,
+    body: { sku: "SYNTH-001", name: "Synthetic test product", costAmount: 1000, sellingAmount: 1500 },
+  }), env);
+  assert.equal(nowOperationalWrite.status, 201);
 
   const deniedOtherBranch = await worker.fetch(apiRequest("/v1/products", "synthetic-worker-token", {
     companyId,
