@@ -653,7 +653,7 @@ test("synthetic OID-to-Opoint first-owner and workforce lifecycle is enforced en
     body: { confirmation: "ACTIVATE", reason: "Synthetic attempt to bypass owner activation" },
   }), env);
   assert.equal(employeeCannotActivate.status, 403);
-  assert.deepEqual((await employeeCannotActivate.json()).error, "owner_required_to_activate_company");
+  assert.deepEqual((await employeeCannotActivate.json()).error, "governance_access_denied");
 
   const activation = await worker.fetch(apiRequest("/v1/governance/activate-company", "synthetic-owner-token", {
     method: "POST",
