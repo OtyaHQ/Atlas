@@ -25,7 +25,7 @@ store_id = "a1df6b906c6e4c1da6e7687330ea0f9c"
 secret_name = "OTYAPOINT_BOOTSTRAP_OWNER_ID"
 ```
 
-The subject value must come from OID, not a supplied email or GitHub identity. Keep it out of source, GitHub Actions logs and browser code. The current production manifest intentionally does not bind this value, so first-owner provisioning remains fail-closed until the owner identity has been confirmed and the binding has been deliberately provisioned. After the first company is successfully created, remove the binding and redeploy through the protected production workflow. No D1 migration is required for this authorization gate.
+The subject value must come from OID, not a supplied email or GitHub identity. Keep it out of source, GitHub Actions logs and browser code. The current production manifest intentionally does not bind this value, so first-owner provisioning remains fail-closed until the owner identity has been confirmed and the binding has been deliberately provisioned. Retain the binding after the first successful company creation: this allows a network retry with the original idempotency key to replay the recorded result, while the single-company guard prevents a second company from being created. The value is an OID subject allowlist, not a reusable access token. No D1 migration is required for this authorization gate.
 
 ## Required GitHub Actions credentials
 
