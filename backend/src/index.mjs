@@ -225,7 +225,14 @@ async function verifyIdentity(request, env) {
       headers: { authorization, accept: "application/json" },
       signal: AbortSignal.timeout(8000),
     }));
-    if (!response.ok) return { response: json({ error: "unauthorized" }, 401) };
+    if (response.status === 401 || response.status === 403) {
+      return { response: json({ error: "unauthorized" }, 401) };
+    }
+    // A temporary OID outage or rate limit is not evidence that the user token
+    // is invalid. Return 503 so the browser preserves its session and can retry.
+    if (!response.ok) {
+      return { response: json({ error: "identity_service_unavailable" }, 503) };
+    }
     const data = await response.json();
     if (data?.ok !== true || typeof data.user_id !== "string" || !data.user_id.trim()) {
       return { response: json({ error: "unauthorized" }, 401) };
