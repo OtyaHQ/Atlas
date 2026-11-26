@@ -256,7 +256,7 @@ async function requireMembership(env, userId, companyId) {
   ).bind(userId, companyId).first();
 }
 
-async function resolveOpointPhoneSecret(value) {
+async function resolveOpointSecret(value) {
   if (typeof value === "string") return value.trim();
   if (!value || typeof value.get !== "function") return "";
   try {
@@ -283,7 +283,7 @@ async function handleOpointPhoneVerification(request, env, membership, url, requ
     return json({ error: "identity_service_unavailable", requestId }, 503, requestId);
   }
 
-  const serviceToken = await resolveOpointPhoneSecret(env.OPOINT_PHONE_SERVICE_TOKEN);
+  const serviceToken = await resolveOpointSecret(env.OPOINT_PHONE_SERVICE_TOKEN);
   if (serviceToken.length < 32 || serviceToken.length > 512) {
     return json({ error: "phone_verification_unavailable", requestId }, 503, requestId);
   }
@@ -487,6 +487,14 @@ async function handleWorkAssignmentRoutes(request, env, identity, membership, ur
 async function createCompany(request, env, identity, body) {
   if (identity.emailVerified !== true || !identity.email) {
     return json({ error: "verified_account_email_required" }, 403);
+  }
+  // Opoint is a private, single-company installation. A verified OID account
+  // alone must never be able to claim the first-owner role. The allowlisted
+  // OID subject is provisioned separately in Cloudflare Secrets Store; missing
+  // configuration fails closed.
+  const authorizedOwnerSubject = await resolveOpointSecret(env.OTYAPOINT_BOOTSTRAP_OWNER_ID);
+  if (!authorizedOwnerSubject || identity.userId !== authorizedOwnerSubject) {
+    return json({ error: "owner_bootstrap_not_authorized" }, 403);
   }
   const displayName = normalizeCompanyName(body.displayName);
   const legalName = clean(body.legalName, 180) || null;
