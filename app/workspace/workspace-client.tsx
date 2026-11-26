@@ -11,6 +11,7 @@ type Membership = {
   branch_id?: string | null;
   branch_name?: string | null;
   status?: string;
+  company_status?: string;
 };
 type ApiObject = Record<string, unknown>;
 type Session = { user: { userId: string; email: string; emailVerified: boolean }; memberships: Membership[] };
@@ -20,6 +21,18 @@ type Invitation = { id: string; email: string; display_name: string; role_key: s
 type PendingMembership = { membership_id: string; company_id: string; company_name: string; company_slug: string; display_name: string; email: string; role_key: string; status: "PENDING"; created_at: string };
 type Assignment = { id: string; work_area: string; duty_role: string; branch_name?: string; status: string };
 type StaffAssignment = { id: string; staff_membership_id: string; display_name: string; email: string; membership_role: string; branch_id: string; branch_name: string; work_area: string; duty_role: string; status: string };
+
+type ActivationReadiness = { companyStatus: string; readyToActivate: boolean; blockers: Array<{ code: string; message: string }> };
+type LegalProfile = {
+  registered_name?: string | null;
+  legal_form?: string;
+  incorporation_status?: string;
+  incorporation_document_id?: string | null;
+  ura_registration_status?: string;
+  ura_document_id?: string | null;
+  pdpo_registration_status?: string;
+  pdpo_document_id?: string | null;
+};
 
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers || {});
@@ -72,6 +85,16 @@ export default function OtyaWorkspace() {
   const [bootstrapLegalName, setBootstrapLegalName] = useState("");
   const [bootstrapBranchName, setBootstrapBranchName] = useState("Main branch");
   const [bootstrapOwnerName, setBootstrapOwnerName] = useState("");
+  const [activationReadiness, setActivationReadiness] = useState<ActivationReadiness | null>(null);
+  const [legalProfile, setLegalProfile] = useState<LegalProfile | null>(null);
+  const [legalRegisteredName, setLegalRegisteredName] = useState("");
+  const [legalForm, setLegalForm] = useState("UNKNOWN");
+  const [incorporationStatus, setIncorporationStatus] = useState("UNVERIFIED");
+  const [incorporationDocumentId, setIncorporationDocumentId] = useState("");
+  const [uraRegistrationStatus, setUraRegistrationStatus] = useState("UNVERIFIED");
+  const [uraDocumentId, setUraDocumentId] = useState("");
+  const [pdpoRegistrationStatus, setPdpoRegistrationStatus] = useState("UNVERIFIED");
+  const [pdpoDocumentId, setPdpoDocumentId] = useState("");
   const bootstrapAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
 
   const membership = useMemo(
@@ -100,8 +123,23 @@ export default function OtyaWorkspace() {
     }
     if (["OWNER", "ADMIN"].includes(selectedRole)) {
       requests.push(api<{ data?: Invitation[] }>("/api/otyapoint/workforce/invitations" + query).then((r) => setInvitations(getData(r) || [])).catch((e) => { setInvitations([]); setError(e.message); }));
+      requests.push(api<{ data: ActivationReadiness }>("/api/otyapoint/governance/activation-readiness" + query).then((r) => setActivationReadiness(r.data)).catch((e) => { setActivationReadiness(null); setError(e.message); }));
+      requests.push(api<{ data?: LegalProfile | null }>("/api/otyapoint/governance/legal-profile" + query).then((r) => {
+        const profile = r.data || null;
+        setLegalProfile(profile);
+        setLegalRegisteredName(profile?.registered_name || "");
+        setLegalForm(profile?.legal_form || "UNKNOWN");
+        setIncorporationStatus(profile?.incorporation_status || "UNVERIFIED");
+        setIncorporationDocumentId(profile?.incorporation_document_id || "");
+        setUraRegistrationStatus(profile?.ura_registration_status || "UNVERIFIED");
+        setUraDocumentId(profile?.ura_document_id || "");
+        setPdpoRegistrationStatus(profile?.pdpo_registration_status || "UNVERIFIED");
+        setPdpoDocumentId(profile?.pdpo_document_id || "");
+      }).catch((e) => { setLegalProfile(null); setError(e.message); }));
     } else {
       setInvitations([]);
+      setActivationReadiness(null);
+      setLegalProfile(null);
     }
     await Promise.allSettled(requests);
     setCompanyBusy(false);
@@ -279,6 +317,63 @@ export default function OtyaWorkspace() {
     }
   }
 
+  async function saveLegalProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!companyId) return;
+    setError("");
+    setNotice("");
+    setCompanyBusy(true);
+    try {
+      const reply = await api<{ data?: LegalProfile }>(
+        "/api/otyapoint/governance/legal-profile?companyId=" + encodeURIComponent(companyId),
+        {
+          method: "PUT",
+          body: JSON.stringify({
+            registeredName: legalRegisteredName.trim(),
+            legalForm,
+            jurisdictionCode: "UG",
+            incorporationStatus,
+            incorporationDocumentId: incorporationStatus === "REGISTERED" ? incorporationDocumentId.trim() : null,
+            uraRegistrationStatus,
+            uraDocumentId: uraRegistrationStatus === "REGISTERED" ? uraDocumentId.trim() : null,
+            pdpoRegistrationStatus,
+            pdpoDocumentId: pdpoRegistrationStatus === "REGISTERED" ? pdpoDocumentId.trim() : null,
+          }),
+        },
+      );
+      setLegalProfile(reply.data || null);
+      setNotice("Company legal profile saved. Registration claims remain evidence-gated and must be independently verified.");
+      await loadCompany(companyId, role);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not save the company legal profile.");
+    } finally {
+      setCompanyBusy(false);
+    }
+  }
+
+  async function activateCompany() {
+    if (!companyId) return;
+    setError("");
+    setNotice("");
+    setCompanyBusy(true);
+    try {
+      await api("/api/otyapoint/governance/activate-company?companyId=" + encodeURIComponent(companyId), {
+        method: "POST",
+        body: JSON.stringify({
+          confirmation: "ACTIVATE",
+          reason: "Owner reviewed company governance and operating readiness.",
+        }),
+      });
+      setNotice("Company activated. Operational writes are now available under the existing role, branch and work-area permissions.");
+      window.location.reload();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Company activation was blocked by its readiness checks.");
+      await loadCompany(companyId, role);
+    } finally {
+      setCompanyBusy(false);
+    }
+  }
+
   async function bootstrapCompany(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!session?.user.emailVerified) {
@@ -417,10 +512,69 @@ export default function OtyaWorkspace() {
         ) : membership ? (
           <>
             <section style={grid}>
-              <article style={panel}><p style={eyebrow}>COMPANY</p><h2>{membership.company_name || membership.company_slug || "Your company"}</h2><p style={muted}>Role: {role || "Staff"} · {membership.branch_name || "Company-wide / assigned branch scope"}</p></article>
+              <article style={panel}><p style={eyebrow}>COMPANY</p><h2>{membership.company_name || membership.company_slug || "Your company"}</h2><p style={muted}>Role: {role || "Staff"} · {membership.branch_name || "Company-wide / assigned branch scope"}</p><p style={smallMuted}>Company status: {membership.company_status || "UNKNOWN"}</p></article>
               <article style={panel}><p style={eyebrow}>YOUR WORK AREAS</p>{assignments.length ? assignments.map((item) => <div key={item.id} style={assignmentRow}><strong>{item.work_area.replace(/_/g, " ")}</strong><span style={smallMuted}>{item.duty_role} · {item.branch_name || "Assigned branch"}</span></div>) : <p style={muted}>No active work-area assignment is linked to this account.</p>}</article>
               <article style={panel}><p style={eyebrow}>BRANCH ACCESS</p>{branches.length ? branches.map((item) => <div key={item.id} style={assignmentRow}><strong>{item.name}</strong><span style={smallMuted}>{[item.town_council, item.district].filter(Boolean).join(", ")}</span></div>) : <p style={muted}>No active branch is available in your current scope.</p>}</article>
             </section>
+
+            {canManageStaff && membership.company_status === "SETUP" && <section style={panel}>
+              <div style={sectionHeader}>
+                <div><p style={eyebrow}>COMPANY ACTIVATION</p><h2>Complete setup before operations</h2><p style={muted}>The company remains in SETUP until its legal profile and compliance review are resolved. Staff, invitations, branches and work assignments can be prepared, but operational writes remain blocked.</p></div>
+                <span style={counter}>{activationReadiness?.readyToActivate ? "READY" : "SETUP"}</span>
+              </div>
+              {activationReadiness ? (
+                activationReadiness.blockers.length > 0 ? (
+                  <div style={{ marginBottom: 16 }}>
+                    <h3 style={subheading}>Readiness blockers</h3>
+                    {activationReadiness.blockers.map((item) => <div key={item.code} style={assignmentRow}><div><strong>{item.message}</strong><span style={smallMuted}>{item.code}</span></div></div>)}
+                  </div>
+                ) : <p style={noticeBox}>All current company activation checks pass. Only the Owner can complete activation.</p>
+              ) : <p style={muted}>Company activation readiness could not be loaded. Retry the workspace before making changes.</p>}
+              <form onSubmit={saveLegalProfile} style={{ display: "grid", gap: 12 }}>
+                <h3 style={subheading}>Legal entity and registration review</h3>
+                <div style={inviteGrid}>
+                  <label style={field}>Registered legal name
+                    <input required minLength={2} maxLength={160} value={legalRegisteredName} onChange={(e) => setLegalRegisteredName(e.target.value)} style={textInput} placeholder="Registered name" />
+                  </label>
+                  <label style={field}>Legal form
+                    <select value={legalForm} onChange={(e) => setLegalForm(e.target.value)} style={textInput}>
+                      <option value="UNKNOWN">Unresolved</option><option value="COMPANY_LIMITED_BY_SHARES">Company limited by shares</option><option value="COMPANY_LIMITED_BY_GUARANTEE">Company limited by guarantee</option><option value="SOLE_PROPRIETORSHIP">Sole proprietorship</option><option value="PARTNERSHIP">Partnership</option><option value="NGO">NGO</option><option value="OTHER">Other</option>
+                    </select>
+                  </label>
+                  <label style={field}>Incorporation / registration
+                    <select value={incorporationStatus} onChange={(e) => setIncorporationStatus(e.target.value)} style={textInput}>
+                      <option value="UNVERIFIED">Unverified</option><option value="PENDING">Pending</option><option value="REGISTERED">Registered</option><option value="NOT_REGISTERED">Not registered</option><option value="NOT_APPLICABLE">Not applicable</option>
+                    </select>
+                  </label>
+                  <label style={field}>URA registration
+                    <select value={uraRegistrationStatus} onChange={(e) => setUraRegistrationStatus(e.target.value)} style={textInput}>
+                      <option value="UNVERIFIED">Unverified</option><option value="PENDING">Pending</option><option value="REGISTERED">Registered</option><option value="NOT_REGISTERED">Not registered</option><option value="NOT_APPLICABLE">Not applicable</option>
+                    </select>
+                  </label>
+                  <label style={field}>PDPO registration
+                    <select value={pdpoRegistrationStatus} onChange={(e) => setPdpoRegistrationStatus(e.target.value)} style={textInput}>
+                      <option value="UNVERIFIED">Unverified</option><option value="PENDING">Pending</option><option value="REGISTERED">Registered</option><option value="NOT_REGISTERED">Not registered</option><option value="NOT_APPLICABLE">Not applicable</option>
+                    </select>
+                  </label>
+                </div>
+                {(incorporationStatus === "REGISTERED" || uraRegistrationStatus === "REGISTERED" || pdpoRegistrationStatus === "REGISTERED") && (
+                  <div style={{ border: "1px solid #33445f", borderRadius: 8, padding: 12 }}>
+                    <p style={muted}>Registered classifications require a verified private document in Opoint's governance register. Enter an existing stored document ID only after the document has been uploaded and independently verified. The API and database reject unsupported registration claims.</p>
+                    <div style={inviteGrid}>
+                      {incorporationStatus === "REGISTERED" && <label style={field}>Verified incorporation document ID<input required value={incorporationDocumentId} onChange={(e) => setIncorporationDocumentId(e.target.value)} style={textInput}/></label>}
+                      {uraRegistrationStatus === "REGISTERED" && <label style={field}>Verified URA document ID<input required value={uraDocumentId} onChange={(e) => setUraDocumentId(e.target.value)} style={textInput}/></label>}
+                      {pdpoRegistrationStatus === "REGISTERED" && <label style={field}>Verified PDPO document ID<input required value={pdpoDocumentId} onChange={(e) => setPdpoDocumentId(e.target.value)} style={textInput}/></label>}
+                    </div>
+                  </div>
+                )}
+                <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                  <button type="submit" disabled={companyBusy || legalRegisteredName.trim().length < 2} style={secondaryButton}>{companyBusy ? "Saving…" : "Save legal profile"}</button>
+                  {role === "OWNER" && <button type="button" disabled={companyBusy || !activationReadiness?.readyToActivate} onClick={() => void activateCompany()} style={primaryButton}>Activate Otya company</button>}
+                </div>
+              </form>
+              {role !== "OWNER" && <p style={muted}>Administrator can maintain the setup record, but only the company Owner can activate it.</p>}
+              <p style={muted}>Do not mark a registration as registered unless a corresponding verified document is on file. Select NOT_APPLICABLE only after confirming the classification is genuinely not applicable.</p>
+            </section>}
 
             {canManageStaff && <section style={panel}>
               <div style={sectionHeader}><div><p style={eyebrow}>WORKFORCE</p><h2>Staff directory</h2><p style={muted}>Company membership and access status. Retail and Mobile Money duties are assigned separately.</p></div><span style={counter}>{staff.length} staff</span></div>
