@@ -55,3 +55,18 @@ test("server session cookies use host-only secure HttpOnly cookie attributes", (
   assert.match(runtime, /Path=\/; Max-Age=\$\{ACCESS_MAX_AGE\}; Secure; HttpOnly; SameSite=Lax/);
   assert.doesNotMatch(runtime, /Domain=/);
 });
+
+test("a verified invitee can redeem an invitation before they have an active company membership", () => {
+  const index = read("backend/src/index.mjs");
+  const acceptance = index.indexOf("handleStaffInvitationAcceptance(request, env, identity, url, requestId)");
+  const activeMembershipList = index.indexOf('url.pathname === "/v1/me"');
+  const pendingMembershipList = index.indexOf('url.pathname === "/v1/me/pending-memberships"');
+  const membershipGuard = index.indexOf("const membership = await requireMembership(env, identity.userId, companyId)");
+  const activationHandler = index.indexOf("handleStaffMembershipStatusManagement(request, env, identity, membership, url, requestId)");
+
+  assert.ok(acceptance >= 0);
+  assert.ok(activeMembershipList > acceptance);
+  assert.ok(pendingMembershipList > activeMembershipList);
+  assert.ok(membershipGuard > pendingMembershipList);
+  assert.ok(activationHandler > membershipGuard);
+});
