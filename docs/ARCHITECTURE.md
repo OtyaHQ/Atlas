@@ -69,3 +69,16 @@ Omy Play is a separate product with its own app, Firebase project, database and 
 ## 9. Environments
 
 Use separate development, staging and production resources. Staging may use synthetic company records and provider sandboxes only. Production secrets and money movement stay disabled until approval and reconciliation test evidence exists.
+
+
+## 10. Customer-owned distribution profile
+
+The deployment details above describe the **current Otya ecosystem profile**. They must not be interpreted as a requirement that every standalone Opoint customer uses Otya's Cloudflare account, D1 database, OEnd or Otya ID.
+
+For the customer-owned distribution, each customer company installs Opoint into infrastructure and a database it controls. The database is configured through an explicit adapter and becomes that installation's system of record. Cloudflare D1 remains one optional host/database adapter; customer-managed PostgreSQL is the first planned server-database adapter, followed by MySQL/MariaDB as needed. Unsupported engines must be rejected with a clear diagnostic rather than silently replaced.
+
+A customer-owned Opoint install must use its own configuration, identity issuer, keys, provider accounts, database, files and domain. OIDC federation can be enabled by customer choice, but Otya ID is not a mandatory dependency. Company membership, branch scope, roles and business authorization remain Opoint responsibilities regardless of the identity provider.
+
+OWeb is a companion browser application that targets the matching Opoint API version. It must not connect directly to the private business database or duplicate Opoint financial rules. A native desktop client is separate from OWeb and requires its own verified build, installer and release process.
+
+See [Opoint customer-owned distribution model](DISTRIBUTION_MODEL.md) for the installer, database migration, isolation, secrets and acceptance requirements. No current production resource, schema, API gateway or identity binding is changed by that target architecture.
