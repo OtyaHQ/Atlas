@@ -44,13 +44,24 @@ Provider integrations are independent and must not be conflated: Quickteller Bus
 
 ## Application entry points
 
-- Corporate website: https://otya.site
-- Opoint company workspace: https://opoint.otya.site
-- API gateway: https://api.otya.site/v1/opoint
+- **Otya public website and portal:** https://otya.site — served by OWeb's `otya_portal` profile. It includes public Otya project/product information, developer resources and a separate private operator-console entry.
+- **Opoint browser workspace:** https://opoint.otya.site — served by OWeb's `opoint_workspace` profile for the current Otya-operated Opoint installation.
+- **Opoint Android application:** the Flutter Android client in `apps/client`.
+- **Opoint API gateway:** https://api.otya.site/v1/opoint
 
-OPoint is a company workspace. A person may have an Otya ID without having access to a company. OID authenticates the person; OPoint separately checks active company membership, branch access, role and financial permissions. Do not place Cloudflare Access in front of the normal staff portal because customer-company staff are not members of the Otya Cloudflare account.
+Opoint is one business-management system with Android and web clients. Both clients use the same Opoint API, company membership, branch authorization, financial rules and system of record. OWeb is the canonical browser client; do not ship a second competing Flutter Web workspace. The OWeb repository also builds the public Otya portal, but the Otya public/developer/operator areas have distinct authentication and authorization boundaries from Opoint customer sessions.
+
+A person may have an Otya ID without having access to a company. OID authenticates the person; Opoint separately checks active company membership, branch access, role and financial permissions. Do not place Cloudflare Access in front of the normal staff portal because customer-company staff are not members of the Otya Cloudflare account.
 
 Omy Play remains a separate public consumer product but uses the same OID person account. Media-player display, artist and creator names are profile data, not a second login. Public Omy registration does not grant OPoint company membership.
+
+## Deployment profiles and hosting
+
+The existing Otya-operated profile currently uses Cloudflare Workers, D1, OEnd/OID and the bindings documented below. Keep that deployment intact.
+
+A separate customer-owned profile is planned for companies that want their own host and database. Opoint will be installed once per customer company, with multiple branches under that company's existing single-company model. A local/offline retail profile is also planned: Opoint API and database run on a customer-controlled local computer or store server; Android and OWeb connect over the store LAN. Otya does not host those customer workloads.
+
+The local profile is not complete yet. It needs the Engine's long-running local service, Opoint database adapter/schema, local identity bootstrap, offline transaction and device-sync behavior, backup/restore and tested installation packages. The current Engine SQLite key/value adapter is not the Opoint financial database. See [local offline retail architecture](docs/LOCAL_OFFLINE_RETAIL_ARCHITECTURE.md).
 
 ## Technology ownership
 
@@ -104,7 +115,7 @@ No live customer money movement is authorised by this repository. Use synthetic 
 ## Repository layout
 
 - `cloudflare-api/` — existing API code under audit and rebuild.
-- `apps/client/` — one Flutter project for Android and Web.
+- `apps/client/` — Flutter Android application client. OWeb is the canonical browser client and is maintained in the separate OWeb repository.
 - `docs/` — architecture, provider contracts, security and operational runbooks.
 - `foundation/` — clean schema and migration baseline, developed separately from legacy migrations.
 
