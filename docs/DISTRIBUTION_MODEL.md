@@ -1,7 +1,7 @@
 # Opoint customer-owned distribution model
 
 **Status:** approved target architecture; not yet a released standalone installation.  
-**Applies to:** Opoint application, its client packages, and the companion OWeb website.
+**Applies to:** Opoint application, its client packages, and the companion OWeb browser workspace.
 
 ## 1. Two deployment profiles must remain distinct
 
@@ -52,15 +52,15 @@ The customer-owned distribution includes the supported Opoint API/backend and su
 
 Authentication is local to the customer's installation by default. OIDC federation with Otya ID or another identity provider can be an explicit option, but it is never required to operate a standalone installation. Opoint still enforces its own company membership, branch, role and financial permissions after authentication.
 
-A native desktop/computer application is a separate product deliverable from the browser website. It must have its own source, platform build, installer, signing and release checks before being called available.
+A native desktop/computer application is a separate product deliverable from OWeb and from the existing Android/Web Flutter target. It must have its own approved platform targets, source/build configuration, installer, signing and release checks before being called available.
 
 ## 4. OWeb relationship
 
-OWeb is the companion browser website for a company that already operates Opoint. It is installed/deployed in the customer's environment and can use a customer-controlled domain.
+OWeb is the authenticated browser workspace used by people accessing their Opoint installation from computers and other browser-enabled devices. It is installed/deployed in the customer's environment and can use a customer-controlled workspace domain.
 
 OWeb communicates with the corresponding Opoint installation through authenticated, versioned Opoint API endpoints. It must not connect directly to Opoint's primary database, duplicate financial rules or bypass Opoint membership and authorization checks.
 
-OWeb is not the Opoint backend, not a replacement for the mobile app and not the native desktop client. The OWeb repository is currently empty; its product contract and initial source package must be created before claiming it is installable.
+OWeb is the Opoint browser client, not the Opoint backend, not a marketing-site builder, and not a native desktop executable. The OWeb repository now has an initial static browser-workspace shell, but the API/session integration and complete workspace are not yet implemented.
 
 ## 5. Isolation and external services
 
