@@ -16,7 +16,7 @@ Opoint has two intentionally separate operating profiles. The existing Otya ecos
 
 The existing ecosystem profile follows the [canonical Otya architecture index](https://github.com/OtyaHQ/OEnd/blob/main/docs/architecture/README.md) for shared identity integration, the single public API gateway, browser BFF rules and platform operations. Opoint remains the authority for company membership, branch permissions, retail, inventory and financial records; these are not moved into OEnd or a shared database.
 
-OWeb is the companion browser website for an existing Opoint installation. It must use the associated Opoint API, not access the business database directly. A native desktop client is a separate deliverable from OWeb and is not considered available until its installer and release pipeline are built and verified.
+OWeb is the authenticated browser workspace people use to access an existing Opoint installation from computers. It must use the associated Opoint API and secure browser session, not access the business database directly. A native desktop client is a separate deliverable from OWeb and is not considered available until its installer and release pipeline are built and verified.
 
 ## Product principles
 
