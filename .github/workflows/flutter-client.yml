@@ -1,4 +1,4 @@
-name: Opoint Flutter client CI
+name: Opoint Android client CI
 
 on:
   pull_request:
@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   validate:
-    name: Analyze, test and build Android + Web
+    name: Analyze, test and build Android client
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -37,9 +37,9 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Generate Android and Web platform runners
+      - name: Generate Android platform runner
         working-directory: apps/client
-        run: flutter create --project-name=opoint --org=com.otya --platforms=android,web .
+        run: flutter create --project-name=opoint --org=com.otya --platforms=android .
 
       - name: Install dependencies
         working-directory: apps/client
@@ -56,10 +56,6 @@ jobs:
       - name: Run widget and unit tests
         working-directory: apps/client
         run: flutter test --reporter expanded
-
-      - name: Build Flutter Web
-        working-directory: apps/client
-        run: flutter build web --release --base-href /
 
       - name: Build Android debug APK
         working-directory: apps/client
