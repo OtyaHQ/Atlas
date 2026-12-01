@@ -18,11 +18,12 @@ SQLite tests run with Python 3.10 or newer:
 
     python3 -m unittest discover -s backend/relational-spike/tests -v
 
-To also run PostgreSQL tests, install the pinned test dependency and set OPOINT_POSTGRES_TEST_DSN to a disposable PostgreSQL database:
+To also run PostgreSQL tests, create an isolated virtual environment, install the pinned test dependency and set OPOINT_POSTGRES_TEST_DSN to a disposable PostgreSQL database:
 
-    python3 -m pip install -r backend/relational-spike/requirements.txt
+    python3 -m venv .venv-opoint-db-spike
+    .venv-opoint-db-spike/bin/python -m pip install -r backend/relational-spike/requirements.txt
     export OPOINT_POSTGRES_TEST_DSN=postgresql://test_user:test_password@127.0.0.1:5432/opoint_test
-    OPOINT_REQUIRE_POSTGRES=1 python3 -m unittest discover -s backend/relational-spike/tests -v
+    OPOINT_REQUIRE_POSTGRES=1 .venv-opoint-db-spike/bin/python -m unittest discover -s backend/relational-spike/tests -v
 
 Use only a disposable local database. The suite does not create or migrate application-owned schemas.
 
