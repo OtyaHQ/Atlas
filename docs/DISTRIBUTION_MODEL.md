@@ -100,3 +100,12 @@ Do not claim that the current Cloudflare/D1 configuration is already a general c
 - Branch access, company membership, financial authorization and audit checks are enforced server-side.
 - Production migrations require a verified backup, preview and explicit approval.
 - A customer can export and restore its data using documented customer-controlled processes.
+
+
+## Database implementation status — important distinction
+
+The existing Opoint Python Worker package is currently a staged Cloudflare implementation that reads D1; its documented first parity slice contains health and capability routes and does not yet make financial writes/provider execution authoritative. The current Otya ecosystem profile and its D1 migration history must remain intact.
+
+The Otya Engine's SQLite adapter is for the Engine's own operator-local namespaced key/value state. It is not an Opoint business relational database connector and does not provide PostgreSQL/MySQL support to Opoint. Opoint's business database adapters and transaction/schema contracts belong in the Opoint backend, where business authorization and financial invariants are enforced.
+
+Standalone customer database support is therefore a separate Opoint backend milestone: preserve D1 for the existing ecosystem profile, define an Opoint relational repository/transaction abstraction, and introduce customer-managed PostgreSQL as the first server adapter. MySQL/MariaDB should be added only after a real requirement and adapter conformance test suite. Until these adapters and the customer installer are delivered, the standalone distribution must state its database support matrix honestly and must not claim that it can connect to arbitrary existing databases.
