@@ -138,10 +138,18 @@ class RelationalAdapterContract:
             + self.placeholder,
             ("sale-posted",),
         ).fetchone()
-        self.assertEqual(totals[0], 7250)
-        self.assertEqual(totals[1], 7250)
-        self.assertIsInstance(totals[0], int)
-        self.assertIsInstance(totals[1], int)
+        self.assertEqual(int(totals[0]), 7250)
+        self.assertEqual(int(totals[1]), 7250)
+        stored_lines = self.db.execute(
+            "SELECT debit_units, credit_units FROM opoint_spike_journal_lines "
+            "WHERE sale_id = " + self.placeholder + " ORDER BY id",
+            ("sale-posted",),
+        ).fetchall()
+        self.assertEqual(len(stored_lines), 2)
+        self.assertIsInstance(stored_lines[0][0], int)
+        self.assertIsInstance(stored_lines[0][1], int)
+        self.assertIsInstance(stored_lines[1][0], int)
+        self.assertIsInstance(stored_lines[1][1], int)
 
     def test_foreign_key_rejects_journal_line_without_a_sale(self) -> None:
         p = self.placeholder
