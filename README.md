@@ -22,7 +22,7 @@ Opoint follows the [canonical Otya architecture index](https://github.com/OtyaHQ
 - Provider timeouts remain unresolved until a trusted status check or callback resolves them.
 - Shop cash, customer collections and provider float are separate records.
 - Business data is company-scoped and never shared with Omy Play.
-- The Android and browser clients remain useful on unstable networks, but offline drafts are not treated as settled financial transactions.
+- The Android and OWeb browser clients remain useful on unstable networks, but offline drafts are not treated as settled financial transactions.
 - Configuration is managed by secure backend controls; native capabilities and security fixes still require an app update.
 
 ## Product scope
@@ -42,13 +42,26 @@ Provider integrations are independent and must not be conflated: Quickteller Bus
 
 **Implementation gaps:** [Product gap register, release blockers and delivery roadmap](docs/PRODUCT_GAP_REGISTER_AND_IMPLEMENTATION_ROADMAP.md).
 
+## One Opoint platform: Android and OWeb
+
+Opoint is one business platform with two primary clients:
+
+- **Opoint Android** — the Android application for owners and staff.
+- **OWeb** — the browser client for the same Opoint platform.
+
+Both clients use the same versioned Opoint API, Otya ID person identity, Opoint company memberships, branch permissions, business rules and financial records. OWeb does not own a second Opoint database and must never implement its own copy of financial logic. Both clients remain clients; the Opoint API is authoritative.
+
+OWeb is also the official public website and web portal for the wider Otya ecosystem. The public Otya pages, Opoint browser workspace, developer resources and protected Otya owner-console area may share the OWeb codebase/design system, but they are separate audience and authorization boundaries. A public website visitor or Opoint company administrator does not thereby become an Otya platform operator.
+
 ## Application entry points
 
-- Corporate website: https://otya.site
-- Opoint company workspace: https://opoint.otya.site
-- API gateway: https://api.otya.site/v1/opoint
+- Official Otya website and web portal (OWeb): https://otya.site
+- Opoint browser client (OWeb): https://opoint.otya.site
+- Shared Opoint API gateway: https://api.otya.site/v1/opoint
 
-OPoint is a company workspace. A person may have an Otya ID without having access to a company. OID authenticates the person; OPoint separately checks active company membership, branch access, role and financial permissions. Do not place Cloudflare Access in front of the normal staff portal because customer-company staff are not members of the Otya Cloudflare account.
+A person may have an Otya ID without having access to an Opoint company. OID authenticates the person; Opoint separately checks active company membership, branch access, role and financial permissions. Do not place Cloudflare Access in front of the normal staff portal because customer-company staff are not members of the Otya Cloudflare account.
+
+The Otya owner's Cloudflare account supports the Otya public website and protected owner-operated management functions. It is not a shared hosting account for Opoint customers. Customer deployments must use the customer's infrastructure and credentials. Cloudflare account tokens must stay server-side in the owner console integration; they must never be sent to Android/browser clients or stored in public OWeb configuration.
 
 Omy Play remains a separate public consumer product but uses the same OID person account. Media-player display, artist and creator names are profile data, not a second login. Public Omy registration does not grant OPoint company membership.
 
@@ -96,6 +109,8 @@ See the [Otya Standard](https://github.com/OtyaHQ/OEnd/blob/main/docs/architectu
 - Keep sandbox and production credentials, URLs, queues and provider configurations separate.
 
 ## Development status
+
+Opoint and OWeb are one product experience; the Android and browser clients are developed against the same domain and API contracts. OWeb's public Otya portal and owner console are separate web areas, not customer business modules.
 
 This repository is being rebuilt as a clean company-owned product foundation. Existing code and resources are treated as migration references, not proof of production readiness.
 
