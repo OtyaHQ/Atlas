@@ -79,3 +79,20 @@ The Owner, Admin, Accountant and Auditor roles can use read-only finance endpoin
 - Posted journal balances are displayed from the existing journal-entry balance view; this module does not create or alter journal entries.
 - This is reporting and oversight, not a substitute for double-entry source records, bank statements, formal monthly close, tax returns or professional accounting review.
 - The API is read-only. Expense, purchase, payment and reconciliation mutations remain governed by their existing operational services.
+
+
+## Customer-owned relational database adapter work
+
+The existing JavaScript Worker remains on D1. Do not replace its binding or switch production database configuration as part of the customer-database work.
+
+The adapter RFC and isolated CI spike live in:
+- docs/architecture/CUSTOMER_DATABASE_ADAPTERS.md
+- backend/relational-spike/
+
+The spike tests generic transaction properties against temporary SQLite and PostgreSQL tables. It is synthetic test infrastructure only; it does not run Opoint migrations, implement the Opoint PostgreSQL adapter or certify offline retail. The current backend contract tests and schema verification remain required.
+
+Run the SQLite portion locally:
+
+    python3 -m unittest discover -s backend/relational-spike/tests -v
+
+To include PostgreSQL, install the pinned test driver and provide a disposable test DSN. Never use a production DSN for this suite.
