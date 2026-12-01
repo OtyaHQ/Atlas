@@ -3,8 +3,8 @@ on:
   pull_request:
     paths:
       - "backend/**"
+      - "docs/architecture/CUSTOMER_DATABASE_ADAPTERS.md"
       - "wrangler.opoint-staging.toml"
-      - "wrangler.toml"
       - "wrangler.toml"
       - ".github/workflows/opoint-backend-ci.yml"
   push:
@@ -18,6 +18,23 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: opoint_adapter_test
+          POSTGRES_USER: opoint_adapter_test
+          POSTGRES_PASSWORD: test-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U opoint_adapter_test -d opoint_adapter_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      OPOINT_POSTGRES_TEST_DSN: postgresql://opoint_adapter_test:test-only-password@127.0.0.1:5432/opoint_adapter_test
+      OPOINT_REQUIRE_POSTGRES: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
@@ -29,6 +46,12 @@ jobs:
         run: npm --prefix backend test
       - name: Schema snapshot validation
         run: npm --prefix backend run verify:schema
+
+      - name: Install pinned relational-spike test dependency
+        run: python3 -m pip install --disable-pip-version-check -r backend/relational-spike/requirements.txt
+
+      - name: Run SQLite and real PostgreSQL relational contract spike
+        run: python3 -m unittest discover -s backend/relational-spike/tests -v
 
       - name: Production Worker configuration dry run
         run: npx --yes wrangler@4.159.0 deploy --dry-run --config wrangler.toml
