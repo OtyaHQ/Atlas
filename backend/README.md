@@ -95,4 +95,4 @@ Run the SQLite portion locally:
 
     python3 -m unittest discover -s backend/relational-spike/tests -v
 
-To include PostgreSQL, install the pinned test driver and provide a disposable test DSN. Never use a production DSN for this suite.
+To include PostgreSQL, create a virtual environment, install the pinned test driver and provide a disposable test DSN. Never use a production DSN for this suite.
