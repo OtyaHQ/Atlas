@@ -1,1 +1,0 @@
-[36;1m  dart format --output=show "$file"[0m
