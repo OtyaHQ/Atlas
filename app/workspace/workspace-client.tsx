@@ -559,7 +559,7 @@ export default function OtyaWorkspace() {
                 </div>
                 {(incorporationStatus === "REGISTERED" || uraRegistrationStatus === "REGISTERED" || pdpoRegistrationStatus === "REGISTERED") && (
                   <div style={{ border: "1px solid #33445f", borderRadius: 8, padding: 12 }}>
-                    <p style={muted}>Registered classifications require a verified private document in Opoint's governance register. Enter an existing stored document ID only after the document has been uploaded and independently verified. The API and database reject unsupported registration claims.</p>
+                    <p style={muted}>Registered classifications require a verified private document in Opoint’s governance register. Enter an existing stored document ID only after the document has been uploaded and independently verified. The API and database reject unsupported registration claims.</p>
                     <div style={inviteGrid}>
                       {incorporationStatus === "REGISTERED" && <label style={field}>Verified incorporation document ID<input required value={incorporationDocumentId} onChange={(e) => setIncorporationDocumentId(e.target.value)} style={textInput}/></label>}
                       {uraRegistrationStatus === "REGISTERED" && <label style={field}>Verified URA document ID<input required value={uraDocumentId} onChange={(e) => setUraDocumentId(e.target.value)} style={textInput}/></label>}
