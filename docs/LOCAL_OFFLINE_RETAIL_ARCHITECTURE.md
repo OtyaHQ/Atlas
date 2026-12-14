@@ -15,7 +15,7 @@ OWeb's `otya_ecosystem` profile uses the existing OEnd/OID-backed Opoint environ
 
 ## 2. Installation profiles
 
-Maintain three explicit deployment profiles:
+Maintain three explicit deployment profiles. The standalone target is one Opoint installation per customer company; a single installation may serve that company's multiple branches/tills, but it never shares a business database with another company:
 
 | Profile | Runtime/data owner | Identity | Intended use |
 |---|---|---|---|
