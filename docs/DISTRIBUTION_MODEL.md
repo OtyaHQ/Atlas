@@ -109,3 +109,8 @@ The existing Opoint Python Worker package is currently a staged Cloudflare imple
 The Otya Engine's SQLite adapter is for the Engine's own operator-local namespaced key/value state. It is not an Opoint business relational database connector and does not provide PostgreSQL/MySQL support to Opoint. Opoint's business database adapters and transaction/schema contracts belong in the Opoint backend, where business authorization and financial invariants are enforced.
 
 Standalone customer database support is therefore a separate Opoint backend milestone: preserve D1 for the existing ecosystem profile, define an Opoint relational repository/transaction abstraction, and introduce customer-managed PostgreSQL as the first server adapter. MySQL/MariaDB should be added only after a real requirement and adapter conformance test suite. Until these adapters and the customer installer are delivered, the standalone distribution must state its database support matrix honestly and must not claim that it can connect to arbitrary existing databases.
+
+
+## Offline local retail deployment
+
+The `offline_local` topology is a customer-owned deployment profile. It uses one local Opoint server/database per company installation and allows Android and OWeb clients on the store LAN. It does not create independent per-till ledgers or treat a queued financial draft as settled. See [the local/offline retail architecture](LOCAL_OFFLINE_RETAIL_ARCHITECTURE.md) for topology, identity, provider limits, backup and acceptance requirements. The local server and full offline sync are target architecture, not a released capability.

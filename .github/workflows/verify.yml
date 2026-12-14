@@ -79,7 +79,7 @@ jobs:
         run: npm run test:sale-route-idempotency
 
       - name: Verify Opoint dual-profile distribution and database ownership
-        run: node --test tests/distribution-model-contract.test.mjs
+        run: node --test tests/distribution-model-contract.test.mjs tests/offline-retail-architecture.test.mjs
 
       - name: Test Otya Auth identity and staff authorization boundary
         run: npm run test:auth-boundary

@@ -1,4 +1,4 @@
-name: Opoint Flutter client CI
+name: Opoint Android client CI
 
 on:
   pull_request:
@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   validate:
-    name: Analyze, test and build Android + Web
+    name: Analyze, test and build Android client
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -31,23 +31,23 @@ jobs:
           persist-credentials: false
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@v2.23.0
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: "3.50.0"
           channel: stable
           cache: true
 
-      - name: Generate Android and Web platform runners
+      - name: Generate Android platform runner
         working-directory: apps/client
-        run: flutter create --project-name=opoint --org=com.otya --platforms=android,web .
+        run: flutter create --project-name=opoint --org=com.otya --platforms=android .
 
       - name: Install dependencies
         working-directory: apps/client
         run: flutter pub get
 
-      - name: Normalize Dart source formatting
+      - name: Verify Dart source formatting without modifying source
         working-directory: apps/client
-        run: dart format lib test
+        run: dart format --output=none --set-exit-if-changed lib test
 
       - name: Analyze Dart source
         working-directory: apps/client
@@ -56,10 +56,6 @@ jobs:
       - name: Run widget and unit tests
         working-directory: apps/client
         run: flutter test --reporter expanded
-
-      - name: Build Flutter Web
-        working-directory: apps/client
-        run: flutter build web --release --base-href /
 
       - name: Build Android debug APK
         working-directory: apps/client

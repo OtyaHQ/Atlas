@@ -117,3 +117,8 @@ No live customer money movement is authorised by this repository. Use synthetic 
 A release must pass schema/migration validation, API and authorization tests, financial invariant tests, provider sandbox scenarios, webhook replay and signature tests, failure/retry tests, Flutter Android/Web analysis and build checks, dependency/security scans, backup/restore evidence and a reviewed deployment plan.
 
 See [Architecture](docs/ARCHITECTURE.md), [Firebase setup](docs/FIREBASE_SETUP.md) and [Security](SECURITY.md).
+
+
+## Offline retail target
+
+Opoint's customer-owned deployment has a local/offline retail target for stores with unreliable connectivity. Android and OWeb will use one local Opoint API and authoritative store database. Offline cash and stock drafts remain pending until the local Opoint server commits them; provider-dependent mobile-money, bill-pay and other external operations remain pending/unknown until authoritative provider reconciliation. The local API, SQLite single-workstation adapter, multi-till PostgreSQL adapter, offline sync, backup/restore and signed updater are not yet complete. See [the local/offline retail architecture](docs/LOCAL_OFFLINE_RETAIL_ARCHITECTURE.md).
