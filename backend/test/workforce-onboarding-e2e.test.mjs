@@ -21,24 +21,23 @@ class WorkforceMemoryD1 {
   }
 
   prepare(sql) {
-    const db = this;
     const statement = {
       sql,
       values: [],
-      bind(...values) {
-        this.values = values;
-        return this;
+      bind: (...values) => {
+        statement.values = values;
+        return statement;
       },
-      async first() {
-        db.preparedQueries.push({ kind: "first", sql: this.sql, values: [...this.values] });
-        return db.first(this.sql, this.values);
+      first: async () => {
+        this.preparedQueries.push({ kind: "first", sql: statement.sql, values: [...statement.values] });
+        return this.first(statement.sql, statement.values);
       },
-      async all() {
-        db.preparedQueries.push({ kind: "all", sql: this.sql, values: [...this.values] });
-        return { results: db.all(this.sql, this.values) };
+      all: async () => {
+        this.preparedQueries.push({ kind: "all", sql: statement.sql, values: [...statement.values] });
+        return { results: this.all(statement.sql, statement.values) };
       },
-      async run() {
-        db.preparedQueries.push({ kind: "run", sql: this.sql, values: [...this.values] });
+      run: async () => {
+        this.preparedQueries.push({ kind: "run", sql: statement.sql, values: [...statement.values] });
         return { meta: { changes: 1 } };
       },
     };
@@ -655,13 +654,13 @@ test("synthetic OID-to-Opoint first-owner and workforce lifecycle is enforced en
   assert.equal(employeeCannotActivate.status, 403);
   assert.deepEqual((await employeeCannotActivate.json()).error, "governance_access_denied");
 
-  const activation = await worker.fetch(apiRequest("/v1/governance/activate-company", "synthetic-owner-token", {
+  const governanceActivation = await worker.fetch(apiRequest("/v1/governance/activate-company", "synthetic-owner-token", {
     method: "POST",
     companyId,
     body: { confirmation: "ACTIVATE", reason: "Synthetic governance checks completed" },
   }), env);
-  const activationBody = await jsonResponse(activation);
-  assert.equal(activation.status, 200);
+  const activationBody = await jsonResponse(governanceActivation);
+  assert.equal(governanceActivation.status, 200);
   assert.equal(activationBody.body.data.status, "ACTIVE");
   assert.equal(DB.companies.get(companyId).status, "ACTIVE");
 
