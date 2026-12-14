@@ -16,7 +16,7 @@ test("Opoint preserves the existing Otya profile and documents isolated customer
   assert.match(readme, /installed independently by each customer company/);
   assert.match(distribution, /one Opoint installation per company/);
   assert.match(distribution, /no shared cross-company Opoint database/);
-  assert.match(architecture, /existing Otya ecosystem profile/);
+  assert.match(distribution, /Existing Otya ecosystem profile/);
 });
 
 test("Opoint owns business persistence; Otya Engine local KV is not the business database", () => {
