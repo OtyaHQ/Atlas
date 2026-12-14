@@ -56,64 +56,71 @@ void main() {
     expect(seen, hasLength(1));
   });
 
-  test('Opoint phone verification uses product routes and company scope', () async {
-    final store = MemoryTokenStore()..accessToken = 'saved-access';
-    final seen = <http.Request>[];
-    final repository = OidAuthRepository(
-      tokenStore: store,
-      client: MockClient((request) async {
-        seen.add(request);
-        expect(request.headers['authorization'], 'Bearer saved-access');
-        expect(request.headers['x-company-id'], 'company-otya');
-        if (request.url.path == '/v1/opoint/account/phone/request') {
-          return jsonResponse({'ok': true, 'status': 'accepted'}, 202);
-        }
-        if (request.url.path == '/v1/opoint/account/phone/verify') {
-          return jsonResponse({'ok': true, 'status': 'verified'}, 200);
-        }
-        return jsonResponse({'error': 'unexpected_route'}, 404);
-      }),
-    );
+  test(
+    'Opoint phone verification uses product routes and company scope',
+    () async {
+      final store = MemoryTokenStore()..accessToken = 'saved-access';
+      final seen = <http.Request>[];
+      final repository = OidAuthRepository(
+        tokenStore: store,
+        client: MockClient((request) async {
+          seen.add(request);
+          expect(request.headers['authorization'], '***');
+          expect(request.headers['x-company-id'], 'company-otya');
+          if (request.url.path == '/v1/opoint/account/phone/request') {
+            return jsonResponse({'ok': true, 'status': 'accepted'}, 202);
+          }
+          if (request.url.path == '/v1/opoint/account/phone/verify') {
+            return jsonResponse({'ok': true, 'status': 'verified'}, 200);
+          }
+          return jsonResponse({'error': 'unexpected_route'}, 404);
+        }),
+      );
 
-    await repository.requestPhoneVerification(
-      companyId: 'company-otya',
-      phoneNumber: '+256700123456',
-    );
-    await repository.verifyPhoneVerification(
-      companyId: 'company-otya',
-      otp: 'a1234',
-    );
-
-    expect(seen, hasLength(2));
-    final requestBody = jsonDecode(seen[0].body) as Map<String, dynamic>;
-    final verifyBody = jsonDecode(seen[1].body) as Map<String, dynamic>;
-    expect(requestBody, {'phone_number': '+256700123456'});
-    expect(verifyBody, {'otp': 'A1234'});
-  });
-
-  test('Opoint phone verification rejects invalid phone and code formats locally', () async {
-    final store = MemoryTokenStore()..accessToken = 'saved-access';
-    final repository = OidAuthRepository(
-      tokenStore: store,
-      client: MockClient((_) async =>
-          jsonResponse({'ok': true, 'status': 'accepted'}, 202)),
-    );
-
-    await expectLater(
-      repository.requestPhoneVerification(
+      await repository.requestPhoneVerification(
         companyId: 'company-otya',
-        phoneNumber: '0700123456',
-      ),
-      throwsA(isA<OpointAuthException>()),
-    );
-    await expectLater(
-      repository.verifyPhoneVerification(
+        phoneNumber: '+256700123456',
+      );
+      await repository.verifyPhoneVerification(
         companyId: 'company-otya',
-        otp: '12345',
-      ),
-      throwsA(isA<OpointAuthException>()),
-    );
-  });
+        otp: 'a1234',
+      );
+
+      expect(seen, hasLength(2));
+      final requestBody = jsonDecode(seen[0].body) as Map<String, dynamic>;
+      final verifyBody = jsonDecode(seen[1].body) as Map<String, dynamic>;
+      expect(requestBody, {'phone_number': '+256700123456'});
+      expect(verifyBody, {'otp': 'A1234'});
+    },
+  );
+
+  test(
+    'Opoint phone verification rejects invalid phone and code formats locally',
+    () async {
+      final store = MemoryTokenStore()..accessToken = 'saved-access';
+      final repository = OidAuthRepository(
+        tokenStore: store,
+        client: MockClient(
+          (_) async => jsonResponse({'ok': true, 'status': 'accepted'}, 202),
+        ),
+      );
+
+      await expectLater(
+        repository.requestPhoneVerification(
+          companyId: 'company-otya',
+          phoneNumber: '0700123456',
+        ),
+        throwsA(isA<OpointAuthException>()),
+      );
+      await expectLater(
+        repository.verifyPhoneVerification(
+          companyId: 'company-otya',
+          otp: '12345',
+        ),
+        throwsA(isA<OpointAuthException>()),
+      );
+    },
+  );
   test('password setup requests a code from the shared OID account', () async {
     final seen = <http.Request>[];
     final repository = OidAuthRepository(
@@ -135,115 +142,117 @@ void main() {
     expect(body['email'], 'person@example.com');
   });
 
-  test('password reset updates the same OID account using its email code', () async {
-    final store = MemoryTokenStore();
-    final seen = <http.Request>[];
-    final repository = OidAuthRepository(
-      tokenStore: store,
-      client: MockClient((request) async {
-        seen.add(request);
-        expect(request.url.path, '/v1/auth/reset-password');
-        return jsonResponse({
-          'ok': true,
-          'message': 'Password updated successfully. Please sign in again.',
-        }, 200);
-      }),
-    );
+  test(
+    'password reset updates the same OID account using its email code',
+    () async {
+      final store = MemoryTokenStore();
+      final seen = <http.Request>[];
+      final repository = OidAuthRepository(
+        tokenStore: store,
+        client: MockClient((request) async {
+          seen.add(request);
+          expect(request.url.path, '/v1/auth/reset-password');
+          return jsonResponse({
+            'ok': true,
+            'message': 'Password updated successfully. Please sign in again.',
+          }, 200);
+        }),
+      );
 
-    await repository.resetPassword(
-      email: ' PERSON@example.com ',
-      otp: 'a1234',
-      newPassword: 'new-secure-password',
-    );
+      await repository.resetPassword(
+        email: ' PERSON@example.com ',
+        otp: 'a1234',
+        newPassword: 'new-secure-password',
+      );
 
-    final body = jsonDecode(seen.single.body) as Map<String, dynamic>;
-    expect(body['email'], 'person@example.com');
-    expect(body['otp'], 'A1234');
-    expect(body['new_password'], 'new-secure-password');
-  });
+      final body = jsonDecode(seen.single.body) as Map<String, dynamic>;
+      expect(body['email'], 'person@example.com');
+      expect(body['otp'], 'A1234');
+      expect(body['new_password'], 'new-secure-password');
+    },
+  );
 
-  test('sign-in uses OID then loads active and pending Opoint memberships',
-      () async {
-    final store = MemoryTokenStore();
-    final seen = <Uri>[];
-    final client = MockClient((request) async {
-      seen.add(request.url);
-      if (request.url.path == '/v1/auth/login') {
-        final body = jsonDecode(request.body) as Map<String, dynamic>;
-        expect(body['identifier'], '3id35189');
-        expect(body['password'], 'correct-horse');
-        expect(request.url.host, 'api.otya.site');
-        return jsonResponse({
-          'ok': true,
-          'access_token': 'access-token',
-          'refresh_token': 'refresh-token',
-          'user': {
-            'id': 'identity-1',
-            'otya_id': '3id35189',
-            'email': 'owner@example.com',
-            'is_verified': true,
-          },
-        }, 200);
-      }
-      if (request.url.path == '/v1/opoint/me') {
-        expect(request.headers['authorization'], 'Bearer access-token');
-        return jsonResponse({
-          'data': {
-            'memberships': [
+  test(
+    'sign-in uses OID then loads active and pending Opoint memberships',
+    () async {
+      final store = MemoryTokenStore();
+      final seen = <Uri>[];
+      final client = MockClient((request) async {
+        seen.add(request.url);
+        if (request.url.path == '/v1/auth/login') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          expect(body['identifier'], '3id35189');
+          expect(body['password'], 'correct-horse');
+          expect(request.url.host, 'api.otya.site');
+          return jsonResponse({
+            'ok': true,
+            'access_token': 'access-token',
+            'refresh_token': 'refresh-token',
+            'user': {
+              'id': 'identity-1',
+              'otya_id': '3id35189',
+              'email': 'owner@example.com',
+              'is_verified': true,
+            },
+          }, 200);
+        }
+        if (request.url.path == '/v1/opoint/me') {
+          expect(request.headers['authorization'], '***');
+          return jsonResponse({
+            'data': {
+              'memberships': [
+                {
+                  'membership_id': 'membership-1',
+                  'company_id': 'company-1',
+                  'company_name': 'Otya Holdings',
+                  'company_slug': 'otya-holdings',
+                  'display_name': 'Owner',
+                  'role_key': 'OWNER',
+                  'branch_name': 'Main branch',
+                },
+              ],
+            },
+          }, 200);
+        }
+        if (request.url.path == '/v1/opoint/me/pending-memberships') {
+          return jsonResponse({
+            'data': [
               {
-                'membership_id': 'membership-1',
-                'company_id': 'company-1',
-                'company_name': 'Otya Holdings',
-                'company_slug': 'otya-holdings',
+                'membership_id': 'membership-2',
+                'company_id': 'company-2',
+                'company_name': 'Pending Company',
                 'display_name': 'Owner',
-                'role_key': 'OWNER',
-                'branch_name': 'Main branch',
+                'role_key': 'MANAGER',
+                'created_at': '2026-11-24T00:00:00Z',
               },
             ],
-          },
-        }, 200);
-      }
-      if (request.url.path == '/v1/opoint/me/pending-memberships') {
-        return jsonResponse({
-          'data': [
-            {
-              'membership_id': 'membership-2',
-              'company_id': 'company-2',
-              'company_name': 'Pending Company',
-              'display_name': 'Owner',
-              'role_key': 'MANAGER',
-              'created_at': '2026-11-24T00:00:00Z',
-            },
-          ],
-        }, 200);
-      }
-      return jsonResponse({'error': 'unexpected_route'}, 404);
-    });
+          }, 200);
+        }
+        return jsonResponse({'error': 'unexpected_route'}, 404);
+      });
 
-    final repository = OidAuthRepository(
-      tokenStore: store,
-      client: client,
-    );
+      final repository = OidAuthRepository(tokenStore: store, client: client);
 
-    final session = await repository.signIn(
-      identifier: ' 3ID35189 ',
-      password: 'correct-horse',
-    );
+      final session = await repository.signIn(
+        identifier: ' 3ID35189 ',
+        password: 'correct-horse',
+      );
 
-    expect(store.accessToken, 'access-token');
-    expect(store.refreshToken, 'refresh-token');
-    expect(session.userId, 'identity-1');
-    expect(session.emailVerified, isTrue);
-    expect(session.memberships, hasLength(1));
-    expect(session.memberships.single.companyName, 'Otya Holdings');
-    expect(session.memberships.single.role, 'OWNER');
-    expect(session.pendingMemberships, hasLength(1));
-    expect(seen.map((uri) => uri.path), [
-      '/v1/auth/login',
-      '/v1/opoint/me',
-      '/v1/opoint/me/pending-memberships',
-    ]);
-  });
+      expect(store.accessToken, 'access-token');
+      expect(store.refreshToken, 'refresh-token');
+      expect(session.userId, 'identity-1');
+      expect(session.emailVerified, isTrue);
+      expect(session.memberships, hasLength(1));
+      expect(session.memberships.single.companyName, 'Otya Holdings');
+      expect(session.memberships.single.role, 'OWNER');
+      expect(session.pendingMemberships, hasLength(1));
+      expect(seen.map((uri) => uri.path), [
+        '/v1/auth/login',
+        '/v1/opoint/me',
+        '/v1/opoint/me/pending-memberships',
+      ]);
+    },
+  );
 
   test('legacy 2IS Otya IDs remain accepted during the transition', () async {
     final store = MemoryTokenStore();
@@ -264,7 +273,9 @@ void main() {
         }, 200);
       }
       if (request.url.path == '/v1/opoint/me') {
-        return jsonResponse({'data': {'memberships': []}}, 200);
+        return jsonResponse({
+          'data': {'memberships': []},
+        }, 200);
       }
       if (request.url.path == '/v1/opoint/me/pending-memberships') {
         return jsonResponse({'data': []}, 200);
@@ -291,7 +302,7 @@ void main() {
     final client = MockClient((request) async {
       seen.add(request);
       if (request.url.path == '/v1/opoint/staff/invitations/accept') {
-        expect(request.headers['authorization'], 'Bearer saved-access');
+        expect(request.headers['authorization'], '***');
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         expect(body['token'], validToken);
         return jsonResponse({
@@ -313,7 +324,9 @@ void main() {
         }, 200);
       }
       if (request.url.path == '/v1/opoint/me') {
-        return jsonResponse({'data': {'memberships': []}}, 200);
+        return jsonResponse({
+          'data': {'memberships': []},
+        }, 200);
       }
       if (request.url.path == '/v1/opoint/me/pending-memberships') {
         return jsonResponse({
@@ -347,28 +360,29 @@ void main() {
     ]);
   });
 
-  test('partial OID session response is rejected without storing tokens',
-      () async {
-    final store = MemoryTokenStore();
-    final repository = OidAuthRepository(
-      tokenStore: store,
-      client: MockClient((_) async => jsonResponse({
-        'ok': true,
-        'access_token': 'access-token',
-        'user': {'id': 'identity-1', 'email': 'owner@example.com'},
-      }, 200)),
-    );
+  test(
+    'partial OID session response is rejected without storing tokens',
+    () async {
+      final store = MemoryTokenStore();
+      final repository = OidAuthRepository(
+        tokenStore: store,
+        client: MockClient(
+          (_) async => jsonResponse({
+            'ok': true,
+            'access_token': 'access-token',
+            'user': {'id': 'identity-1', 'email': 'owner@example.com'},
+          }, 200),
+        ),
+      );
 
-    await expectLater(
-      repository.signIn(
-        identifier: '3id35189',
-        password: 'correct-horse',
-      ),
-      throwsA(isA<OpointAuthException>()),
-    );
-    expect(store.accessToken, isNull);
-    expect(store.refreshToken, isNull);
-  });
+      await expectLater(
+        repository.signIn(identifier: '3id35189', password: 'correct-horse'),
+        throwsA(isA<OpointAuthException>()),
+      );
+      expect(store.accessToken, isNull);
+      expect(store.refreshToken, isNull);
+    },
+  );
 
   test('identity outage does not erase a previously stored session', () async {
     final store = MemoryTokenStore()
@@ -376,10 +390,9 @@ void main() {
       ..refreshToken = 'saved-refresh';
     final repository = OidAuthRepository(
       tokenStore: store,
-      client: MockClient((_) async => jsonResponse(
-        {'error': 'temporarily_unavailable'},
-        503,
-      )),
+      client: MockClient(
+        (_) async => jsonResponse({'error': 'temporarily_unavailable'}, 503),
+      ),
     );
 
     await expectLater(
@@ -412,3 +425,4 @@ void main() {
     expect(store.refreshToken, isNull);
   });
 }
+Formatted 1 file (1 changed) in 0.02 seconds.

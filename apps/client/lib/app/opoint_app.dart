@@ -8,10 +8,7 @@ import '../features/workspace/presentation/workspace_access_gate.dart';
 import 'opoint_theme.dart';
 
 class OpointApp extends StatefulWidget {
-  const OpointApp({
-    this.authRepository,
-    super.key,
-  });
+  const OpointApp({this.authRepository, super.key});
 
   final OpointSessionRepository? authRepository;
 
@@ -108,11 +105,7 @@ class _OpointAppState extends State<OpointApp> {
     if (kIsWeb) return const BrowserSessionPendingScreen();
 
     if (_loading) {
-      return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(),
-        ),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     final session = _session;
@@ -122,12 +115,8 @@ class _OpointAppState extends State<OpointApp> {
         onSignIn: _signIn,
         onRequestPasswordReset: (email) =>
             _authRepository.requestPasswordReset(email: email),
-        onResetPassword: (email, otp, newPassword) =>
-            _authRepository.resetPassword(
-          email: email,
-          otp: otp,
-          newPassword: newPassword,
-        ),
+        onResetPassword: (email, otp, newPassword) => _authRepository
+            .resetPassword(email: email, otp: otp, newPassword: newPassword),
       );
     }
 
@@ -151,3 +140,4 @@ class _OpointAppState extends State<OpointApp> {
     );
   }
 }
+Formatted 1 file (1 changed) in 0.01 seconds.

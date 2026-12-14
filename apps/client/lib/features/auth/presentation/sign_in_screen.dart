@@ -184,7 +184,10 @@ class _SignInScreenState extends State<SignInScreen> {
                           ),
                           validator: (value) {
                             final identifier = value?.trim() ?? '';
-                            if (!RegExp(r'^(?:3id[0-9]{5}|2IS[0-9]{8})$', caseSensitive: false).hasMatch(identifier)) {
+                            if (!RegExp(
+                              r'^(?:3id[0-9]{5}|2IS[0-9]{8})$',
+                              caseSensitive: false,
+                            ).hasMatch(identifier)) {
                               return 'Enter 3id followed by five digits';
                             }
                             return null;
@@ -228,7 +231,9 @@ class _SignInScreenState extends State<SignInScreen> {
                         Align(
                           alignment: Alignment.centerRight,
                           child: TextButton(
-                            onPressed: _submitting ? null : _showPasswordRecovery,
+                            onPressed: _submitting
+                                ? null
+                                : _showPasswordRecovery,
                             child: const Text('Forgot or set a password?'),
                           ),
                         ),
@@ -268,7 +273,9 @@ class _SignInScreenState extends State<SignInScreen> {
                               labelText: _useRecoveryCode
                                   ? 'One-time recovery code'
                                   : 'Authenticator code',
-                              prefixIcon: const Icon(Icons.verified_user_outlined),
+                              prefixIcon: const Icon(
+                                Icons.verified_user_outlined,
+                              ),
                             ),
                             validator: (value) {
                               if (_requiresSecondFactor &&
@@ -512,12 +519,14 @@ class _PasswordRecoveryDialogState extends State<_PasswordRecoveryDialog> {
                   decoration: InputDecoration(
                     labelText: 'New password (8–128 characters)',
                     suffixIcon: IconButton(
-                      tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                      tooltip: _obscurePassword
+                          ? 'Show password'
+                          : 'Hide password',
                       onPressed: _busy
                           ? null
                           : () => setState(
-                                () => _obscurePassword = !_obscurePassword,
-                              ),
+                              () => _obscurePassword = !_obscurePassword,
+                            ),
                       icon: Icon(
                         _obscurePassword
                             ? Icons.visibility_outlined
@@ -541,9 +550,7 @@ class _PasswordRecoveryDialogState extends State<_PasswordRecoveryDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: _busy
-              ? null
-              : () => Navigator.of(context).pop(),
+          onPressed: _busy ? null : () => Navigator.of(context).pop(),
           child: Text(_complete ? 'Close' : 'Cancel'),
         ),
         if (_codeSent && !_complete)
@@ -553,9 +560,7 @@ class _PasswordRecoveryDialogState extends State<_PasswordRecoveryDialog> {
           ),
         if (!_complete)
           FilledButton(
-            onPressed: _busy
-                ? null
-                : (_codeSent ? _resetPassword : _sendCode),
+            onPressed: _busy ? null : (_codeSent ? _resetPassword : _sendCode),
             child: _busy
                 ? const SizedBox(
                     width: 18,
@@ -568,3 +573,4 @@ class _PasswordRecoveryDialogState extends State<_PasswordRecoveryDialog> {
     );
   }
 }
+Formatted 1 file (1 changed) in 0.05 seconds.

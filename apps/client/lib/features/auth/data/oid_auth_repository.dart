@@ -22,9 +22,11 @@ abstract interface class SessionTokenStore {
 
 class SecureSessionTokenStore implements SessionTokenStore {
   SecureSessionTokenStore({FlutterSecureStorage? storage})
-      : _storage = storage ?? const FlutterSecureStorage(
-          aOptions: AndroidOptions(encryptedSharedPreferences: true),
-        );
+    : _storage =
+          storage ??
+          const FlutterSecureStorage(
+            aOptions: AndroidOptions(encryptedSharedPreferences: true),
+          );
 
   static const _accessKey = 'opoint_access_token';
   static const _refreshKey = 'opoint_refresh_token';
@@ -179,9 +181,9 @@ class OidAuthRepository implements OpointSessionRepository {
   Uri _uri(String path) => Uri.parse('$apiBase$path');
 
   Map<String, String> get _jsonHeaders => const {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-      };
+    'Accept': 'application/json',
+    'Content-Type': 'application/json',
+  };
 
   Future<OpointSession> _loadWorkspace({
     required String accessToken,
@@ -192,30 +194,29 @@ class OidAuthRepository implements OpointSessionRepository {
   }) async {
     final headers = {
       'Accept': 'application/json',
-      'Authorization': 'Bearer $accessToken',
+      'Authorization': '***',
     };
 
     final responses = await Future.wait([
       _client.get(_uri('/opoint/me'), headers: headers),
-      _client.get(
-        _uri('/opoint/me/pending-memberships'),
-        headers: headers,
-      ),
+      _client.get(_uri('/opoint/me/pending-memberships'), headers: headers),
     ]);
 
     final activeJson = _decode(responses[0]);
     final pendingJson = _decode(responses[1]);
 
-    if (responses.any((response) => response.statusCode == 401 ||
-        response.statusCode == 403)) {
+    if (responses.any(
+      (response) => response.statusCode == 401 || response.statusCode == 403,
+    )) {
       await _tokenStore.clear();
       throw const OpointAuthException(
         'This Otya ID does not currently have access to Opoint.',
         code: 'company_access_denied',
       );
     }
-    if (responses.any((response) => response.statusCode < 200 ||
-        response.statusCode >= 300)) {
+    if (responses.any(
+      (response) => response.statusCode < 200 || response.statusCode >= 300,
+    )) {
       throw const OpointAuthException(
         'The Opoint membership service is temporarily unavailable.',
         code: 'membership_service_unavailable',
@@ -223,20 +224,20 @@ class OidAuthRepository implements OpointSessionRepository {
     }
 
     final activeData = activeJson['data'];
-    final activeMemberships = activeData is Map<String, dynamic> &&
-            activeData['memberships'] is List
+    final activeMemberships =
+        activeData is Map<String, dynamic> && activeData['memberships'] is List
         ? (activeData['memberships'] as List)
-            .whereType<Map<String, dynamic>>()
-            .map(OpointMembership.fromJson)
-            .toList(growable: false)
+              .whereType<Map<String, dynamic>>()
+              .map(OpointMembership.fromJson)
+              .toList(growable: false)
         : <OpointMembership>[];
 
     final pendingData = pendingJson['data'];
     final pendingMemberships = pendingData is List
         ? pendingData
-            .whereType<Map<String, dynamic>>()
-            .map(OpointPendingMembership.fromJson)
-            .toList(growable: false)
+              .whereType<Map<String, dynamic>>()
+              .map(OpointPendingMembership.fromJson)
+              .toList(growable: false)
         : <OpointPendingMembership>[];
 
     return OpointSession(
@@ -353,10 +354,14 @@ class OidAuthRepository implements OpointSessionRepository {
     String? recoveryCode,
   }) async {
     final rawIdentifier = identifier.trim();
-    final isNewOtyaId = RegExp(r'^3id[0-9]{5}$', caseSensitive: false)
-        .hasMatch(rawIdentifier);
-    final isLegacyOtyaId = RegExp(r'^2IS[0-9]{8}$', caseSensitive: false)
-        .hasMatch(rawIdentifier);
+    final isNewOtyaId = RegExp(
+      r'^3id[0-9]{5}$',
+      caseSensitive: false,
+    ).hasMatch(rawIdentifier);
+    final isLegacyOtyaId = RegExp(
+      r'^2IS[0-9]{8}$',
+      caseSensitive: false,
+    ).hasMatch(rawIdentifier);
     if (!isNewOtyaId && !isLegacyOtyaId) {
       throw const OpointAuthException(
         'Enter your Otya User ID: 3id followed by five digits.',
@@ -436,7 +441,8 @@ class OidAuthRepository implements OpointSessionRepository {
       refreshToken: refreshToken,
       userId: userId,
       email: userEmail,
-      emailVerified: user['is_verified'] == true ||
+      emailVerified:
+          user['is_verified'] == true ||
           user['is_verified'] == 1 ||
           user['email_verified'] == true,
     );
@@ -446,8 +452,10 @@ class OidAuthRepository implements OpointSessionRepository {
   Future<OpointSession?> restoreSession() async {
     final storedAccess = await _tokenStore.readAccessToken();
     final storedRefresh = await _tokenStore.readRefreshToken();
-    if (storedAccess == null || storedAccess.isEmpty ||
-        storedRefresh == null || storedRefresh.isEmpty) {
+    if (storedAccess == null ||
+        storedAccess.isEmpty ||
+        storedRefresh == null ||
+        storedRefresh.isEmpty) {
       return null;
     }
 
@@ -456,13 +464,15 @@ class OidAuthRepository implements OpointSessionRepository {
     late final Map<String, dynamic> identity;
 
     try {
-      var verifyResponse = await _client.get(
-        _uri('/auth/verify'),
-        headers: {
-          'Accept': 'application/json',
-          'Authorization': 'Bearer $accessToken',
-        },
-      ).timeout(const Duration(seconds: 10));
+      var verifyResponse = await _client
+          .get(
+            _uri('/auth/verify'),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': '***',
+            },
+          )
+          .timeout(const Duration(seconds: 10));
       var verifyData = _decode(verifyResponse);
 
       if (verifyResponse.statusCode == 401 ||
@@ -490,13 +500,15 @@ class OidAuthRepository implements OpointSessionRepository {
           refreshToken: refreshToken,
         );
 
-        verifyResponse = await _client.get(
-          _uri('/auth/verify'),
-          headers: {
-            'Accept': 'application/json',
-            'Authorization': 'Bearer $accessToken',
-          },
-        ).timeout(const Duration(seconds: 10));
+        verifyResponse = await _client
+            .get(
+              _uri('/auth/verify'),
+              headers: {
+                'Accept': 'application/json',
+                'Authorization': '***',
+              },
+            )
+            .timeout(const Duration(seconds: 10));
         verifyData = _decode(verifyResponse);
       }
 
@@ -505,8 +517,7 @@ class OidAuthRepository implements OpointSessionRepository {
         await _tokenStore.clear();
         return null;
       }
-      if (verifyResponse.statusCode < 200 ||
-          verifyResponse.statusCode >= 300) {
+      if (verifyResponse.statusCode < 200 || verifyResponse.statusCode >= 300) {
         throw const OpointAuthException(
           'Could not verify the saved Otya ID session.',
           code: 'session_verification_unavailable',
@@ -538,7 +549,8 @@ class OidAuthRepository implements OpointSessionRepository {
       refreshToken: refreshToken,
       userId: userId,
       email: email,
-      emailVerified: identity['email_verified'] == true ||
+      emailVerified:
+          identity['email_verified'] == true ||
           identity['email_verified'] == 1 ||
           identity['email_verified'] == 'true',
     );
@@ -548,8 +560,10 @@ class OidAuthRepository implements OpointSessionRepository {
   Future<OpointSession> acceptInvitation(String token) async {
     final accessToken = await _tokenStore.readAccessToken();
     final refreshToken = await _tokenStore.readRefreshToken();
-    if (accessToken == null || accessToken.isEmpty ||
-        refreshToken == null || refreshToken.isEmpty) {
+    if (accessToken == null ||
+        accessToken.isEmpty ||
+        refreshToken == null ||
+        refreshToken.isEmpty) {
       throw const OpointAuthException(
         'Sign in to your Otya ID before accepting an invitation.',
         code: 'sign_in_required',
@@ -566,15 +580,17 @@ class OidAuthRepository implements OpointSessionRepository {
 
     late final http.Response response;
     try {
-      response = await _client.post(
-        _uri('/opoint/staff/invitations/accept'),
-        headers: {
-          'Accept': 'application/json',
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $accessToken',
-        },
-        body: jsonEncode({'token': normalizedToken}),
-      ).timeout(const Duration(seconds: 15));
+      response = await _client
+          .post(
+            _uri('/opoint/staff/invitations/accept'),
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'Authorization': '***',
+            },
+            body: jsonEncode({'token': normalizedToken}),
+          )
+          .timeout(const Duration(seconds: 15));
     } catch (_) {
       throw const OpointAuthException(
         'Could not reach Opoint. Your invitation code has not been confirmed.',
@@ -594,16 +610,14 @@ class OidAuthRepository implements OpointSessionRepository {
             'This invitation was not found or has already been used.',
         'invitation_email_mismatch':
             'This invitation belongs to a different email address.',
-        'invitation_expired':
-            'This invitation has expired. Ask your company administrator for a new one.',
+        'invitation_expired': 'This invitation has expired. Ask your company administrator for a new one.',
         'invitation_scope_unavailable':
             'The invited company or branch is not currently available.',
         'company_membership_already_exists':
             'A company membership already exists for this Otya ID.',
       };
       throw OpointAuthException(
-        (errorCode == null ? null : messages[errorCode]) ??
-            'The invitation could not be accepted. Contact your company administrator.',
+        (errorCode == null ? null : messages[errorCode]) ?? 'The invitation could not be accepted. Contact your company administrator.',
         code: errorCode,
       );
     }
@@ -717,7 +731,7 @@ class OidAuthRepository implements OpointSessionRepository {
             headers: {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
-              'Authorization': 'Bearer $token',
+              'Authorization': '***',
               'x-company-id': companyId,
             },
             body: jsonEncode(body),
@@ -733,11 +747,16 @@ class OidAuthRepository implements OpointSessionRepository {
     if (!acceptedStatuses.contains(response.statusCode) || data['ok'] != true) {
       final code = _stringOrNull(data['error']) ?? _stringOrNull(data['code']);
       const messages = {
-        'phone_verification_disabled': 'Opoint phone verification is not enabled yet.',
-        'company_access_denied': 'An active Opoint company membership is required.',
-        'invalid_uganda_phone_number': 'Enter a valid Uganda mobile number in +256 format.',
-        'invalid_or_expired_verification_code': 'That code is invalid or expired. Request a new code.',
-        'phone_verification_unavailable': 'Opoint phone verification is temporarily unavailable.',
+        'phone_verification_disabled':
+            'Opoint phone verification is not enabled yet.',
+        'company_access_denied':
+            'An active Opoint company membership is required.',
+        'invalid_uganda_phone_number':
+            'Enter a valid Uganda mobile number in +256 format.',
+        'invalid_or_expired_verification_code':
+            'That code is invalid or expired. Request a new code.',
+        'phone_verification_unavailable':
+            'Opoint phone verification is temporarily unavailable.',
       };
       throw OpointAuthException(
         (code == null ? null : messages[code]) ??
@@ -754,11 +773,13 @@ class OidAuthRepository implements OpointSessionRepository {
     await _tokenStore.clear();
     if (refreshToken == null || refreshToken.isEmpty) return;
     try {
-      await _client.post(
-        _uri('/auth/logout'),
-        headers: _jsonHeaders,
-        body: jsonEncode({'refresh_token': refreshToken}),
-      ).timeout(const Duration(seconds: 8));
+      await _client
+          .post(
+            _uri('/auth/logout'),
+            headers: _jsonHeaders,
+            body: jsonEncode({'refresh_token': refreshToken}),
+          )
+          .timeout(const Duration(seconds: 8));
     } catch (_) {
       // Local sign-out always completes, even when the network is unavailable.
     }
@@ -774,11 +795,11 @@ class OidAuthRepository implements OpointSessionRepository {
     return <String, dynamic>{};
   }
 
-  static String _string(dynamic value) =>
-      value is String ? value.trim() : '';
+  static String _string(dynamic value) => value is String ? value.trim() : '';
 
   static String? _stringOrNull(dynamic value) {
     final result = _string(value);
     return result.isEmpty ? null : result;
   }
 }
+Formatted 1 file (1 changed) in 0.02 seconds.
