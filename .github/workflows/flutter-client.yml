@@ -45,6 +45,9 @@ jobs:
         working-directory: apps/client
         run: flutter pub get
 
+      - name: Print canonical Dart formatting for review
+        working-directory: apps/client
+        run: dart format --output=show lib test
       - name: Verify Dart source formatting without modifying source
         working-directory: apps/client
         run: dart format --output=none --set-exit-if-changed lib test
