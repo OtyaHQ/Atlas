@@ -30,7 +30,8 @@ class RelationalAdapterContract:
                 company_id TEXT NOT NULL,
                 idempotency_key TEXT NOT NULL,
                 amount_units BIGINT NOT NULL CHECK (amount_units > 0),
-                UNIQUE (company_id, idempotency_key)
+                UNIQUE (company_id, idempotency_key),
+                UNIQUE (company_id, id)
             )
             """
         )
@@ -39,14 +40,16 @@ class RelationalAdapterContract:
             CREATE TEMP TABLE opoint_spike_journal_lines (
                 id TEXT PRIMARY KEY,
                 company_id TEXT NOT NULL,
-                sale_id TEXT NOT NULL REFERENCES opoint_spike_sales(id),
+                sale_id TEXT NOT NULL,
                 account_code TEXT NOT NULL,
                 debit_units BIGINT NOT NULL DEFAULT 0 CHECK (debit_units >= 0),
                 credit_units BIGINT NOT NULL DEFAULT 0 CHECK (credit_units >= 0),
                 CHECK (
                     (debit_units > 0 AND credit_units = 0)
                     OR (credit_units > 0 AND debit_units = 0)
-                )
+                ),
+                FOREIGN KEY (company_id, sale_id)
+                    REFERENCES opoint_spike_sales(company_id, id)
             )
             """
         )
@@ -161,6 +164,21 @@ class RelationalAdapterContract:
                     f"VALUES ({p}, {p}, {p}, {p}, {p})",
                     ("orphan-journal", "company-a", "missing-sale", "CASH", 100),
                 )
+
+    def test_journal_line_cannot_reference_another_company_sale(self) -> None:
+        self._insert_sale("sale-a", "company-a", "key-a", 1200)
+        p = self.placeholder
+
+        with self.assertRaises(self.db.integrity_error):
+            with self.db.transaction():
+                self.db.execute(
+                    f"INSERT INTO opoint_spike_journal_lines "
+                    f"(id, company_id, sale_id, account_code, debit_units) "
+                    f"VALUES ({p}, {p}, {p}, {p}, {p})",
+                    ("cross-company-journal", "company-b", "sale-a", "CASH", 100),
+                )
+
+        self.assertEqual(self._count("opoint_spike_journal_lines"), 0)
 
     def test_database_rejects_non_positive_amounts(self) -> None:
         with self.assertRaises(self.db.integrity_error):
