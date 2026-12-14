@@ -122,8 +122,11 @@ jobs:
       - name: Verify isolated local multi-Worker runtime
         run: npm run test:local-runtime
 
+      - name: Verify pinned Wrangler version across operational scripts
+        run: node --test tests/wrangler-version-contract.test.mjs
+
       - name: Validate and bundle the single Wrangler configuration without deploying
-        run: npx --yes wrangler@4.159.0 deploy --dry-run --config wrangler.toml
+        run: npx --yes wrangler@4.173.1 deploy --dry-run --config wrangler.toml
 
       - name: Lint
         run: npm run lint

@@ -45,7 +45,7 @@ jobs:
           node --test scripts/apply-opoint-production-migrations.test.mjs
 
       - name: Validate production Worker configuration
-        run: npx --yes wrangler@4.159.0 deploy --dry-run --config wrangler.toml
+        run: npx --yes wrangler@4.173.1 deploy --dry-run --config wrangler.toml
 
   deploy:
     name: Backup, migrate and deploy private opoint Worker
@@ -127,10 +127,10 @@ jobs:
           OBJECT_PATH="otyapoint-backups/$BACKUP_OBJECT_KEY"
           VERIFY_FILE="$RUNNER_TEMP/otyapoint-d1-verify-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.sql"
 
-          npx --yes wrangler@4.159.0 r2 object put "$OBJECT_PATH" \
+          npx --yes wrangler@4.173.1 r2 object put "$OBJECT_PATH" \
             --remote --file "$BACKUP_FILE" --content-type application/sql --config wrangler.toml
 
-          npx --yes wrangler@4.159.0 r2 object get "$OBJECT_PATH" \
+          npx --yes wrangler@4.173.1 r2 object get "$OBJECT_PATH" \
             --remote --file "$VERIFY_FILE" --config wrangler.toml
 
           ACTUAL_SHA256="$(sha256sum "$VERIFY_FILE" | cut -d ' ' -f1)"
@@ -156,7 +156,7 @@ jobs:
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npx --yes wrangler@4.159.0 deploy --config wrangler.toml
+        run: npx --yes wrangler@4.173.1 deploy --config wrangler.toml
 
       - name: Remove temporary SQL exports from the runner
         if: always()
