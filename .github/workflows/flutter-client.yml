@@ -45,16 +45,16 @@ jobs:
         working-directory: apps/client
         run: flutter pub get
 
-      - name: Print canonical Dart formatting for review
+
+      - name: Print resolved Dart dependency lock for review
         working-directory: apps/client
         shell: bash
         run: |
           set -euo pipefail
-          while IFS= read -r file; do
-            echo "===== BEGIN ${file} ====="
-            dart format --output=show "$file"
-            echo "===== END ${file} ====="
-          done < <(find lib test -type f -name '*.dart' | sort)
+          echo '===== BEGIN PUBSPEC LOCK ====='
+          cat pubspec.lock
+          echo '===== END PUBSPEC LOCK ====='
+
       - name: Verify Dart source formatting without modifying source
         working-directory: apps/client
         run: dart format --output=none --set-exit-if-changed lib test
