@@ -47,7 +47,14 @@ jobs:
 
       - name: Print canonical Dart formatting for review
         working-directory: apps/client
-        run: dart format --output=show lib test
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r file; do
+            echo "===== BEGIN ${file} ====="
+            dart format --output=show "$file"
+            echo "===== END ${file} ====="
+          done < <(find lib test -type f -name '*.dart' | sort)
       - name: Verify Dart source formatting without modifying source
         working-directory: apps/client
         run: dart format --output=none --set-exit-if-changed lib test
