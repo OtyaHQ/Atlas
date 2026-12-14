@@ -45,6 +45,6 @@ test("OtyaPoint staging deployment is manual and waits for isolated Otya ID", ()
   assert.match(workflow, /DEPLOY-STAGING/);
   assert.match(workflow, /CLOUDFLARE_API_TOKEN_STAGING/);
   assert.ok(workflow.includes("/workers/scripts/otya-id-staging/settings"));
-  assert.ok(workflow.includes("wrangler@4.173.1 deploy --config cloudflare-api/staging/wrangler.toml"));
+  assert.ok(workflow.includes("wrangler@4.173.1 deploy --config wrangler.opoint-staging.toml"));
   assert.ok(workflow.includes("binding.service !== \'otya-id-staging\'"));
 });
