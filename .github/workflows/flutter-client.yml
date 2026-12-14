@@ -46,14 +46,17 @@ jobs:
         run: flutter pub get
 
 
-      - name: Print resolved Dart dependency lock for review
+      - name: Install locked Dart dependencies
         working-directory: apps/client
         shell: bash
         run: |
           set -euo pipefail
-          echo '===== BEGIN PUBSPEC LOCK ====='
-          cat pubspec.lock
-          echo '===== END PUBSPEC LOCK ====='
+          test -s pubspec.lock || { echo 'ERROR: committed apps/client/pubspec.lock is missing'; exit 1; }
+          BEFORE="$(sha256sum pubspec.lock | awk '{print $1}')"
+          flutter pub get
+          AFTER="$(sha256sum pubspec.lock | awk '{print $1}')"
+          test "$BEFORE" = "$AFTER" || { echo 'ERROR: flutter pub get changed the committed lockfile'; exit 1; }
+          git -C "$GITHUB_WORKSPACE" diff --exit-code -- apps/client/pubspec.yaml apps/client/pubspec.lock
 
       - name: Verify Dart source formatting without modifying source
         working-directory: apps/client

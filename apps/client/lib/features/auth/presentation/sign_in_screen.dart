@@ -573,4 +573,3 @@ class _PasswordRecoveryDialogState extends State<_PasswordRecoveryDialog> {
     );
   }
 }
-Formatted 1 file (1 changed) in 0.05 seconds.

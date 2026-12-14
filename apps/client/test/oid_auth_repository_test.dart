@@ -425,4 +425,3 @@ void main() {
     expect(store.refreshToken, isNull);
   });
 }
-Formatted 1 file (1 changed) in 0.02 seconds.

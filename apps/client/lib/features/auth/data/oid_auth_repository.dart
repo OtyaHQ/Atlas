@@ -802,4 +802,3 @@ class OidAuthRepository implements OpointSessionRepository {
     return result.isEmpty ? null : result;
   }
 }
-Formatted 1 file (1 changed) in 0.02 seconds.
