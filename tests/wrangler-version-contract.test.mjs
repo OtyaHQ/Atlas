@@ -24,11 +24,20 @@ test("all Opoint operational scripts and workflows use the reviewed Wrangler CLI
   }
 });
 
+test("local development uses the same reviewed Wrangler CLI version", () => {
+  for (const path of ["scripts/dev-local.sh", "scripts/verify-local-development.sh"]) {
+    const content = read(path);
+    assert.ok(content.includes('WRANGLER_VERSION="4.173.1"'), path);
+    assert.equal(content.includes("4.158.0"), false, path);
+  }
+});
+
 test("production migration and backup entry points remain explicit and reviewed", () => {
   const migration = read("scripts/apply-opoint-production-migrations.mjs");
   const backup = read("scripts/export-d1-backup.mjs");
   assert.ok(migration.includes("wrangler@4.173.1"));
   assert.ok(backup.includes("wrangler@4.173.1"));
   assert.ok(migration.includes("Only the reviewed Opoint production migrations"));
-  assert.ok(backup.includes("MAX_BACKUP_BYTES"));
+  assert.ok(backup.includes("maxBytes: 512 * 1024 * 1024"));
+  assert.ok(backup.includes("D1 export exceeds the configured 512 MiB safety limit"));
 });

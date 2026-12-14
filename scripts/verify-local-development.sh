@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-WRANGLER_VERSION="4.158.0"
+WRANGLER_VERSION="4.173.1"
 PORT="8787"
 BASE_URL="http://127.0.0.1:${PORT}"
 LOG_FILE="$(mktemp)"
