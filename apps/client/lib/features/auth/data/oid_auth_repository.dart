@@ -185,6 +185,7 @@ class OidAuthRepository implements OpointSessionRepository {
     'Content-Type': 'application/json',
   };
 
+  /// Loads company memberships from Opoint; an Otya ID alone grants no company access.
   Future<OpointSession> _loadWorkspace({
     required String accessToken,
     required String refreshToken,
