@@ -59,8 +59,16 @@ jobs:
           git -C "$GITHUB_WORKSPACE" diff --exit-code -- apps/client/pubspec.yaml apps/client/pubspec.lock
 
       - name: Verify Dart source formatting without modifying source
+        id: dart_format
         working-directory: apps/client
         run: dart format --output=none --set-exit-if-changed lib test
+
+      - name: Show Dart formatting diff when validation fails
+        if: steps.dart_format.outcome == 'failure'
+        working-directory: apps/client
+        run: |
+          dart format lib test
+          git -C "$GITHUB_WORKSPACE" diff -- apps/client/lib apps/client/test
 
       - name: Analyze Dart source
         working-directory: apps/client
