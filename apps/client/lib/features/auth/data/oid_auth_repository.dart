@@ -610,14 +610,16 @@ class OidAuthRepository implements OpointSessionRepository {
             'This invitation was not found or has already been used.',
         'invitation_email_mismatch':
             'This invitation belongs to a different email address.',
-        'invitation_expired': 'This invitation has expired. Ask your company administrator for a new one.',
+        'invitation_expired':
+            'This invitation has expired. Ask your company administrator for a new one.',
         'invitation_scope_unavailable':
             'The invited company or branch is not currently available.',
         'company_membership_already_exists':
             'A company membership already exists for this Otya ID.',
       };
       throw OpointAuthException(
-        (errorCode == null ? null : messages[errorCode]) ?? 'The invitation could not be accepted. Contact your company administrator.',
+        (errorCode == null ? null : messages[errorCode]) ??
+            'The invitation could not be accepted. Contact your company administrator.',
         code: errorCode,
       );
     }
