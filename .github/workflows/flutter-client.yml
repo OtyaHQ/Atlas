@@ -64,7 +64,7 @@ jobs:
         run: dart format --output=none --set-exit-if-changed lib test
 
       - name: Show Dart formatting diff when validation fails
-        if: steps.dart_format.outcome == 'failure'
+        if: failure() && steps.dart_format.outcome == 'failure'
         working-directory: apps/client
         run: |
           dart format lib test
