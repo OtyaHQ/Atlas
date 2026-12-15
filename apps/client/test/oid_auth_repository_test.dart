@@ -65,7 +65,7 @@ void main() {
         tokenStore: store,
         client: MockClient((request) async {
           seen.add(request);
-          expect(request.headers['authorization'], '***');
+          expect(request.headers['authorization'], 'Bearer saved-access');
           expect(request.headers['x-company-id'], 'company-otya');
           if (request.url.path == '/v1/opoint/account/phone/request') {
             return jsonResponse({'ok': true, 'status': 'accepted'}, 202);
@@ -197,7 +197,7 @@ void main() {
           }, 200);
         }
         if (request.url.path == '/v1/opoint/me') {
-          expect(request.headers['authorization'], '***');
+          expect(request.headers['authorization'], 'Bearer access-token');
           return jsonResponse({
             'data': {
               'memberships': [
@@ -302,7 +302,7 @@ void main() {
     final client = MockClient((request) async {
       seen.add(request);
       if (request.url.path == '/v1/opoint/staff/invitations/accept') {
-        expect(request.headers['authorization'], '***');
+        expect(request.headers['authorization'], 'Bearer saved-access');
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         expect(body['token'], validToken);
         return jsonResponse({
