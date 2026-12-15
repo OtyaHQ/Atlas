@@ -193,10 +193,7 @@ class OidAuthRepository implements OpointSessionRepository {
     required String email,
     required bool emailVerified,
   }) async {
-    final headers = {
-      'Accept': 'application/json',
-      'Authorization': '***',
-    };
+    final headers = {'Accept': 'application/json', 'Authorization': 'Bearer $accessToken'};
 
     final responses = await Future.wait([
       _client.get(_uri('/opoint/me'), headers: headers),
@@ -225,12 +222,12 @@ class OidAuthRepository implements OpointSessionRepository {
     }
 
     final activeData = activeJson['data'];
-    final activeMemberships = activeData is Map<String, dynamic> &&
-            activeData['memberships'] is List
+    final activeMemberships =
+        activeData is Map<String, dynamic> && activeData['memberships'] is List
         ? (activeData['memberships'] as List)
-            .whereType<Map<String, dynamic>>()
-            .map(OpointMembership.fromJson)
-            .toList(growable: false)
+              .whereType<Map<String, dynamic>>()
+              .map(OpointMembership.fromJson)
+              .toList(growable: false)
         : <OpointMembership>[];
 
     final pendingData = pendingJson['data'];
@@ -470,7 +467,7 @@ class OidAuthRepository implements OpointSessionRepository {
             _uri('/auth/verify'),
             headers: {
               'Accept': 'application/json',
-              'Authorization': '***',
+              'Authorization': 'Bearer $accessToken',
             },
           )
           .timeout(const Duration(seconds: 10));
@@ -506,7 +503,7 @@ class OidAuthRepository implements OpointSessionRepository {
               _uri('/auth/verify'),
               headers: {
                 'Accept': 'application/json',
-                'Authorization': '***',
+                'Authorization': 'Bearer $accessToken',
               },
             )
             .timeout(const Duration(seconds: 10));
@@ -587,7 +584,7 @@ class OidAuthRepository implements OpointSessionRepository {
             headers: {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
-              'Authorization': '***',
+              'Authorization': 'Bearer $accessToken',
             },
             body: jsonEncode({'token': normalizedToken}),
           )
@@ -611,16 +608,14 @@ class OidAuthRepository implements OpointSessionRepository {
             'This invitation was not found or has already been used.',
         'invitation_email_mismatch':
             'This invitation belongs to a different email address.',
-        'invitation_expired':
-            'This invitation has expired. Ask your company administrator for a new one.',
+        'invitation_expired': 'This invitation has expired. Ask your company administrator for a new one.',
         'invitation_scope_unavailable':
             'The invited company or branch is not currently available.',
         'company_membership_already_exists':
             'A company membership already exists for this Otya ID.',
       };
       throw OpointAuthException(
-        (errorCode == null ? null : messages[errorCode]) ??
-            'The invitation could not be accepted. Contact your company administrator.',
+        (errorCode == null ? null : messages[errorCode]) ?? 'The invitation could not be accepted. Contact your company administrator.',
         code: errorCode,
       );
     }
@@ -734,7 +729,7 @@ class OidAuthRepository implements OpointSessionRepository {
             headers: {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
-              'Authorization': '***',
+              'Authorization': 'Bearer $token',
               'x-company-id': companyId,
             },
             body: jsonEncode(body),
