@@ -193,7 +193,10 @@ class OidAuthRepository implements OpointSessionRepository {
     required String email,
     required bool emailVerified,
   }) async {
-    final headers = {'Accept': 'application/json', 'Authorization': 'Bearer $accessToken'};
+    final headers = {
+      'Accept': 'application/json',
+      'Authorization': 'Bearer $accessToken',
+    };
 
     final responses = await Future.wait([
       _client.get(_uri('/opoint/me'), headers: headers),
