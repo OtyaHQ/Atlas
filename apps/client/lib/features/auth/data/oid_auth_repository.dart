@@ -226,11 +226,11 @@ class OidAuthRepository implements OpointSessionRepository {
     final activeData = activeJson['data'];
     final activeMemberships =
         activeData is Map<String, dynamic> && activeData['memberships'] is List
-        ? (activeData['memberships'] as List)
-              .whereType<Map<String, dynamic>>()
-              .map(OpointMembership.fromJson)
-              .toList(growable: false)
-        : <OpointMembership>[];
+            ? (activeData['memberships'] as List)
+                  .whereType<Map<String, dynamic>>()
+                  .map(OpointMembership.fromJson)
+                  .toList(growable: false)
+            : <OpointMembership>[];
 
     final pendingData = pendingJson['data'];
     final pendingMemberships = pendingData is List
