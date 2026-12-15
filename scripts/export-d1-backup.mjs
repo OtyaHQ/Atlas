@@ -60,7 +60,7 @@ export async function exportOtyaPointD1({
 
   try {
     const args = [
-      "--yes", "wrangler@4.159.0", "d1", "export", DATABASE.name,
+      "--yes", "wrangler@4.173.1", "d1", "export", DATABASE.name,
       "--remote",
       "--output", filePath,
       "--skip-confirmation",

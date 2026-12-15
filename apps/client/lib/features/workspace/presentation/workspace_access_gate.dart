@@ -84,7 +84,9 @@ class _NoCompanyAccessState extends State<_NoCompanyAccess> {
   Future<void> _acceptInvitation() async {
     final token = _tokenController.text.trim().toLowerCase();
     if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(token)) {
-      setState(() => _error = 'Enter the complete 64-character invitation code.');
+      setState(
+        () => _error = 'Enter the complete 64-character invitation code.',
+      );
       return;
     }
 
@@ -106,7 +108,10 @@ class _NoCompanyAccessState extends State<_NoCompanyAccess> {
       setState(() => _error = error.message);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _error = 'The invitation could not be accepted. Please try again.');
+      setState(
+        () =>
+            _error = 'The invitation could not be accepted. Please try again.',
+      );
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -200,14 +205,19 @@ class _NoCompanyAccessState extends State<_NoCompanyAccess> {
                       keyboardType: TextInputType.visiblePassword,
                       textInputAction: TextInputAction.done,
                       onChanged: (value) {
-                        final normalized = value.toLowerCase().replaceAll(RegExp(r'[^a-f0-9]'), '');
+                        final normalized = value.toLowerCase().replaceAll(
+                          RegExp(r'[^a-f0-9]'),
+                          '',
+                        );
                         setState(() {
                           _error = null;
                           _notice = null;
                           if (normalized != value) {
                             _tokenController.value = TextEditingValue(
                               text: normalized,
-                              selection: TextSelection.collapsed(offset: normalized.length),
+                              selection: TextSelection.collapsed(
+                                offset: normalized.length,
+                              ),
                             );
                           }
                         });
@@ -244,7 +254,8 @@ class _NoCompanyAccessState extends State<_NoCompanyAccess> {
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton(
-                        onPressed: session.emailVerified &&
+                        onPressed:
+                            session.emailVerified &&
                                 !_submitting &&
                                 _tokenController.text.length == 64
                             ? _acceptInvitation
@@ -255,7 +266,9 @@ class _NoCompanyAccessState extends State<_NoCompanyAccess> {
                               ? const SizedBox(
                                   width: 18,
                                   height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
                                 )
                               : const Text('Accept invitation'),
                         ),

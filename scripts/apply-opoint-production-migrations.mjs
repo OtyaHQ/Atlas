@@ -101,7 +101,7 @@ function executeMigration(version) {
       : null;
   if (!file) fail("Only the reviewed Opoint production migrations 0012 and 0013 may be run here");
   const result = spawnSync("npx", [
-    "--yes", "wrangler@4.159.0", "d1", "execute", DATABASE_NAME,
+    "--yes", "wrangler@4.173.1", "d1", "execute", DATABASE_NAME,
     "--remote", "--yes", "--file", file, "--config", CONFIG,
   ], {
     env: process.env,

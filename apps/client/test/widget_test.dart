@@ -95,37 +95,40 @@ void main() {
       ),
     );
     final editable = tester.widget<EditableText>(
-      find.descendant(
-        of: identifierField,
-        matching: find.byType(EditableText),
-      ),
+      find.descendant(of: identifierField, matching: find.byType(EditableText)),
     );
     expect(decorator.decoration.labelText, 'Otya User ID');
     expect(decorator.decoration.hintText, '3id35189');
     expect(editable.keyboardType, TextInputType.text);
   });
 
-  testWidgets('Opoint sign-in offers password setup for an existing Otya account',
-      (tester) async {
-    setWideViewport(tester);
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'Opoint sign-in offers password setup for an existing Otya account',
+    (tester) async {
+      setWideViewport(tester);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(
-      OpointApp(authRepository: FakeAuthRepository(null)),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        OpointApp(authRepository: FakeAuthRepository(null)),
+      );
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Forgot or set a password?'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Forgot or set a password?'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Set or reset your Otya password'), findsOneWidget);
-    expect(find.textContaining('Already use Google in Omy?'), findsOneWidget);
-    expect(find.textContaining('does not create another account'), findsOneWidget);
-  });
+      expect(find.text('Set or reset your Otya password'), findsOneWidget);
+      expect(find.textContaining('Already use Google in Omy?'), findsOneWidget);
+      expect(
+        find.textContaining('does not create another account'),
+        findsOneWidget,
+      );
+    },
+  );
 
-  testWidgets('user without a company membership cannot see workspace data',
-      (tester) async {
+  testWidgets('user without a company membership cannot see workspace data', (
+    tester,
+  ) async {
     setWideViewport(tester);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -143,70 +146,78 @@ void main() {
     expect(find.text('Inventory'), findsNothing);
   });
 
-  testWidgets('Opoint phone verification stays hidden until the server enables it',
-      (tester) async {
-    setWideViewport(tester);
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'Opoint phone verification stays hidden until the server enables it',
+    (tester) async {
+      setWideViewport(tester);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    final activeMembership = OpointMembership(
-      membershipId: 'membership-1',
-      companyId: 'company-1',
-      companyName: 'Otya Holdings',
-      companySlug: 'otya-holdings',
-      displayName: 'Owner',
-      role: 'OWNER',
-      branchName: 'Main branch',
-    );
+      final activeMembership = OpointMembership(
+        membershipId: 'membership-1',
+        companyId: 'company-1',
+        companyName: 'Otya Holdings',
+        companySlug: 'otya-holdings',
+        displayName: 'Owner',
+        role: 'OWNER',
+        branchName: 'Main branch',
+      );
 
-    await tester.pumpWidget(
-      OpointApp(
-        authRepository: FakeAuthRepository(
-          session(memberships: [activeMembership]),
+      await tester.pumpWidget(
+        OpointApp(
+          authRepository: FakeAuthRepository(
+            session(memberships: [activeMembership]),
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Settings').first);
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Settings').first);
+      await tester.pumpAndSettle();
 
-    expect(find.text('Phone verification'), findsNothing);
-  });
+      expect(find.text('Phone verification'), findsNothing);
+    },
+  );
 
-  testWidgets('Opoint phone verification appears only in enabled Opoint settings',
-      (tester) async {
-    setWideViewport(tester);
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'Opoint phone verification appears only in enabled Opoint settings',
+    (tester) async {
+      setWideViewport(tester);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    final activeMembership = OpointMembership(
-      membershipId: 'membership-1',
-      companyId: 'company-1',
-      companyName: 'Otya Holdings',
-      companySlug: 'otya-holdings',
-      displayName: 'Owner',
-      role: 'OWNER',
-      branchName: 'Main branch',
-    );
+      final activeMembership = OpointMembership(
+        membershipId: 'membership-1',
+        companyId: 'company-1',
+        companyName: 'Otya Holdings',
+        companySlug: 'otya-holdings',
+        displayName: 'Owner',
+        role: 'OWNER',
+        branchName: 'Main branch',
+      );
 
-    await tester.pumpWidget(
-      OpointApp(
-        authRepository: FakeAuthRepository(
-          session(memberships: [activeMembership]),
-          phoneEnabled: true,
+      await tester.pumpWidget(
+        OpointApp(
+          authRepository: FakeAuthRepository(
+            session(memberships: [activeMembership]),
+            phoneEnabled: true,
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Settings').first);
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Settings').first);
+      await tester.pumpAndSettle();
 
-    expect(find.text('Phone verification'), findsOneWidget);
-    expect(find.textContaining('does not enable phone sign-in'), findsOneWidget);
-  });
+      expect(find.text('Phone verification'), findsOneWidget);
+      expect(
+        find.textContaining('does not enable phone sign-in'),
+        findsOneWidget,
+      );
+    },
+  );
 
-  testWidgets('active company membership opens the company workspace',
-      (tester) async {
+  testWidgets('active company membership opens the company workspace', (
+    tester,
+  ) async {
     setWideViewport(tester);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -231,7 +242,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Welcome to Opoint'), findsOneWidget);
-    expect(find.text('Otya Holdings · OWNER · staff@example.com'), findsOneWidget);
+    expect(
+      find.text('Otya Holdings · OWNER · staff@example.com'),
+      findsOneWidget,
+    );
     expect(find.text('Company access verified'), findsOneWidget);
     expect(find.textContaining('No sample balances'), findsOneWidget);
     expect(find.textContaining('UGX'), findsNothing);
@@ -240,6 +254,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Inventory workspace'), findsOneWidget);
-    expect(find.text('Live business data is not connected yet'), findsOneWidget);
+    expect(
+      find.text('Live business data is not connected yet'),
+      findsOneWidget,
+    );
   });
 }

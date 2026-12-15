@@ -57,11 +57,14 @@ test("production Worker manifest keeps Cloudflare Issues enabled across deploys"
   assert.ok(config.includes("[observability.issues]\nenabled = true"));
 });
 
-test("company self-onboarding is restricted to a verified Otya email and stable request fingerprint", () => {
+test("company bootstrap requires the configured OID founder identity and an idempotency fingerprint", () => {
   const source = readFileSync(new URL("../src/index.mjs", import.meta.url), "utf8");
-  const block = source.slice(source.indexOf("async function createCompany"), source.indexOf("async function handle", source.indexOf("async function createCompany")));
+  const block = source.slice(source.indexOf("async function createCompany"), source.indexOf("function normalizeBranchInput", source.indexOf("async function createCompany")));
   assert.match(block, /identity\.emailVerified !== true/);
   assert.match(block, /verified_account_email_required/);
+  assert.match(block, /resolveOpointSecret\(env\.OTYAPOINT_BOOTSTRAP_OWNER_ID\)/);
+  assert.match(block, /owner_bootstrap_not_authorized/);
+  assert.match(block, /identity\.userId !== authorizedOwnerSubject/);
   assert.match(block, /JSON\.stringify\(\{ displayName, legalName, branchName, ownerName \}\)/);
   assert.match(block, /idempotency_key_reused_with_different_request/);
 });

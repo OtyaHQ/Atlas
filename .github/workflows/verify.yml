@@ -78,8 +78,20 @@ jobs:
       - name: Test sales route idempotency replay behavior
         run: npm run test:sale-route-idempotency
 
+      - name: Verify Opoint dual-profile distribution and database ownership
+        run: node --test tests/distribution-model-contract.test.mjs tests/offline-retail-architecture.test.mjs
+
       - name: Test Otya Auth identity and staff authorization boundary
         run: npm run test:auth-boundary
+
+      - name: Test Otya workspace server-side logout revocation contract
+        run: node --test tests/otya-workspace-logout-contract.test.mjs
+
+      - name: Test Otya workspace refresh continuity contract
+        run: npm run test:workspace-refresh
+
+      - name: Test Otya workspace identity and workforce route contracts
+        run: npm run test:workspace-routes
 
       - name: Test agency transaction list authorization and filtering
         run: npm run test:agency-list
@@ -113,8 +125,11 @@ jobs:
       - name: Verify isolated local multi-Worker runtime
         run: npm run test:local-runtime
 
+      - name: Verify pinned Wrangler version across operational scripts
+        run: node --test tests/wrangler-version-contract.test.mjs
+
       - name: Validate and bundle the single Wrangler configuration without deploying
-        run: npx --yes wrangler@4.159.0 deploy --dry-run --config wrangler.toml
+        run: npx --yes wrangler@4.173.1 deploy --dry-run --config wrangler.toml
 
       - name: Lint
         run: npm run lint

@@ -31,4 +31,4 @@ jobs:
         run: npm --prefix backend run verify:schema
 
       - name: Production Worker configuration dry run
-        run: npx --yes wrangler@4.159.0 deploy --dry-run --config wrangler.toml
+        run: npx --yes wrangler@4.173.1 deploy --dry-run --config wrangler.toml

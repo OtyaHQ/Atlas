@@ -10,9 +10,13 @@ Opoint is a product within the Otya ecosystem. Otya Holdings Limited is the inte
 
 See [Opoint brand usage](docs/BRANDING.md) for the approved Otya master artwork, Opoint product icon, palette and naming rules.
 
-## Ecosystem architecture
+## Deployment and distribution profiles
 
-Opoint follows the [canonical Otya architecture index](https://github.com/OtyaHQ/OEnd/blob/main/docs/architecture/README.md) for shared identity integration, the single public API gateway, browser BFF rules and platform operations. Opoint remains the authority for company membership, branch permissions, retail, inventory and financial records; these are not moved into OEnd or a shared database.
+Opoint has two intentionally separate operating profiles. The existing Otya ecosystem profile uses the current OEnd/OID gateway, private Opoint API and configured Cloudflare resources; it remains intact while the standalone product is developed. The customer-owned distribution is installed independently by each customer company into infrastructure and a database they control. Otya provides the software and integration adapters, not shared customer hosting. D1 is optional for standalone customers, not a mandatory database. See [Opoint customer-owned distribution](docs/DISTRIBUTION_MODEL.md).
+
+The existing ecosystem profile follows the [canonical Otya architecture index](https://github.com/OtyaHQ/OEnd/blob/main/docs/architecture/README.md) for shared identity integration, the single public API gateway, browser BFF rules and platform operations. Opoint remains the authority for company membership, branch permissions, retail, inventory and financial records; these are not moved into OEnd or a shared database.
+
+OWeb is the authenticated browser workspace people use to access an existing Opoint installation from computers. It must use the associated Opoint API and secure browser session, not access the business database directly. A native desktop client is a separate deliverable from OWeb and is not considered available until its installer and release pipeline are built and verified.
 
 ## Product principles
 
@@ -113,3 +117,8 @@ No live customer money movement is authorised by this repository. Use synthetic 
 A release must pass schema/migration validation, API and authorization tests, financial invariant tests, provider sandbox scenarios, webhook replay and signature tests, failure/retry tests, Flutter Android/Web analysis and build checks, dependency/security scans, backup/restore evidence and a reviewed deployment plan.
 
 See [Architecture](docs/ARCHITECTURE.md), [Firebase setup](docs/FIREBASE_SETUP.md) and [Security](SECURITY.md).
+
+
+## Offline retail target
+
+Opoint's customer-owned deployment has a local/offline retail target for stores with unreliable connectivity. Android and OWeb will use one local Opoint API and authoritative store database. Offline cash and stock drafts remain pending until the local Opoint server commits them; provider-dependent mobile-money, bill-pay and other external operations remain pending/unknown until authoritative provider reconciliation. The local API, SQLite single-workstation adapter, multi-till PostgreSQL adapter, offline sync, backup/restore and signed updater are not yet complete. See [the local/offline retail architecture](docs/LOCAL_OFFLINE_RETAIL_ARCHITECTURE.md).

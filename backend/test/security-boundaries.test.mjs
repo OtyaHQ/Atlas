@@ -182,6 +182,26 @@ test("fails closed when the OID service binding is unavailable", async () => {
   assert.equal(calls.queries.length, 0);
 });
 
+test("OID rate limits and server failures return retryable service-unavailable, not unauthorized", async () => {
+  for (const status of [408, 425, 429, 500, 502, 503, 504]) {
+    const { env, calls } = makeEnv({ identityStatus: status });
+    const response = await worker.fetch(productRequest(), env);
+    assert.equal(response.status, 503, `OID status ${status}`);
+    assert.deepEqual(await response.json(), { error: "identity_service_unavailable" });
+    assert.equal(calls.queries.length, 0, `D1 must not be queried after OID status ${status}`);
+  }
+});
+
+test("OID rejection statuses remain unauthorized rather than transient", async () => {
+  for (const status of [401, 403]) {
+    const { env, calls } = makeEnv({ identityStatus: status });
+    const response = await worker.fetch(productRequest(), env);
+    assert.equal(response.status, 401, `OID status ${status}`);
+    assert.deepEqual(await response.json(), { error: "unauthorized" });
+    assert.equal(calls.queries.length, 0);
+  }
+});
+
 test("denies a verified person who is not a member of the selected company", async () => {
   const { env, calls } = makeEnv();
   const response = await worker.fetch(productRequest({ companyId: "another-company" }), env);

@@ -24,9 +24,14 @@
     "test:legacy-products-bridge": "node --test tests/legacy-products-bridge.test.mjs",
     "test:quickteller": "node --test cloudflare-api/tests/quickteller-business-sandbox.test.mjs cloudflare-api/tests/quickteller-auth-route.test.mjs",
     "test:branding": "node --test tests/permanent-branding-contract.test.mjs",
+    "test:workspace-refresh": "node --test tests/otya-workspace-refresh-contract.test.mjs",
+    "test:workspace-routes": "node --test tests/otya-workspace-route-contract.test.mjs",
     "dashboard:dev": "npm --prefix dashboard run dev",
     "dashboard:build": "npm --prefix dashboard run build",
-    "dashboard:check": "npm --prefix dashboard run check"
+    "dashboard:check": "npm --prefix dashboard run check",
+    "dev:vinext": "vite dev --port 3001",
+    "build:vinext": "vite build",
+    "start:vinext": "vite preview"
   },
   "dependencies": {
     "@prisma/client": "^6.2.0",
@@ -35,7 +40,10 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "@supabase/ssr": "^0.6.1",
-    "@supabase/supabase-js": "^2.49.1"
+    "@supabase/supabase-js": "^2.49.1",
+    "vinext": "1.4.6",
+    "react-server-dom-webpack": "19.3.1",
+    "@vinext/cloudflare": "1.4.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
@@ -44,11 +52,19 @@
     "eslint": "^9.17.0",
     "eslint-config-next": "^15.1.0",
     "prisma": "^6.2.0",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "vite": "8.3.8",
+    "@vitejs/plugin-react": "6.3.0",
+    "@vitejs/plugin-rsc": "0.5.39",
+    "@cloudflare/vite-plugin": "2.0.0-beta.v.17",
+    "cf": "1.0.0-rc.1"
   },
   "overrides": {
     "postcss": "8.5.32",
     "deepmerge-ts": "8.0.2",
-    "effect": "3.22.1"
-  }
+    "effect": "3.22.1",
+    "fflate": "0.8.3",
+    "ws": "8.23.2"
+  },
+  "type": "module"
 }

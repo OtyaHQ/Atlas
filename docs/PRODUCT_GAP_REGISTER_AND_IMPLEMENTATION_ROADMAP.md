@@ -1,7 +1,7 @@
 # Opoint product gap register and implementation roadmap
 
 **Assessment date:** 23 November 2026  
-**Scope:** Opoint's internal operating platform for one company, multiple branches/outlets and its workforce; Uganda-first working assumption  
+**Scope:** Opoint's current Otya-operated one-company deployment and future isolated customer-owned installations, each with multiple branches/outlets and workforce; Uganda-first working assumption  
 **Release posture:** production API is private; provider, payment and AI execution are disabled. This register is a build plan, not permission to activate regulated services.
 
 ## Executive assessment
@@ -14,7 +14,7 @@ That foundation is not yet a complete commercial operating platform. The most im
 2. The Otya ID workforce workspace and session bridge are in draft PR #166, not merged or deployed. The isolated OID staging, Opoint API staging and dashboard staging resources still need real provisioning and verification.
 3. The main backend capabilities response explicitly disables agency operations, bill payments, airtime/data, EFRIS submissions and provider execution. It exposes read-only lists for agency operations and payment intents; these are not transaction-initiation APIs.
 4. The current retail write path is cash-only. Card/mobile-money split tenders, full returns/refunds, fiscalisation and production-grade tax handling remain incomplete.
-5. Opoint's main repository currently has no committed Flutter application at the planned apps/mobile path. The customer/staff mobile application and peripheral/POS device integration remain a separate delivery stream.
+5. The repository now has a Flutter source foundation under `apps/client`, including Otya ID sign-in, company-membership loading and authentication/widget tests. However, the native Android platform runner, signed installable release package, full business screens, offline transaction workflows and peripheral/POS device integration are not yet release-ready. OWeb is the canonical browser client; do not ship a competing Flutter Web workspace.
 6. Provider integrations are not production-certified. The old Quickteller Business and InterSwitch Marketplace Routing clients are sandbox-only, separate products and not wired into the current backend.
 
 ## 1. Gap register by priority
@@ -35,7 +35,7 @@ That foundation is not yet a complete commercial operating platform. The most im
 | P1 | Agency counter operations | Operator profile, training, SIM assignment, cash sessions and provider outlet setup exist | Cash-in/out flows, denomination-aware cash counts, float top-up/rebalance, teller handover, reversal/dispute, commission tables, provider statement match and float alarms |
 | P1 | Customer care/disputes | Receipts and audit evidence foundations exist | Complaint case management, transaction tracing, provider escalation tickets, refund SLA, proof-of-payment request, case ownership and customer notifications |
 | P1 | Workforce operations | Employees, positions, documents, assignments and invitations are modelled | Shift rosters, attendance, leave, training/recertification, onboarding/offboarding checklist, asset custody, payroll export/integration and access recertification |
-| P1 | Mobile app and devices | Android app is planned in README, not present under apps/mobile on main | Flutter app, secure device registration, app attestation, offline-safe drafts, push notifications, printer/scanner/cash-drawer support, release signing and crash diagnostics |
+| P1 | Android app and devices | Flutter source foundation exists at `apps/client` with OID sign-in, membership loading and tests; native runner/release packaging and full business workflows are incomplete | Generate and review the Android runner, complete secure device registration/app attestation, implement offline-safe drafts and server reconciliation, add push/printer/scanner/cash-drawer support, sign releases and validate crash diagnostics. OWeb is the canonical browser client |
 | P1 | User interface consolidation | Root Next/Supabase app, a separate dashboard app and a Vinext workforce proposal coexist | Select one supported production UI and BFF/session contract; retire legacy pages only after data and workflow parity; avoid dual identity and duplicate APIs |
 | P1 | Management reporting | Basic product/sales totals, lists, journal and reconciliation reads exist | Real branch/provider/till dashboards, daily close, margins, fees/commissions, ageing, tax reports, stock valuation and secure CSV/PDF exports |
 | P1 | Support and operational resilience | Cloudflare logs, queues/workflows and email/push/Telegram channels are part of ecosystem design | Runbooks, on-call escalation, alert thresholds, provider status board, dead-letter queue, incident drills, RTO/RPO, restore certification and customer support service levels |
@@ -138,7 +138,7 @@ Add expense approvals, supplier bills, accounts payable, receivables/credit poli
 
 ### F. Mobile and offline operation
 
-The mobile app must use the same OID identity and Opoint BFF/API contracts as the web workspace. Store only encrypted, expiring offline drafts and device-bound idempotency metadata. Never allow offline agent cash-out, agency cash-in, float edits, payment success claims or settlement. Provide reliable sync-conflict handling, secure notifications, printer/scanner support, accessible UI and supported Android-device testing.
+The mobile app uses the OID identity and Opoint API contracts for the existing Otya profile. Customer-owned and offline-local installations must use their own local identity/session authority. Android and OWeb use the same installation-specific Opoint API. Store only encrypted, expiring offline drafts and device-bound idempotency metadata. Never allow offline agent cash-out, agency cash-in, float edits, payment success claims or settlement. Provide reliable sync-conflict handling, secure notifications, printer/scanner support, accessible UI and supported Android-device testing.
 
 ### G. Security and resilience
 

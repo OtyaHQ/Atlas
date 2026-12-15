@@ -120,7 +120,8 @@ class _CompanyPicker extends StatelessWidget {
         padding: const EdgeInsets.only(right: 10),
         child: DropdownButtonHideUnderline(
           child: DropdownButton<String>(
-            value: memberships.any((item) => item.companyId == selectedCompanyId)
+            value:
+                memberships.any((item) => item.companyId == selectedCompanyId)
                 ? selectedCompanyId
                 : memberships.first.companyId,
             isExpanded: true,
@@ -177,19 +178,17 @@ class _OpointWordmark extends StatelessWidget {
           children: [
             Text(
               'Opoint',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.3,
-                  ),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.3),
             ),
             Text(
               companyName == null || companyName!.isEmpty
                   ? 'BUSINESS WORKSPACE'
                   : companyName!,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                    letterSpacing: 0.8,
-                  ),
+                color: colors.onSurfaceVariant,
+                letterSpacing: 0.8,
+              ),
             ),
           ],
         ),
@@ -216,19 +215,16 @@ class _BuildStatus extends StatelessWidget {
       child: Text(
         role,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: colors.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
-            ),
+          color: colors.onSurfaceVariant,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
 }
 
 class _DesktopNavigation extends StatelessWidget {
-  const _DesktopNavigation({
-    required this.selected,
-    required this.onSelected,
-  });
+  const _DesktopNavigation({required this.selected, required this.onSelected});
 
   final WorkspaceSection selected;
   final ValueChanged<WorkspaceSection> onSelected;
@@ -242,7 +238,9 @@ class _DesktopNavigation extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surface,
         border: Border(
-          right: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.7)),
+          right: BorderSide(
+            color: colors.outlineVariant.withValues(alpha: 0.7),
+          ),
         ),
       ),
       padding: const EdgeInsets.symmetric(vertical: 18),
@@ -374,10 +372,7 @@ class _WorkspaceContent extends StatelessWidget {
 }
 
 class _AccessBoundaryCard extends StatelessWidget {
-  const _AccessBoundaryCard({
-    required this.section,
-    required this.companyName,
-  });
+  const _AccessBoundaryCard({required this.section, required this.companyName});
 
   final WorkspaceSection section;
   final String companyName;
@@ -810,11 +805,11 @@ class _OpointPhoneVerificationCardState
                 onPressed: busy
                     ? null
                     : () => setState(() {
-                          _codeRequested = false;
-                          _codeController.clear();
-                          _notice = null;
-                          _error = null;
-                        }),
+                        _codeRequested = false;
+                        _codeController.clear();
+                        _notice = null;
+                        _error = null;
+                      }),
                 child: const Text('Use a different number'),
               ),
             ],
@@ -829,7 +824,9 @@ class _OpointPhoneVerificationCardState
               const SizedBox(height: 10),
               Text(
                 _notice!,
-                style: theme.textTheme.bodySmall?.copyWith(color: colors.primary),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.primary,
+                ),
               ),
             ],
           ],
@@ -838,4 +835,3 @@ class _OpointPhoneVerificationCardState
     );
   }
 }
-

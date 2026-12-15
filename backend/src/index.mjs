@@ -225,7 +225,14 @@ async function verifyIdentity(request, env) {
       headers: { authorization, accept: "application/json" },
       signal: AbortSignal.timeout(8000),
     }));
-    if (!response.ok) return { response: json({ error: "unauthorized" }, 401) };
+    if (response.status === 401 || response.status === 403) {
+      return { response: json({ error: "unauthorized" }, 401) };
+    }
+    // A temporary OID outage or rate limit is not evidence that the user token
+    // is invalid. Return 503 so the browser preserves its session and can retry.
+    if (!response.ok) {
+      return { response: json({ error: "identity_service_unavailable" }, 503) };
+    }
     const data = await response.json();
     if (data?.ok !== true || typeof data.user_id !== "string" || !data.user_id.trim()) {
       return { response: json({ error: "unauthorized" }, 401) };
@@ -252,11 +259,11 @@ async function companyMemberships(env, userId) {
 async function requireMembership(env, userId, companyId) {
   if (!companyId || companyId.length > 80) return null;
   return env.DB.prepare(
-    "SELECT sm.id AS membership_id, sm.company_id, sm.branch_id, sm.display_name, sm.email, sm.role_key, sm.status, c.display_name AS company_name FROM staff_memberships sm JOIN companies c ON c.id = sm.company_id WHERE sm.identity_subject = ?1 AND sm.company_id = ?2 AND sm.status = 'ACTIVE' AND c.status IN ('SETUP','ACTIVE') LIMIT 1"
+    "SELECT sm.id AS membership_id, sm.company_id, sm.branch_id, sm.display_name, sm.email, sm.role_key, sm.status, c.display_name AS company_name, c.status AS company_status FROM staff_memberships sm JOIN companies c ON c.id = sm.company_id WHERE sm.identity_subject = ?1 AND sm.company_id = ?2 AND sm.status = 'ACTIVE' AND c.status IN ('SETUP','ACTIVE') LIMIT 1"
   ).bind(userId, companyId).first();
 }
 
-async function resolveOpointPhoneSecret(value) {
+async function resolveOpointSecret(value) {
   if (typeof value === "string") return value.trim();
   if (!value || typeof value.get !== "function") return "";
   try {
@@ -283,7 +290,7 @@ async function handleOpointPhoneVerification(request, env, membership, url, requ
     return json({ error: "identity_service_unavailable", requestId }, 503, requestId);
   }
 
-  const serviceToken = await resolveOpointPhoneSecret(env.OPOINT_PHONE_SERVICE_TOKEN);
+  const serviceToken = await resolveOpointSecret(env.OPOINT_PHONE_SERVICE_TOKEN);
   if (serviceToken.length < 32 || serviceToken.length > 512) {
     return json({ error: "phone_verification_unavailable", requestId }, 503, requestId);
   }
@@ -487,6 +494,14 @@ async function handleWorkAssignmentRoutes(request, env, identity, membership, ur
 async function createCompany(request, env, identity, body) {
   if (identity.emailVerified !== true || !identity.email) {
     return json({ error: "verified_account_email_required" }, 403);
+  }
+  // Opoint is a private, single-company installation. A verified OID account
+  // alone must never be able to claim the first-owner role. The allowlisted
+  // OID subject is provisioned separately in Cloudflare Secrets Store; missing
+  // configuration fails closed.
+  const authorizedOwnerSubject = await resolveOpointSecret(env.OTYAPOINT_BOOTSTRAP_OWNER_ID);
+  if (!authorizedOwnerSubject || identity.userId !== authorizedOwnerSubject) {
+    return json({ error: "owner_bootstrap_not_authorized" }, 403);
   }
   const displayName = normalizeCompanyName(body.displayName);
   const legalName = clean(body.legalName, 180) || null;
@@ -783,12 +798,26 @@ async function handle(request, env) {
   if (providerOperatorResponse) return providerOperatorResponse;
   const assignmentResponse = await handleWorkAssignmentRoutes(request, env, identity, membership, url, requestId);
   if (assignmentResponse) return assignmentResponse;
-  const financeResponse = await handleFinanceRoutes(request, env, identity, membership, url, requestId);
-  if (financeResponse) return financeResponse;
   const hrResponse = await handleHrRoutes(request, env, identity, membership, url, requestId);
   if (hrResponse) return hrResponse;
   const governanceResponse = await handleGovernanceRoutes(request, env, identity, membership, url, requestId);
   if (governanceResponse) return governanceResponse;
+
+  // SETUP companies may finish identity, workforce, branch and governance
+  // configuration, but operational writes stay locked until the Owner activates
+  // the company through the audited governance readiness gate.
+  if (membership.company_status !== "ACTIVE"
+    && ["POST", "PUT", "PATCH", "DELETE"].includes(request.method)
+    && url.pathname !== "/v1/branches") {
+    return json({
+      error: "company_setup_incomplete",
+      companyStatus: membership.company_status,
+      requestId,
+    }, 423, requestId);
+  }
+
+  const financeResponse = await handleFinanceRoutes(request, env, identity, membership, url, requestId);
+  if (financeResponse) return financeResponse;
 
   const privileged = canManageWorkAssignments(membership.role_key);
   // Workforce directory: management-only. Return business contact and employment metadata,

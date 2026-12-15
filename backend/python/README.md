@@ -18,7 +18,7 @@ Requires Python 3.13+, `uv`, Node.js and Wrangler with Python Workers support.
 ```sh
 cd backend/python
 uv sync --group dev
-npx wrangler@4.159.0 d1 migrations apply opoint-python-local-db --local --config wrangler.local.toml
+npx wrangler@4.173.1 d1 migrations apply opoint-python-local-db --local --config wrangler.local.toml
 uv run pywrangler dev --config wrangler.local.toml
 ```
 
