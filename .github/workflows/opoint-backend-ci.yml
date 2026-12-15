@@ -5,13 +5,13 @@ on:
       - "backend/**"
       - "wrangler.opoint-staging.toml"
       - "wrangler.toml"
-      - "wrangler.toml"
       - ".github/workflows/opoint-backend-ci.yml"
   push:
     branches: [main, opoint-rebuild-foundation]
     paths:
       - "backend/**"
       - "wrangler.opoint-staging.toml"
+      - "wrangler.toml"
       - ".github/workflows/opoint-backend-ci.yml"
 permissions:
   contents: read
