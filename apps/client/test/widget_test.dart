@@ -4,10 +4,15 @@ import 'package:opoint_client/app/opoint_app.dart';
 import 'package:opoint_client/features/auth/data/oid_auth_repository.dart';
 
 class FakeAuthRepository implements OpointSessionRepository {
-  FakeAuthRepository(this.session, {this.phoneEnabled = false});
+  FakeAuthRepository(
+    this.session, {
+    this.phoneEnabled = false,
+    this.phoneRequestStatus = 'accepted',
+  });
 
   final OpointSession? session;
   final bool phoneEnabled;
+  final String phoneRequestStatus;
 
   @override
   Future<OpointSession?> restoreSession() async => session;
@@ -43,7 +48,7 @@ class FakeAuthRepository implements OpointSessionRepository {
   Future<String> requestPhoneVerification({
     required String companyId,
     required String phoneNumber,
-  }) async => 'accepted';
+  }) async => phoneRequestStatus;
 
   @override
   Future<void> verifyPhoneVerification({
@@ -211,6 +216,53 @@ void main() {
       expect(
         find.textContaining('does not enable phone sign-in'),
         findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'Opoint explains when phone-message delivery cannot be confirmed',
+    (tester) async {
+      setWideViewport(tester);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final activeMembership = OpointMembership(
+        membershipId: 'membership-1',
+        companyId: 'company-1',
+        companyName: 'Otya Holdings',
+        companySlug: 'otya-holdings',
+        displayName: 'Owner',
+        role: 'OWNER',
+        branchName: 'Main branch',
+      );
+
+      await tester.pumpWidget(
+        OpointApp(
+          authRepository: FakeAuthRepository(
+            session(memberships: [activeMembership]),
+            phoneEnabled: true,
+            phoneRequestStatus: 'unknown',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Settings').first);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField).first, '+256700123456');
+      await tester.tap(find.text('Send verification code'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'We could not confirm whether a verification message was sent. Check your phone before requesting another code.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('A verification message was accepted for delivery. Enter the code when it arrives.'),
+        findsNothing,
       );
     },
   );
