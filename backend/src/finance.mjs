@@ -55,8 +55,8 @@ export async function handleFinanceRoutes(request, env, identity, membership, ur
           "SELECT COUNT(*) AS total,SUM(CASE WHEN status IN ('OPEN','SUBMITTED','REJECTED') THEN 1 ELSE 0 END) AS unresolved,SUM(CASE WHEN status='APPROVED' THEN 1 ELSE 0 END) AS approved,SUM(CASE WHEN status='REJECTED' THEN 1 ELSE 0 END) AS rejected,COALESCE(SUM(CASE WHEN status IN ('OPEN','SUBMITTED','REJECTED') THEN ABS(difference_amount) ELSE 0 END),0) AS unresolvedDifferenceUGX FROM reconciliation_sessions WHERE company_id=?1 AND (?2 IS NULL OR branch_id=?2)",
         ).bind(companyId, branchId).first(),
         env.DB.prepare(
-          "SELECT COUNT(*) AS total,SUM(CASE WHEN status='POSTED' THEN 1 ELSE 0 END) AS posted,SUM(CASE WHEN status='DRAFT' THEN 1 ELSE 0 END) AS drafts,SUM(CASE WHEN status='REVERSED' THEN 1 ELSE 0 END) AS reversed,COALESCE(SUM(CASE WHEN status='POSTED' THEN debit_total ELSE 0 END),0) AS postedDebitsUGX,COALESCE(SUM(CASE WHEN status='POSTED' THEN credit_total ELSE 0 END),0) AS postedCreditsUGX,COALESCE(SUM(CASE WHEN status='POSTED' AND difference<>0 THEN 1 ELSE 0 END),0) AS unbalancedPosted FROM journal_entry_balances WHERE company_id=?1",
-        ).bind(companyId).first(),
+          "SELECT COUNT(*) AS total,SUM(CASE WHEN e.status='POSTED' THEN 1 ELSE 0 END) AS posted,SUM(CASE WHEN e.status='DRAFT' THEN 1 ELSE 0 END) AS drafts,SUM(CASE WHEN e.status='REVERSED' THEN 1 ELSE 0 END) AS reversed,COALESCE(SUM(CASE WHEN e.status='POSTED' THEN b.debit_total ELSE 0 END),0) AS postedDebitsUGX,COALESCE(SUM(CASE WHEN e.status='POSTED' THEN b.credit_total ELSE 0 END),0) AS postedCreditsUGX,COALESCE(SUM(CASE WHEN e.status='POSTED' AND b.difference<>0 THEN 1 ELSE 0 END),0) AS unbalancedPosted FROM journal_entry_balances b JOIN journal_entries e ON e.company_id=b.company_id AND e.id=b.journal_entry_id WHERE e.company_id=?1 AND (?2 IS NULL OR e.branch_id=?2)",
+        ).bind(companyId, branchId).first(),
         env.DB.prepare(
           "SELECT COUNT(*) AS total,SUM(CASE WHEN status='PENDING' THEN 1 ELSE 0 END) AS pending,SUM(CASE WHEN status='UNKNOWN' THEN 1 ELSE 0 END) AS unknown,SUM(CASE WHEN status='FAILED' THEN 1 ELSE 0 END) AS failed,SUM(CASE WHEN status='SUCCEEDED' THEN 1 ELSE 0 END) AS succeeded,COALESCE(SUM(CASE WHEN status='SUCCEEDED' THEN amount ELSE 0 END),0) AS succeededAmountUGX,COALESCE(SUM(CASE WHEN status IN ('PENDING','UNKNOWN') THEN amount ELSE 0 END),0) AS unresolvedAmountUGX FROM payment_intents WHERE company_id=?1 AND (?2 IS NULL OR branch_id=?2)",
         ).bind(companyId, branchId).first(),
@@ -70,14 +70,17 @@ export async function handleFinanceRoutes(request, env, identity, membership, ur
           "SELECT COUNT(*) AS total,SUM(CASE WHEN status='ACTIVE' THEN 1 ELSE 0 END) AS active,SUM(CASE WHEN status='BLOCKED' THEN 1 ELSE 0 END) AS blocked FROM suppliers WHERE company_id=?1",
         ).bind(companyId).first(),
         env.DB.prepare(
-          "SELECT COUNT(*) AS total,COALESCE(SUM(CASE WHEN status='EARNED' THEN amount ELSE 0 END),0) AS earnedUGX,COALESCE(SUM(CASE WHEN status='PENDING' THEN amount ELSE 0 END),0) AS pendingUGX,COALESCE(SUM(CASE WHEN status='REVERSED' THEN amount ELSE 0 END),0) AS reversedUGX FROM commission_entries WHERE company_id=?1",
-        ).bind(companyId).first(),
+          "SELECT COUNT(*) AS total,COALESCE(SUM(CASE WHEN c.status='EARNED' THEN c.amount ELSE 0 END),0) AS earnedUGX,COALESCE(SUM(CASE WHEN c.status='PENDING' THEN c.amount ELSE 0 END),0) AS pendingUGX,COALESCE(SUM(CASE WHEN c.status='REVERSED' THEN c.amount ELSE 0 END),0) AS reversedUGX FROM commission_entries c LEFT JOIN payment_intents pi ON pi.company_id=c.company_id AND pi.id=c.payment_intent_id LEFT JOIN agency_operations ao ON ao.company_id=c.company_id AND ao.id=c.agency_operation_id WHERE c.company_id=?1 AND (?2 IS NULL OR COALESCE(pi.branch_id,ao.branch_id)=?2)",
+        ).bind(companyId, branchId).first(),
         env.DB.prepare(
           "SELECT COUNT(*) AS total,COALESCE(SUM(CASE WHEN status='COMPLETED' THEN total_amount ELSE 0 END),0) AS completedSalesUGX FROM sales WHERE company_id=?1 AND (?2 IS NULL OR branch_id=?2)",
         ).bind(companyId, branchId).first(),
+        env.DB.prepare(
+          "SELECT COUNT(*) AS total FROM journal_entries WHERE company_id=?1 AND branch_id IS NULL",
+        ).bind(companyId).first(),
       ]);
       const number = (row, key) => Number(row?.[key] ?? 0);
-      const [expenses,purchases,reconciliations,journals,payments,cashAccounts,cashSessions,suppliers,commissions,sales] = queries;
+      const [expenses,purchases,reconciliations,journals,payments,cashAccounts,cashSessions,suppliers,commissions,sales,companyLevelJournals] = queries;
       return json({
         data: {
           currency: "UGX",
@@ -99,6 +102,8 @@ export async function handleFinanceRoutes(request, env, identity, membership, ur
             unresolvedDifferenceUGX:number(reconciliations,"unresolvedDifferenceUGX"),
           },
           journals: {
+            scope: branchId ? "BRANCH" : "COMPANY",
+            companyLevelEntriesExcluded: branchId ? number(companyLevelJournals,"total") : 0,
             total:number(journals,"total"),posted:number(journals,"posted"),drafts:number(journals,"drafts"),
             reversed:number(journals,"reversed"),postedDebitsUGX:number(journals,"postedDebitsUGX"),
             postedCreditsUGX:number(journals,"postedCreditsUGX"),unbalancedPosted:number(journals,"unbalancedPosted"),
@@ -117,9 +122,11 @@ export async function handleFinanceRoutes(request, env, identity, membership, ur
             closed:number(cashSessions,"closed"),pendingCashDifferenceUGX:number(cashSessions,"pendingCashDifferenceUGX"),
           },
           suppliers: {
+            scope: "COMPANY",
             total:number(suppliers,"total"),active:number(suppliers,"active"),blocked:number(suppliers,"blocked"),
           },
           commissions: {
+            scope: branchId ? "BRANCH" : "COMPANY",
             total:number(commissions,"total"),earnedUGX:number(commissions,"earnedUGX"),
             pendingUGX:number(commissions,"pendingUGX"),reversedUGX:number(commissions,"reversedUGX"),
           },
@@ -152,8 +159,8 @@ export async function handleFinanceRoutes(request, env, identity, membership, ur
         ).bind(companyId,branchId).all();
       } else if (kind === "journals") {
         rows = await env.DB.prepare(
-          "SELECT e.id,e.entry_number,e.source_type,e.source_id,e.status,e.currency,e.description,e.created_by,e.posted_by,e.created_at,e.posted_at,b.debit_total,b.credit_total,b.difference,b.line_count FROM journal_entries e JOIN journal_entry_balances b ON b.company_id=e.company_id AND b.journal_entry_id=e.id WHERE e.company_id=?1 ORDER BY e.created_at DESC LIMIT 100",
-        ).bind(companyId).all();
+          "SELECT e.id,e.branch_id,e.entry_number,e.source_type,e.source_id,e.status,e.currency,e.description,e.created_by,e.posted_by,e.created_at,e.posted_at,b.debit_total,b.credit_total,b.difference,b.line_count FROM journal_entries e JOIN journal_entry_balances b ON b.company_id=e.company_id AND b.journal_entry_id=e.id WHERE e.company_id=?1 AND (?2 IS NULL OR e.branch_id=?2) ORDER BY e.created_at DESC LIMIT 100",
+        ).bind(companyId,branchId).all();
       } else if (kind === "payments") {
         rows = await env.DB.prepare(
           "SELECT id,branch_id,source_type,operation_type,provider_code,status,amount,fee_amount,commission_amount,currency,CASE WHEN provider_reference IS NOT NULL AND trim(provider_reference)<>'' THEN 1 ELSE 0 END AS has_provider_reference,CASE WHEN external_reference IS NOT NULL AND trim(external_reference)<>'' THEN 1 ELSE 0 END AS has_external_reference,failure_code,created_at,updated_at,resolved_at FROM payment_intents WHERE company_id=?1 AND (?2 IS NULL OR branch_id=?2) ORDER BY created_at DESC LIMIT 100",
@@ -167,7 +174,16 @@ export async function handleFinanceRoutes(request, env, identity, membership, ur
           "SELECT id,supplier_ref,display_name,status,created_at,updated_at FROM suppliers WHERE company_id=?1 ORDER BY display_name LIMIT 100",
         ).bind(companyId).all();
       }
-      return json({ data:rows.results??[],requestId },200,requestId);
+      let scope = { level: branchId ? "BRANCH" : "COMPANY", branchId, branchFilterApplied: true };
+      if (kind === "suppliers") {
+        scope = { level: "COMPANY", branchId: null, branchFilterApplied: false };
+      } else if (kind === "journals" && branchId) {
+        const unassigned = await env.DB.prepare(
+          "SELECT COUNT(*) AS total FROM journal_entries WHERE company_id=?1 AND branch_id IS NULL",
+        ).bind(companyId).first();
+        scope.companyLevelEntriesExcluded = Number(unassigned?.total ?? 0);
+      }
+      return json({ data:rows.results??[],scope,requestId },200,requestId);
     } catch (error) {
       console.error("[opoint/finance] records read failed",{type:error?.name||"Error",kind});
       return json({ error:"finance_records_unavailable",requestId },503,requestId);
