@@ -34,6 +34,7 @@ test("production workflow never replays Wrangler migration history", () => {
   assert.ok(runner.includes("Partial journal branch schema exists without migration 0014 ledger evidence"));
   assert.ok(runner.includes("verifyJournalBranchMigration"));
   assert.ok(runner.includes("journal_entry_branch_delete_guard"));
+  assert.ok(runner.includes("journal_entry_branch_identity_update_guard"));
 });
 
 test("production deployment keeps payment, provider and AI execution disabled in Worker config", () => {
