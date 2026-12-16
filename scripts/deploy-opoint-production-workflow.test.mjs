@@ -16,7 +16,7 @@ test("production deployment requires manual explicit DEPLOY selection on main", 
 test("production deployment verifies private R2 backup before SQL migrations and Worker deploy", () => {
   const backup = workflow.indexOf("Export a consistent production D1 snapshot");
   const upload = workflow.indexOf("Upload the snapshot to private R2 and verify its checksum");
-  const migrate = workflow.indexOf("Apply only checksum-verified Opoint production migrations 0012 and 0013");
+  const migrate = workflow.indexOf("Apply only checksum-verified Opoint production migrations 0012 through 0014");
   const deploy = workflow.indexOf("Deploy the private production Worker after backup and schema verification");
   assert.ok(backup >= 0 && upload > backup && migrate > upload && deploy > migrate);
   assert.ok(workflow.includes("OTYAPOINT_BACKUP_CLOUDFLARE_API_TOKEN"));
@@ -31,6 +31,8 @@ test("production workflow never replays Wrangler migration history", () => {
   assert.ok(runner.includes("verifyMigrationSourceChecksum"));
   assert.ok(runner.includes("Partial branch metadata exists without migration 0012 ledger evidence"));
   assert.ok(runner.includes("Partial governance schema exists without migration 0013 ledger evidence"));
+  assert.ok(runner.includes("Partial journal branch schema exists without migration 0014 ledger evidence"));
+  assert.ok(runner.includes("verifyJournalBranchMigration"));
 });
 
 test("production deployment keeps payment, provider and AI execution disabled in Worker config", () => {
