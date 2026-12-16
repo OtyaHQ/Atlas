@@ -24,7 +24,7 @@ export const EXPECTED_MIGRATIONS = Object.freeze([
   ["0011_single_company_guard", "75025e09e9d950fd69d852cc97cecd1fb41e94c80f0c6a5d415eea7b5d12b123"],
   ["0012_branch_operations_metadata", "7c1d7f871332ed5640a3434f3a1f8d850f27a82d12035943c02b033d92bcea60"],
   ["0013_company_governance_compliance", "edc0866e5e7db5c455a48b9572cfd37c72e03f97c0d731f5672f8ab371489687"],
-  ["0014_journal_branch_scope", "6aa99d864274941f0555608644b623f56897162503e197d47ce388f9175bc8c9"],
+  ["0014_journal_branch_scope", "0abbf2b7da7ecee8ce6ae888d2df807d124e6161d48e731685650219b2218bd6"],
 ]);
 
 function fail(message) {
@@ -167,9 +167,10 @@ async function verifyJournalBranchMigration() {
     "EXISTS(SELECT 1 FROM pragma_table_info('journal_entries') WHERE name='branch_id') AS branch_column," +
     "EXISTS(SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_journal_company_branch_created') AS branch_index," +
     "EXISTS(SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='journal_entry_branch_company_insert') AS insert_guard," +
-    "EXISTS(SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='journal_entry_branch_company_update') AS update_guard");
+    "EXISTS(SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='journal_entry_branch_company_update') AS update_guard," +
+    "EXISTS(SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='journal_entry_branch_delete_guard') AS delete_guard");
   const row = rows[0];
-  if (!row || ["branch_column","branch_index","insert_guard","update_guard"].some(key => Number(row[key]) !== 1)) {
+  if (!row || ["branch_column","branch_index","insert_guard","update_guard","delete_guard"].some(key => Number(row[key]) !== 1)) {
     fail("Migration 0014 ledger row exists but one or more journal branch schema controls are missing");
   }
 
@@ -254,7 +255,7 @@ async function main() {
     const partial = await query("SELECT " +
       "(SELECT COUNT(*) FROM pragma_table_info('journal_entries') WHERE name='branch_id') AS columns," +
       "(SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='idx_journal_company_branch_created') AS indexes," +
-      "(SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('journal_entry_branch_company_insert','journal_entry_branch_company_update')) AS guards");
+      "(SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('journal_entry_branch_company_insert','journal_entry_branch_company_update','journal_entry_branch_delete_guard')) AS guards");
     if (!partial[0] || Number(partial[0].columns) !== 0 ||
         Number(partial[0].indexes) !== 0 || Number(partial[0].guards) !== 0) {
       fail("Partial journal branch schema exists without migration 0014 ledger evidence; refusing duplicate DDL");
