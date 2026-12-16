@@ -269,6 +269,11 @@ void main() {
         find.text('A verification message was accepted for delivery. Enter the code when it arrives.'),
         findsNothing,
       );
+      expect(
+        find.textContaining('Codes expire after 10 minutes'),
+        findsOneWidget,
+      );
+      expect(find.text('Change number or try again'), findsOneWidget);
     },
   );
 
