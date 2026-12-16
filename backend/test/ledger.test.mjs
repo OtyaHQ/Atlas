@@ -155,7 +155,7 @@ test("posting primitive refuses accounts outside the company or inactive account
 test("posting primitive rejects a branch that is not active in the company", async () => {
   const db = mockDb({ branch: null });
   const result = await postJournalEntry(db, {
-    companyId: "company-1", branchId: "branch-missing", actorId: "owner-1", sourceType: "SALE",
+    companyId: "company-1", scope: "BRANCH", branchId: "branch-missing", actorId: "owner-1", sourceType: "SALE",
     sourceId: "sale-2", idempotencyKey: "sale-2-posting-0001",
     description: "Sale receipt", lines: [
       { ledgerAccountId: "cash", debitAmount: 1000 },
@@ -172,7 +172,7 @@ test("posting primitive rejects reuse of one idempotency key across different br
     source_type: "SALE", source_id: "sale-1",
   } });
   const result = await postJournalEntry(db, {
-    companyId: "company-1", branchId: "branch-2", actorId: "owner-1", sourceType: "SALE",
+    companyId: "company-1", scope: "BRANCH", branchId: "branch-2", actorId: "owner-1", sourceType: "SALE",
     sourceId: "sale-1", idempotencyKey: "sale-1-posting-0001",
     description: "Sale receipt", lines: [
       { ledgerAccountId: "cash", debitAmount: 1000 },
@@ -189,7 +189,7 @@ test("posted journal replay does not depend on current branch activity", async (
     source_type: "SALE", source_id: "sale-closed",
   } });
   const result = await postJournalEntry(db, {
-    companyId: "company-1", branchId: "branch-1", actorId: "owner-1", sourceType: "SALE",
+    companyId: "company-1", scope: "BRANCH", branchId: "branch-1", actorId: "owner-1", sourceType: "SALE",
     sourceId: "sale-closed", idempotencyKey: "sale-closed-posting-0001",
     description: "Sale receipt", lines: [
       { ledgerAccountId: "cash", debitAmount: 1000 },
