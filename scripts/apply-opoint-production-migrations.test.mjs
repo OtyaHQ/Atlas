@@ -33,4 +33,6 @@ test("forward migration source files match their reviewed embedded SHA-256 check
   assert.equal(verifyMigrationSourceChecksum("0012_branch_operations_metadata"), true);
   assert.equal(verifyMigrationSourceChecksum("0013_company_governance_compliance"), true);
   assert.equal(verifyMigrationSourceChecksum("0014_journal_branch_scope"), true);
+  const migration = readFileSync("backend/schema/migrations/0014_journal_branch_scope.sql", "utf8");
+  assert.ok(migration.includes("journal_entry_branch_delete_guard"));
 });
