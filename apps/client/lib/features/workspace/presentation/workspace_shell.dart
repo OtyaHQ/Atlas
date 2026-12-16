@@ -815,7 +815,7 @@ class _OpointPhoneVerificationCardState
                         _notice = null;
                         _error = null;
                       }),
-                child: const Text('Use a different number'),
+                child: const Text('Change number or request another code'),
               ),
             ],
             if (_error != null) ...[
