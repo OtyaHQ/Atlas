@@ -30,22 +30,6 @@ function clean(value, max = 160) {
     : "";
 }
 
-async function readBody(request, maxBytes = 8192) {
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > maxBytes) {
-    return { error: "request_too_large", status: 413 };
-  }
-  try {
-    const value = JSON.parse(raw);
-    if (!value || typeof value !== "object" || Array.isArray(value)) {
-      return { error: "invalid_json_object", status: 400 };
-    }
-    return { value };
-  } catch {
-    return { error: "invalid_json", status: 400 };
-  }
-}
-
 async function sha256Hex(value) {
   const digest = new Uint8Array(await crypto.subtle.digest(
     "SHA-256",
