@@ -56,7 +56,7 @@ The private backend also provides an owner/admin-scoped company legal profile, c
 
 Routes are available under `/v1/governance/`: `summary`, `legal-profile`, `documents`, `obligation-templates`, `obligations`, and obligation event history. All data remains company-scoped and uses the authenticated OID identity plus the active Opoint membership.
 
-The forward-only migration `0013_company_governance_compliance.sql` adds governance controls. The proposed `0014_journal_branch_scope.sql` adds optional journal branch attribution, backfills only retail-sale and opening-stock entries with unambiguous source records, and enforces same-company branch ownership. Both require a verified backup, isolated staging rehearsal and explicit production migration authorization; code deployment alone does not apply them.
+The forward-only migration `0013_company_governance_compliance.sql` adds governance controls. The proposed `0014_journal_branch_scope.sql` adds optional journal branch attribution, backfills only retail-sale and opening-stock entries with unambiguous source records, and enforces same-company branch ownership on insert/update while blocking deletion of branches still referenced by journal history. Both require a verified backup, isolated staging rehearsal and explicit production migration authorization; code deployment alone does not apply them.
 
 ## Employee lifecycle and HR controls
 
