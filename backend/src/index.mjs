@@ -38,7 +38,7 @@ const REQUIRED_TABLES = [
   "governance_documents", "company_legal_profiles", "company_legal_profile_events",
   "compliance_obligations", "compliance_obligation_events", "governance_document_events",
 ];
-const REQUIRED_GUARDS = [
+const REQUIRED_INDEXES = [\n  "idx_reconciliation_company_branch_type_date_without_provider",\n];\nconst REQUIRED_GUARDS = [
   "companies_single_company_guard", "branches_one_active_primary_per_company", "branch_primary_status_guard",
   "journal_entry_branch_company_insert", "journal_entry_branch_company_update", "journal_entry_branch_delete_guard", "journal_entry_branch_identity_update_guard",
   "trg_journal_post_balance_guard",
@@ -719,10 +719,10 @@ async function handle(request, env) {
       const names = new Set((objects.results || []).map(row => row.name));
       const migrationNames = new Set((migrations.results || []).map(row => row.version));
       const missingTables = REQUIRED_TABLES.filter(name => !names.has(name));
-      const missingGuards = REQUIRED_GUARDS.filter(name => !names.has(name));
-      const requiredMigrations = ["0001_opoint_core", "0002_operational_hardening", "0003_financial_integrity_guards", "0004_staff_work_assignments", "0005_enterprise_automation", "0006_message_capture_and_receipts", "0007_provider_operator_access", "0008_staff_invitations", "0009_cash_session_lifecycle", "0010_provider_float_integrity", "0011_single_company_guard", "0012_branch_operations_metadata", "0013_company_governance_compliance"];
+      const missingGuards = REQUIRED_GUARDS.filter(name => !names.has(name));\n      const missingIndexes = REQUIRED_INDEXES.filter(name => !names.has(name));
+      const requiredMigrations = ["0001_opoint_core", "0002_operational_hardening", "0003_financial_integrity_guards", "0004_staff_work_assignments", "0005_enterprise_automation", "0006_message_capture_and_receipts", "0007_provider_operator_access", "0008_staff_invitations", "0009_cash_session_lifecycle", "0010_provider_float_integrity", "0011_single_company_guard", "0012_branch_operations_metadata", "0013_company_governance_compliance", "0014_journal_branch_scope", "0015_reconciliation_null_provider_scope"];
       const missingMigrations = requiredMigrations.filter(name => !migrationNames.has(name));
-      const ready = missingTables.length === 0 && missingGuards.length === 0 && missingMigrations.length === 0;
+      const ready = missingTables.length === 0 && missingGuards.length === 0 && missingIndexes.length === 0 && missingMigrations.length === 0;
       return json({ service: "Opoint", status: ready ? "ready" : "schema_not_ready", schemaReady: ready, requestId }, ready ? 200 : 503, requestId);
     } catch {
       return json({ service: "Opoint", status: "database_unavailable", requestId }, 503, requestId);
@@ -1169,6 +1169,6 @@ const worker = {
   },
 };
 
-export { REQUIRED_TABLES, REQUIRED_GUARDS };
+export { REQUIRED_TABLES, REQUIRED_GUARDS, REQUIRED_INDEXES };
 
 export default worker;
