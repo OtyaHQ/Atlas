@@ -94,7 +94,7 @@ test("posting primitive writes header, lines and posted transition in one D1 bat
 
 test("posting primitive safely replays the same idempotent source", async () => {
   const db = mockDb({ prior: {
-    id: "journal-1", entry_number: "JRN-1", status: "POSTED",
+    id: "journal-1", entry_number: "JRN-1", status: "POSTED", branch_id: null,
     source_type: "SALE", source_id: "sale-1",
   } });
   const result = await postJournalEntry(db, {
@@ -136,4 +136,38 @@ test("posting primitive rejects a branch that is not active in the company", asy
   });
   assert.equal(result.error, "journal_branch_not_active_company_branch");
   assert.equal(db.calls.length, 0);
+});
+
+test("posting primitive rejects reuse of one idempotency key across different branches", async () => {
+  const db = mockDb({ prior: {
+    id: "journal-1", entry_number: "JRN-1", status: "POSTED", branch_id: "branch-1",
+    source_type: "SALE", source_id: "sale-1",
+  } });
+  const result = await postJournalEntry(db, {
+    companyId: "company-1", branchId: "branch-2", actorId: "owner-1", sourceType: "SALE",
+    sourceId: "sale-1", idempotencyKey: "sale-1-posting-0001",
+    description: "Sale receipt", lines: [
+      { ledgerAccountId: "cash", debitAmount: 1000 },
+      { ledgerAccountId: "sales", creditAmount: 1000 },
+    ],
+  });
+  assert.equal(result.error, "idempotency_key_reused_for_another_branch");
+  assert.equal(db.calls.length, 0);
+});
+
+test("posted journal replay does not depend on current branch activity", async () => {
+  const db = mockDb({ branch: null, prior: {
+    id: "journal-closed-branch", entry_number: "JRN-CLOSED", status: "POSTED", branch_id: "branch-1",
+    source_type: "SALE", source_id: "sale-closed",
+  } });
+  const result = await postJournalEntry(db, {
+    companyId: "company-1", branchId: "branch-1", actorId: "owner-1", sourceType: "SALE",
+    sourceId: "sale-closed", idempotencyKey: "sale-closed-posting-0001",
+    description: "Sale receipt", lines: [
+      { ledgerAccountId: "cash", debitAmount: 1000 },
+      { ledgerAccountId: "sales", creditAmount: 1000 },
+    ],
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.replay, true);
 });
