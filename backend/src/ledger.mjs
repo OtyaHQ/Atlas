@@ -50,9 +50,20 @@ export async function postJournalEntry(db, input) {
   const sourceId = cleanText(input?.sourceId, 80);
   const idempotencyKey = cleanText(input?.idempotencyKey, 128);
   const description = cleanText(input?.description, 240);
+  const branchId = input?.branchId == null ? null : cleanText(input.branchId, 80);
+  if (input?.branchId != null && (!branchId || !/^[A-Za-z0-9._:-]{1,80}$/.test(branchId))) {
+    return { ok: false, status: 400, error: "journal_branch_id_invalid" };
+  }
   if (!companyId || !actorId || !sourceType || !sourceId || !description
     || !/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
     return { ok: false, status: 400, error: "journal_metadata_or_idempotency_key_invalid" };
+  }
+
+  if (branchId) {
+    const branch = await db.prepare(
+      "SELECT id FROM branches WHERE company_id=?1 AND id=?2 AND status='ACTIVE' LIMIT 1"
+    ).bind(companyId, branchId).first();
+    if (!branch) return { ok: false, status: 400, error: "journal_branch_not_active_company_branch" };
   }
 
   const validated = validateJournalLines(input.lines);
@@ -84,8 +95,8 @@ export async function postJournalEntry(db, input) {
   const entryNumber = `JRN-${entryId.slice(0, 12).toUpperCase()}`;
   const statements = [
     db.prepare(
-      "INSERT INTO journal_entries (id,company_id,entry_number,source_type,source_id,status,currency,description,idempotency_key,created_by) VALUES (?1,?2,?3,?4,?5,'DRAFT','UGX',?6,?7,?8)"
-    ).bind(entryId, companyId, entryNumber, sourceType, sourceId, description, idempotencyKey, actorId),
+      "INSERT INTO journal_entries (id,company_id,branch_id,entry_number,source_type,source_id,status,currency,description,idempotency_key,created_by) VALUES (?1,?2,?3,?4,?5,?6,'DRAFT','UGX',?7,?8,?9)"
+    ).bind(entryId, companyId, branchId, entryNumber, sourceType, sourceId, description, idempotencyKey, actorId),
     ...lines.map((line, index) => db.prepare(
       "INSERT INTO journal_lines (id,company_id,journal_entry_id,line_number,ledger_account_id,debit_amount,credit_amount,memo) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)"
     ).bind(crypto.randomUUID(), companyId, entryId, index + 1, line.ledgerAccountId, line.debitAmount, line.creditAmount, line.memo)),
