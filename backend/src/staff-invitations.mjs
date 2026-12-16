@@ -1,6 +1,8 @@
-const INVITATION_ROLES = new Set([
+import { readJsonObject } from "./http-input.mjs";
 
 const readBody = (request, maxBytes = 8192) => readJsonObject(request, maxBytes);
+
+const INVITATION_ROLES = new Set([
   "ADMIN",
   "MANAGER",
   "CASHIER",
