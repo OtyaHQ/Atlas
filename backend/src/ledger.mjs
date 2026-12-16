@@ -127,7 +127,7 @@ export async function postJournalEntry(db, input) {
     return {
       ok: true,
       replay: false,
-      entry: { id: entryId, entryNumber, status: "POSTED", sourceType, sourceId, debitTotalUGX: debitTotal },
+      entry: { id: entryId, entryNumber, status: "POSTED", scope, branchId, sourceType, sourceId, debitTotalUGX: debitTotal },
     };
   } catch {
     // A concurrent duplicate is resolved by re-reading the idempotency record.
