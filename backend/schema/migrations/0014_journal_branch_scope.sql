@@ -98,4 +98,4 @@ END;
 
 -- Checksum covers the DDL/backfill above and excludes this migration-ledger insert.
 INSERT INTO opoint_schema_migrations (version, checksum_sha256, applied_at)
-VALUES ('0014_journal_branch_scope', '1e4af0732bc9ed4fbba1cc04fde2ea43812b6dbf50f1917614522d76d2aeea69', CURRENT_TIMESTAMP);
+VALUES ('0014_journal_branch_scope', 'e55addab512b9fc71136cde4025887d735fca51b5f81a9a8c247e07237301472', CURRENT_TIMESTAMP);
