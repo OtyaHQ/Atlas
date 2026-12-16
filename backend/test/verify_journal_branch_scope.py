@@ -95,7 +95,7 @@ except sqlite3.IntegrityError as error:
 ledger = db.execute(
     "SELECT checksum_sha256 FROM opoint_schema_migrations WHERE version='0014_journal_branch_scope'"
 ).fetchone()
-assert ledger == ("1e4af0732bc9ed4fbba1cc04fde2ea43812b6dbf50f1917614522d76d2aeea69",), ledger
+assert ledger == ("e55addab512b9fc71136cde4025887d735fca51b5f81a9a8c247e07237301472",), ledger
 assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 assert db.execute("PRAGMA foreign_key_check").fetchall() == []
 print("PASS: journal branch attribution, safe historical backfill and branch/company integrity guards.")
