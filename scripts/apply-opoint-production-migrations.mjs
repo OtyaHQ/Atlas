@@ -25,7 +25,7 @@ export const EXPECTED_MIGRATIONS = Object.freeze([
   ["0012_branch_operations_metadata", "7c1d7f871332ed5640a3434f3a1f8d850f27a82d12035943c02b033d92bcea60"],
   ["0013_company_governance_compliance", "edc0866e5e7db5c455a48b9572cfd37c72e03f97c0d731f5672f8ab371489687"],
   ["0014_journal_branch_scope", "e55addab512b9fc71136cde4025887d735fca51b5f81a9a8c247e07237301472"],
-  ["0015_reconciliation_null_provider_scope", "3b9ce32810d506c15a2198069a279f05a65c66165559a1838bf4c2ce61b281d9"],
+  ["0015_reconciliation_null_provider_scope", "e26738095a686326cbfc5d4d2128d54cdbdc833dc81567b7ee23377afabd3472"],
 ]);
 
 function fail(message) {
