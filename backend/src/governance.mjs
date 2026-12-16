@@ -1,3 +1,5 @@
+import { readJsonObject as readBody } from "./http-input.mjs";
+
 const READ_ROLES = new Set(["OWNER", "ADMIN", "ACCOUNTANT", "AUDITOR"]);
 const WRITE_ROLES = new Set(["OWNER", "ADMIN"]);
 const FILE_ROLES = new Set(["OWNER", "ADMIN", "ACCOUNTANT"]);
