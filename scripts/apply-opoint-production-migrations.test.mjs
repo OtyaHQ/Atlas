@@ -33,7 +33,9 @@ test("rejects unexpected extra migration rows", () => {
 test("forward migration source files match their reviewed embedded SHA-256 checksums", () => {
   assert.equal(verifyMigrationSourceChecksum("0012_branch_operations_metadata"), true);
   assert.equal(verifyMigrationSourceChecksum("0013_company_governance_compliance"), true);
-  assert.equal(verifyMigrationSourceChecksum("0014_journal_branch_scope"), true);\n  assert.equal(verifyMigrationSourceChecksum("0015_reconciliation_null_provider_scope"), true);\n  assert.ok(readFileSync("backend/schema/migrations/0015_reconciliation_null_provider_scope.sql", "utf8").includes("WHERE provider_code IS NULL"));
+  assert.equal(verifyMigrationSourceChecksum("0014_journal_branch_scope"), true);
+  assert.equal(verifyMigrationSourceChecksum("0015_reconciliation_null_provider_scope"), true);
+  assert.ok(readFileSync("backend/schema/migrations/0015_reconciliation_null_provider_scope.sql", "utf8").includes("WHERE provider_code IS NULL"));
   const migration = readFileSync("backend/schema/migrations/0014_journal_branch_scope.sql", "utf8");
   assert.ok(migration.includes("journal_entry_branch_delete_guard"));
 });
