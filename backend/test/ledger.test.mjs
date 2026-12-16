@@ -45,7 +45,7 @@ test("requires two to one hundred lines and account references", () => {
   ]).error, "ledger_account_required");
 });
 
-function mockDb({ prior = null, accounts = ["cash", "sales"], sourceConflict = null } = {}) {
+function mockDb({ prior = null, accounts = ["cash", "sales"], sourceConflict = null, branch = { id: "branch-1" } } = {}) {
   const calls = [];
   const db = {
     calls,
@@ -55,6 +55,7 @@ function mockDb({ prior = null, accounts = ["cash", "sales"], sourceConflict = n
         args: [],
         bind(...args) { this.args = args; return this; },
         async first() {
+          if (sql.includes("FROM branches")) return branch;
           if (sql.includes("idempotency_key")) return prior;
           if (sql.includes("source_type") && sql.includes("source_id")) return sourceConflict;
           return null;
@@ -74,7 +75,7 @@ function mockDb({ prior = null, accounts = ["cash", "sales"], sourceConflict = n
 test("posting primitive writes header, lines and posted transition in one D1 batch", async () => {
   const db = mockDb();
   const result = await postJournalEntry(db, {
-    companyId: "company-1", actorId: "owner-1", sourceType: "SALE",
+    companyId: "company-1", branchId: "branch-1", actorId: "owner-1", sourceType: "SALE",
     sourceId: "sale-1", idempotencyKey: "sale-1-posting-0001",
     description: "Sale receipt", lines: [
       { ledgerAccountId: "cash", debitAmount: 125000 },
@@ -85,7 +86,8 @@ test("posting primitive writes header, lines and posted transition in one D1 bat
   assert.equal(result.entry.status, "POSTED");
   assert.equal(db.calls.length, 1);
   assert.equal(db.calls[0].length, 4);
-  assert.match(db.calls[0][0].sql, /INSERT INTO journal_entries/);
+  assert.match(db.calls[0][0].sql, /INSERT INTO journal_entries.*branch_id/);
+  assert.equal(db.calls[0][0].args[2], "branch-1");
   assert.match(db.calls[0][1].sql, /INSERT INTO journal_lines/);
   assert.match(db.calls[0][3].sql, /UPDATE journal_entries SET status='POSTED'/);
 });
@@ -119,5 +121,19 @@ test("posting primitive refuses accounts outside the company or inactive account
     ],
   });
   assert.equal(result.error, "journal_contains_unknown_or_inactive_account");
+  assert.equal(db.calls.length, 0);
+});
+
+test("posting primitive rejects a branch that is not active in the company", async () => {
+  const db = mockDb({ branch: null });
+  const result = await postJournalEntry(db, {
+    companyId: "company-1", branchId: "branch-missing", actorId: "owner-1", sourceType: "SALE",
+    sourceId: "sale-2", idempotencyKey: "sale-2-posting-0001",
+    description: "Sale receipt", lines: [
+      { ledgerAccountId: "cash", debitAmount: 1000 },
+      { ledgerAccountId: "sales", creditAmount: 1000 },
+    ],
+  });
+  assert.equal(result.error, "journal_branch_not_active_company_branch");
   assert.equal(db.calls.length, 0);
 });
