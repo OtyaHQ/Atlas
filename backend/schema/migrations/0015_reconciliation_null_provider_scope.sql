@@ -7,4 +7,4 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_reconciliation_company_branch_type_date_wi
 
 -- Checksum covers the DDL above and excludes this migration-ledger insert.
 INSERT INTO opoint_schema_migrations (version, checksum_sha256, applied_at)
-VALUES ('0015_reconciliation_null_provider_scope', '3b9ce32810d506c15a2198069a279f05a65c66165559a1838bf4c2ce61b281d9', CURRENT_TIMESTAMP);
+VALUES ('0015_reconciliation_null_provider_scope', 'e26738095a686326cbfc5d4d2128d54cdbdc833dc81567b7ee23377afabd3472', CURRENT_TIMESTAMP);
