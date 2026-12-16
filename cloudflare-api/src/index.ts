@@ -173,7 +173,7 @@ async function parseBody(request: Request): Promise<Record<string, unknown> | Re
   // streamed/chunked requests, so enforce the cap against bytes actually read.
   const contentLength = request.headers.get("content-length");
   if (contentLength !== null) {
-    if (!/^\\d+$/.test(contentLength)) return json({ error: "invalid_content_length" }, 400);
+    if (!/^[0-9]+$/.test(contentLength)) return json({ error: "invalid_content_length" }, 400);
     if (Number(contentLength) > MAX_JSON_BODY_BYTES) return json({ error: "request_too_large" }, 413);
   }
   if (!request.body) return json({ error: "invalid_json" }, 400);
