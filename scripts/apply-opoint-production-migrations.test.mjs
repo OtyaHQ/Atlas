@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { EXPECTED_MIGRATIONS, validateMigrationLedger, verifyMigrationSourceChecksum } from "./apply-opoint-production-migrations.mjs";
 
 const rowsFor = count => EXPECTED_MIGRATIONS.slice(0, count).map(([version, checksum_sha256]) => ({ version, checksum_sha256 }));
