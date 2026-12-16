@@ -51,6 +51,16 @@ export async function postJournalEntry(db, input) {
   const idempotencyKey = cleanText(input?.idempotencyKey, 128);
   const description = cleanText(input?.description, 240);
   const branchId = input?.branchId == null ? null : cleanText(input.branchId, 80);
+  const scope = cleanText(input?.scope, 16).toUpperCase();
+  if (scope !== "BRANCH" && scope !== "COMPANY") {
+    return { ok: false, status: 400, error: "journal_scope_required" };
+  }
+  if (scope === "BRANCH" && !branchId) {
+    return { ok: false, status: 400, error: "journal_branch_required" };
+  }
+  if (scope === "COMPANY" && branchId) {
+    return { ok: false, status: 400, error: "company_journal_cannot_have_branch" };
+  }
   if (input?.branchId != null && (!branchId || !/^[A-Za-z0-9._:-]{1,80}$/.test(branchId))) {
     return { ok: false, status: 400, error: "journal_branch_id_invalid" };
   }
