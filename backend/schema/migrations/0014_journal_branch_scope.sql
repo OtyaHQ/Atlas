@@ -84,6 +84,18 @@ BEGIN
   SELECT RAISE(ABORT, 'JOURNAL_BRANCH_HISTORY_RESTRICTED');
 END;
 
+CREATE TRIGGER IF NOT EXISTS journal_entry_branch_identity_update_guard
+BEFORE UPDATE OF id, company_id ON branches
+WHEN (NEW.id <> OLD.id OR NEW.company_id <> OLD.company_id)
+ AND EXISTS (
+   SELECT 1 FROM journal_entries e
+    WHERE e.company_id = OLD.company_id
+      AND e.branch_id = OLD.id
+ )
+BEGIN
+  SELECT RAISE(ABORT, 'JOURNAL_BRANCH_HISTORY_RESTRICTED');
+END;
+
 -- Checksum covers the DDL/backfill above and excludes this migration-ledger insert.
 INSERT INTO opoint_schema_migrations (version, checksum_sha256, applied_at)
-VALUES ('0014_journal_branch_scope', '0abbf2b7da7ecee8ce6ae888d2df807d124e6161d48e731685650219b2218bd6', CURRENT_TIMESTAMP);
+VALUES ('0014_journal_branch_scope', '1e4af0732bc9ed4fbba1cc04fde2ea43812b6dbf50f1917614522d76d2aeea69', CURRENT_TIMESTAMP);
