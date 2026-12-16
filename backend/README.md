@@ -12,7 +12,7 @@ The private company-operations backend for **Opoint**. It owns retail, inventory
 | Shared identity | Otya ID through the production `oid` service binding |
 | Source repository | `OtyaHQ/OPoint` |
 
-The production database `opoint-prod-db` has the ten current forward migrations, including provider-float integrity guards. Company, branch, staff, stock, sale, journal, payment-intent and agency-operation records remain empty until the real owner completes onboarding and enters genuine business information. No sample company, fake staff, imaginary float, sales or provider transactions are inserted.
+The source schema has a reviewed forward-migration chain through `0013_company_governance_compliance.sql`. This branch adds `0014_journal_branch_scope.sql`; it is not applied by source deployment and must pass the approved backup, isolated-staging and explicit production-migration process. The live production migration ledger must be read back before reporting a migration as applied. No sample company, fake staff, imaginary float, sales or provider transactions are inserted.
 
 ## Implemented capabilities
 
@@ -56,7 +56,7 @@ The private backend also provides an owner/admin-scoped company legal profile, c
 
 Routes are available under `/v1/governance/`: `summary`, `legal-profile`, `documents`, `obligation-templates`, `obligations`, and obligation event history. All data remains company-scoped and uses the authenticated OID identity plus the active Opoint membership.
 
-The migration is forward-only: `0013_company_governance_compliance.sql`. It must be backed up, reviewed and applied through the approved Opoint staging/production migration process; code deployment alone does not apply it.
+The forward-only migration `0013_company_governance_compliance.sql` adds governance controls. The proposed `0014_journal_branch_scope.sql` adds optional journal branch attribution, backfills only retail-sale and opening-stock entries with unambiguous source records, and enforces same-company branch ownership. Both require a verified backup, isolated staging rehearsal and explicit production migration authorization; code deployment alone does not apply them.
 
 ## Employee lifecycle and HR controls
 
@@ -74,8 +74,8 @@ Employment, leave, termination, assignment and document changes are recorded in 
 
 The Owner, Admin, Accountant and Auditor roles can use read-only finance endpoints under `/v1/finance/`. The `overview` endpoint aggregates the existing company ledger, expense, supplier, purchase-order, cash-session, reconciliation, payment-intent, commission and sales records. The `records` endpoint provides bounded lists of individual expense, purchase, reconciliation, journal, payment, cash-session or supplier records.
 
-- Finance data is company-scoped and optionally branch-filtered after validating the branch is active.
+- Finance data is company-scoped; branch filters apply to branch-attributed operational and journal records after validating the branch is active. Company-level/unassigned journal entries are excluded from a branch view and counted in its scope metadata. Supplier directory records remain company-wide.
 - Payment reference values are not returned by finance record lists; only a flag states whether provider/external references exist.
-- Posted journal balances are displayed from the existing journal-entry balance view; this module does not create or alter journal entries.
+- Posted journal balances are displayed from the existing journal-entry balance view. The journal stores optional branch attribution; unresolved company-level entries are never assigned to a branch by inference. The finance module does not create or alter journal entries.
 - This is reporting and oversight, not a substitute for double-entry source records, bank statements, formal monthly close, tax returns or professional accounting review.
 - The API is read-only. Expense, purchase, payment and reconciliation mutations remain governed by their existing operational services.
