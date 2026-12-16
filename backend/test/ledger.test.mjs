@@ -72,10 +72,38 @@ function mockDb({ prior = null, accounts = ["cash", "sales"], sourceConflict = n
   return db;
 }
 
+test("posting primitive rejects an implicit journal scope", async () => {
+  const db = mockDb();
+  const result = await postJournalEntry(db, {
+    companyId: "company-1", actorId: "owner-1", sourceType: "SALE",
+    sourceId: "sale-implicit-scope", idempotencyKey: "sale-implicit-scope-0001",
+    description: "Sale receipt", lines: [
+      { ledgerAccountId: "cash", debitAmount: 1000 },
+      { ledgerAccountId: "sales", creditAmount: 1000 },
+    ],
+  });
+  assert.equal(result.error, "journal_scope_required");
+  assert.equal(db.calls.length, 0);
+});
+
+test("posting primitive explicitly records a company-level journal without a branch", async () => {
+  const db = mockDb();
+  const result = await postJournalEntry(db, {
+    companyId: "company-1", scope: "COMPANY", actorId: "owner-1", sourceType: "MANUAL",
+    sourceId: "manual-company-adjustment", idempotencyKey: "manual-company-0001",
+    description: "Company-wide adjustment", lines: [
+      { ledgerAccountId: "cash", debitAmount: 1000 },
+      { ledgerAccountId: "sales", creditAmount: 1000 },
+    ],
+  });
+  assert.equal(result.ok, true);
+  assert.equal(db.calls[0][0].args[2], null);
+});
+
 test("posting primitive writes header, lines and posted transition in one D1 batch", async () => {
   const db = mockDb();
   const result = await postJournalEntry(db, {
-    companyId: "company-1", branchId: "branch-1", actorId: "owner-1", sourceType: "SALE",
+    companyId: "company-1", scope: "BRANCH", branchId: "branch-1", actorId: "owner-1", sourceType: "SALE",
     sourceId: "sale-1", idempotencyKey: "sale-1-posting-0001",
     description: "Sale receipt", lines: [
       { ledgerAccountId: "cash", debitAmount: 125000 },
@@ -98,7 +126,7 @@ test("posting primitive safely replays the same idempotent source", async () => 
     source_type: "SALE", source_id: "sale-1",
   } });
   const result = await postJournalEntry(db, {
-    companyId: "company-1", actorId: "owner-1", sourceType: "SALE",
+    companyId: "company-1", scope: "COMPANY", actorId: "owner-1", sourceType: "SALE",
     sourceId: "sale-1", idempotencyKey: "sale-1-posting-0001",
     description: "Sale receipt", lines: [
       { ledgerAccountId: "cash", debitAmount: 125000 },
@@ -113,7 +141,7 @@ test("posting primitive safely replays the same idempotent source", async () => 
 test("posting primitive refuses accounts outside the company or inactive accounts", async () => {
   const db = mockDb({ accounts: ["cash"] });
   const result = await postJournalEntry(db, {
-    companyId: "company-1", actorId: "owner-1", sourceType: "SALE",
+    companyId: "company-1", scope: "BRANCH", branchId: "branch-1", actorId: "owner-1", sourceType: "SALE",
     sourceId: "sale-1", idempotencyKey: "sale-1-posting-0001",
     description: "Sale receipt", lines: [
       { ledgerAccountId: "cash", debitAmount: 125000 },
