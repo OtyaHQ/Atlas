@@ -111,22 +111,6 @@ function safeUrl(value) {
   }
 }
 
-async function readBody(request, maxBytes = 16_384) {
-  const declared = request.headers.get("content-length");
-  if (declared && /^\d+$/.test(declared) && Number(declared) > maxBytes) {
-    return { error: "request_too_large", status: 413 };
-  }
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > maxBytes) return { error: "request_too_large", status: 413 };
-  try {
-    const body = JSON.parse(raw);
-    if (!body || typeof body !== "object" || Array.isArray(body)) return { error: "invalid_json_object", status: 400 };
-    return { value: body };
-  } catch {
-    return { error: "invalid_json", status: 400 };
-  }
-}
-
 function roleAllowed(membership, roles) {
   return roles.has(membership?.role_key);
 }
