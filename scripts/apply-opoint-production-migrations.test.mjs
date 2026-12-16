@@ -9,7 +9,7 @@ test("accepts the observed production prefix through migration 0011", () => {
 });
 
 test("accepts the complete reviewed migration chain", () => {
-  assert.equal(validateMigrationLedger(rowsFor(13)), 13);
+  assert.equal(validateMigrationLedger(rowsFor(14)), 14);
 });
 
 test("rejects missing historical migrations before executing forward SQL", () => {
@@ -24,7 +24,7 @@ test("rejects an altered checksum or out-of-order migration row", () => {
 });
 
 test("rejects unexpected extra migration rows", () => {
-  const rows = rowsFor(13);
+  const rows = rowsFor(14);
   rows.push({ version: "0014_unreviewed", checksum_sha256: "a".repeat(64) });
   assert.throws(() => validateMigrationLedger(rows), /beyond the reviewed Opoint migration chain/);
 });
@@ -32,4 +32,5 @@ test("rejects unexpected extra migration rows", () => {
 test("forward migration source files match their reviewed embedded SHA-256 checksums", () => {
   assert.equal(verifyMigrationSourceChecksum("0012_branch_operations_metadata"), true);
   assert.equal(verifyMigrationSourceChecksum("0013_company_governance_compliance"), true);
+  assert.equal(verifyMigrationSourceChecksum("0014_journal_branch_scope"), true);
 });
