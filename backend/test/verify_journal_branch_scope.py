@@ -63,6 +63,7 @@ assert {
     "journal_entry_branch_company_insert",
     "journal_entry_branch_company_update",
     "journal_entry_branch_delete_guard",
+    "journal_entry_branch_identity_update_guard",
 } <= triggers
 
 # A journal may be explicitly company-level, but a supplied branch must belong
@@ -84,10 +85,17 @@ try:
 except sqlite3.IntegrityError as error:
     assert "JOURNAL_BRANCH_HISTORY_RESTRICTED" in str(error)
 
+# A branch id cannot be renamed while it is referenced by a journal entry.
+try:
+    db.execute("UPDATE branches SET id='br-1-renamed' WHERE id='br-1'")
+    raise AssertionError("A branch referenced by journal history must retain its identity")
+except sqlite3.IntegrityError as error:
+    assert "JOURNAL_BRANCH_HISTORY_RESTRICTED" in str(error)
+
 ledger = db.execute(
     "SELECT checksum_sha256 FROM opoint_schema_migrations WHERE version='0014_journal_branch_scope'"
 ).fetchone()
-assert ledger == ("0abbf2b7da7ecee8ce6ae888d2df807d124e6161d48e731685650219b2218bd6",), ledger
+assert ledger == ("1e4af0732bc9ed4fbba1cc04fde2ea43812b6dbf50f1917614522d76d2aeea69",), ledger
 assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 assert db.execute("PRAGMA foreign_key_check").fetchall() == []
 print("PASS: journal branch attribution, safe historical backfill and branch/company integrity guards.")
