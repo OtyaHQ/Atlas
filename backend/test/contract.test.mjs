@@ -30,7 +30,8 @@ test("Opoint readiness contract includes ledger guards and required product tabl
   assert.ok(REQUIRED_GUARDS.includes("journal_entry_branch_company_insert"));
   assert.ok(REQUIRED_GUARDS.includes("journal_entry_branch_company_update"));
   assert.ok(REQUIRED_GUARDS.includes("journal_entry_branch_delete_guard"));
-  assert.ok(REQUIRED_GUARDS.includes("journal_entry_branch_identity_update_guard"));\n  assert.ok(REQUIRED_INDEXES.includes("idx_reconciliation_company_branch_type_date_without_provider"));
+  assert.ok(REQUIRED_GUARDS.includes("journal_entry_branch_identity_update_guard"));
+  assert.ok(REQUIRED_INDEXES.includes("idx_reconciliation_company_branch_type_date_without_provider"));
 });
 
 test("protected endpoints reject missing bearer tokens before data access", async () => {
@@ -58,7 +59,8 @@ test("readiness checks include the operational tables exposed by the API", () =>
 
 test("production Worker manifest keeps Cloudflare Issues enabled across deploys", () => {
   const config = readFileSync(new URL("../../wrangler.toml", import.meta.url), "utf8");
-  assert.ok(config.includes("[observability.issues]\nenabled = true"));
+  assert.ok(config.includes("[observability.issues]
+enabled = true"));
 });
 
 test("company bootstrap requires the configured OID founder identity and an idempotency fingerprint", () => {
