@@ -18,7 +18,7 @@ This branch adds an internal journal validator and D1 posting primitive with uni
 
 ## Branch reporting boundary
 
-Migration `0014_journal_branch_scope.sql` adds `journal_entries.branch_id`, same-company insert/update guards and an indexed branch lookup. It backfills only source types with an exact branch relationship in the current schema: `RETAIL_SALE` through `sales.branch_id` and `OPENING_STOCK` through `stock_movements` and `inventory_locations`. Corporate/unmapped entries remain NULL. Retail sale and opening-stock journal writes now persist the source branch. Future journal source types must add a verified branch resolver before they are included in branch-level financial statements.
+Migration `0014_journal_branch_scope.sql` adds `journal_entries.branch_id`, same-company insert/update guards, a branch-delete guard that preserves journal history, and an indexed branch lookup. It backfills only source types with an exact branch relationship in the current schema: `RETAIL_SALE` through `sales.branch_id` and `OPENING_STOCK` through `stock_movements` and `inventory_locations`. Corporate/unmapped entries remain NULL. Retail sale and opening-stock journal writes now persist the source branch. Future journal source types must add a verified branch resolver before they are included in branch-level financial statements.
 
 ## Remaining integration work
 
