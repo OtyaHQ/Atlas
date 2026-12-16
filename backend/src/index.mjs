@@ -40,7 +40,7 @@ const REQUIRED_TABLES = [
 ];
 const REQUIRED_GUARDS = [
   "companies_single_company_guard", "branches_one_active_primary_per_company", "branch_primary_status_guard",
-  "journal_entry_branch_company_insert", "journal_entry_branch_company_update", "journal_entry_branch_delete_guard",
+  "journal_entry_branch_company_insert", "journal_entry_branch_company_update", "journal_entry_branch_delete_guard", "journal_entry_branch_identity_update_guard",
   "trg_journal_post_balance_guard",
   "trg_journal_entry_update_posted_guard",
   "trg_journal_entry_delete_posted_guard",
