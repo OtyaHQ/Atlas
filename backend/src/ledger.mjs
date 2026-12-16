@@ -59,26 +59,31 @@ export async function postJournalEntry(db, input) {
     return { ok: false, status: 400, error: "journal_metadata_or_idempotency_key_invalid" };
   }
 
-  if (branchId) {
-    const branch = await db.prepare(
-      "SELECT id FROM branches WHERE company_id=?1 AND id=?2 AND status='ACTIVE' LIMIT 1"
-    ).bind(companyId, branchId).first();
-    if (!branch) return { ok: false, status: 400, error: "journal_branch_not_active_company_branch" };
-  }
-
   const validated = validateJournalLines(input.lines);
   if (!validated.ok) return { ok: false, status: 400, error: validated.error };
   const { lines, debitTotal } = validated.value;
 
   const prior = await db.prepare(
-    "SELECT id,entry_number,status,source_type,source_id FROM journal_entries WHERE company_id=?1 AND idempotency_key=?2 LIMIT 1"
+    "SELECT id,entry_number,status,source_type,source_id,branch_id FROM journal_entries WHERE company_id=?1 AND idempotency_key=?2 LIMIT 1"
   ).bind(companyId, idempotencyKey).first();
   if (prior) {
     if (prior.source_type !== sourceType || prior.source_id !== sourceId) {
       return { ok: false, status: 409, error: "idempotency_key_reused_for_another_source" };
     }
+    if ((prior.branch_id ?? null) !== branchId) {
+      return { ok: false, status: 409, error: "idempotency_key_reused_for_another_branch" };
+    }
     if (prior.status === "POSTED") return { ok: true, replay: true, entry: prior };
     return { ok: false, status: 409, error: "journal_idempotency_record_not_posted" };
+  }
+
+  // Check branch status after replay detection. A valid replay remains
+  // idempotent even if the branch has since been closed or suspended.
+  if (branchId) {
+    const branch = await db.prepare(
+      "SELECT id FROM branches WHERE company_id=?1 AND id=?2 AND status='ACTIVE' LIMIT 1"
+    ).bind(companyId, branchId).first();
+    if (!branch) return { ok: false, status: 400, error: "journal_branch_not_active_company_branch" };
   }
 
   const accountIds = [...new Set(lines.map(line => line.ledgerAccountId))];
@@ -119,7 +124,7 @@ export async function postJournalEntry(db, input) {
     const duplicate = await db.prepare(
       "SELECT id,entry_number,status,source_type,source_id FROM journal_entries WHERE company_id=?1 AND idempotency_key=?2 LIMIT 1"
     ).bind(companyId, idempotencyKey).first();
-    if (duplicate?.status === "POSTED" && duplicate.source_type === sourceType && duplicate.source_id === sourceId) {
+    if (duplicate?.status === "POSTED" && duplicate.source_type === sourceType && duplicate.source_id === sourceId && (duplicate.branch_id ?? null) === branchId) {
       return { ok: true, replay: true, entry: duplicate };
     }
     const sourceConflict = await db.prepare(
