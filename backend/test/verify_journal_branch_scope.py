@@ -62,6 +62,7 @@ triggers = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE t
 assert {
     "journal_entry_branch_company_insert",
     "journal_entry_branch_company_update",
+    "journal_entry_branch_delete_guard",
 } <= triggers
 
 # A journal may be explicitly company-level, but a supplied branch must belong
@@ -76,10 +77,17 @@ try:
 except sqlite3.IntegrityError as error:
     assert "JOURNAL_BRANCH_COMPANY_MISMATCH" in str(error)
 
+# A branch with historical journal entries cannot be physically deleted.
+try:
+    db.execute("DELETE FROM branches WHERE id='br-1'")
+    raise AssertionError("A branch referenced by journal history must be retained")
+except sqlite3.IntegrityError as error:
+    assert "JOURNAL_BRANCH_HISTORY_RESTRICTED" in str(error)
+
 ledger = db.execute(
     "SELECT checksum_sha256 FROM opoint_schema_migrations WHERE version='0014_journal_branch_scope'"
 ).fetchone()
-assert ledger == ("6aa99d864274941f0555608644b623f56897162503e197d47ce388f9175bc8c9",), ledger
+assert ledger == ("0abbf2b7da7ecee8ce6ae888d2df807d124e6161d48e731685650219b2218bd6",), ledger
 assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 assert db.execute("PRAGMA foreign_key_check").fetchall() == []
 print("PASS: journal branch attribution, safe historical backfill and branch/company integrity guards.")
