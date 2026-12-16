@@ -250,7 +250,12 @@ void main() {
       await tester.tap(find.text('Settings').first);
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField).first, '+256700123456');
+      await tester.enterText(
+        find.byWidgetPredicate(
+          (widget) => widget is TextField && widget.decoration.hintText == '+256700123456',
+        ),
+        '+256700123456',
+      );
       await tester.tap(find.text('Send verification code'));
       await tester.pumpAndSettle();
 
