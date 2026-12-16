@@ -27,6 +27,8 @@ test("Opoint readiness contract includes ledger guards and required product tabl
   assert.ok(REQUIRED_TABLES.includes("companies"));
   assert.ok(REQUIRED_TABLES.includes("payment_intents"));
   assert.ok(REQUIRED_GUARDS.includes("trg_journal_post_balance_guard"));
+  assert.ok(REQUIRED_GUARDS.includes("journal_entry_branch_company_insert"));
+  assert.ok(REQUIRED_GUARDS.includes("journal_entry_branch_company_update"));
 });
 
 test("protected endpoints reject missing bearer tokens before data access", async () => {
