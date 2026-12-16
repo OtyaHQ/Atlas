@@ -662,9 +662,14 @@ class _OpointPhoneVerificationCardState
       if (!mounted) return;
       setState(() {
         _codeRequested = status != 'already_verified';
-        _notice = status == 'already_verified'
-            ? 'This phone number is already verified for your Opoint account.'
-            : 'A verification message was accepted for delivery. Enter the code when it arrives.';
+        _notice = switch (status) {
+          'already_verified' =>
+            'This phone number is already verified for your Opoint account.',
+          'unknown' =>
+            'We could not confirm whether a verification message was sent. Check your phone before requesting another code.',
+          _ =>
+            'Your verification message was accepted for delivery. Enter the code when it arrives.',
+        };
       });
     } on OpointAuthException catch (error) {
       if (!mounted) return;
