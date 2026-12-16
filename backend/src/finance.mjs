@@ -174,7 +174,7 @@ export async function handleFinanceRoutes(request, env, identity, membership, ur
           "SELECT id,supplier_ref,display_name,status,created_at,updated_at FROM suppliers WHERE company_id=?1 ORDER BY display_name LIMIT 100",
         ).bind(companyId).all();
       }
-      let scope = { level: branchId ? "BRANCH" : "COMPANY", branchId, branchFilterApplied: true };
+      let scope = { level: branchId ? "BRANCH" : "COMPANY", branchId, branchFilterApplied: Boolean(branchId) };
       if (kind === "suppliers") {
         scope = { level: "COMPANY", branchId: null, branchFilterApplied: false };
       } else if (kind === "journals" && branchId) {
