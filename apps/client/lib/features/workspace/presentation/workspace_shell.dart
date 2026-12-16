@@ -744,7 +744,7 @@ class _OpointPhoneVerificationCardState
             ),
             const SizedBox(height: 8),
             Text(
-              'For Opoint company operations only. This does not enable phone sign-in or password recovery.',
+              'For Opoint company operations only. This does not enable phone sign-in or password recovery. Codes expire after 10 minutes; only the newest code works. Never share a code with anyone.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colors.onSurfaceVariant,
                 height: 1.5,
