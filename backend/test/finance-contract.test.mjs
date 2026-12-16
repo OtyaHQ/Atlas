@@ -20,6 +20,7 @@ test("finance overview aggregates existing source records without creating paral
   assert.ok(source.includes("COALESCE(pi.branch_id,ao.branch_id)=?2"));
   assert.ok(source.includes("companyLevelEntriesExcluded"));
   assert.ok(source.includes("scope: \"COMPANY\""));
+  assert.ok(source.includes("branchFilterApplied: Boolean(branchId)"));
   assert.ok(source.includes("postedDebitsUGX"));
   assert.ok(source.includes("postedCreditsUGX"));
   assert.ok(source.includes("unbalancedPosted"));
