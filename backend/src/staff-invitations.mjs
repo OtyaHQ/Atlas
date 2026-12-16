@@ -1,4 +1,6 @@
 const INVITATION_ROLES = new Set([
+
+const readBody = (request, maxBytes = 8192) => readJsonObject(request, maxBytes);
   "ADMIN",
   "MANAGER",
   "CASHIER",
