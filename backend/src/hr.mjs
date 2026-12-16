@@ -1,3 +1,5 @@
+import { readJsonObject as readBody } from "./http-input.mjs";
+
 const HR_ROLES = new Set(["OWNER", "ADMIN"]);
 const EMPLOYMENT_TYPES = new Set(["PERMANENT", "FIXED_TERM", "CASUAL", "CONTRACTOR", "INTERN"]);
 const EMPLOYMENT_STATUSES = new Set(["PREBOARDING", "ACTIVE", "ON_LEAVE", "SUSPENDED", "TERMINATED"]);
