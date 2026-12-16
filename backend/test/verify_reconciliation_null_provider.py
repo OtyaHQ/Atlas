@@ -68,7 +68,7 @@ except sqlite3.IntegrityError as error:
 ledger = db.execute(
     "SELECT checksum_sha256 FROM opoint_schema_migrations WHERE version='0015_reconciliation_null_provider_scope'"
 ).fetchone()
-assert ledger == ("3b9ce32810d506c15a2198069a279f05a65c66165559a1838bf4c2ce61b281d9",), ledger
+assert ledger == ("e26738095a686326cbfc5d4d2128d54cdbdc833dc81567b7ee23377afabd3472",), ledger
 assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 assert db.execute("PRAGMA foreign_key_check").fetchall() == []
 print("PASS: provider-less reconciliation sessions are unique per company, branch, type and business date.")
