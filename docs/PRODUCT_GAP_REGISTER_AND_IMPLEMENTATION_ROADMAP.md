@@ -134,7 +134,7 @@ Finish staff onboarding, job positions, contracts and private documents, work-ar
 
 ### E. Business administration and reporting
 
-Add expense approvals, supplier bills, accounts payable, receivables/credit policy, bank accounts, budgets, cash flow, inventory valuation, P&L, balance sheet, trial balance, tax reports, branch/provider/till comparisons, audit exports and period-close controls. Maintain role-specific dashboards rather than showing all company financial data to every employee.
+Add expense approvals, supplier bills, accounts payable, receivables/credit policy, bank accounts, budgets, cash flow, inventory valuation, P&L, balance sheet, trial balance, tax reports, branch/provider/till comparisons, audit exports and period-close controls. Journal branch attribution is being introduced through migration 0014: only sale and opening-stock journals with exact source-to-branch links are backfilled; company-level or unmapped entries remain explicitly unassigned and are excluded from branch reports with a visible count. Map every future source type before certifying branch P&L or trial balance. Maintain role-specific dashboards rather than showing all company financial data to every employee.
 
 ### F. Mobile and offline operation
 
