@@ -692,7 +692,11 @@ class OidAuthRepository implements OpointSessionRepository {
       body: {'phone_number': normalizedPhone},
       acceptedStatuses: const {200, 202},
     );
-    return _stringOrNull(result['status']) ?? 'accepted';
+    return switch (_stringOrNull(result['status'])) {
+      'accepted' => 'accepted',
+      'already_verified' => 'already_verified',
+      _ => 'unknown',
+    };
   }
 
   @override

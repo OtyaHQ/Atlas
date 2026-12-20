@@ -16,6 +16,11 @@ test("finance overview aggregates existing source records without creating paral
   for (const table of ["business_expenses","purchase_orders","reconciliation_sessions","journal_entry_balances","payment_intents","cash_accounts","cash_sessions","suppliers","commission_entries","sales"]) {
     assert.ok(source.includes("FROM " + table), "missing source " + table);
   }
+  assert.ok(source.includes("e.branch_id=?2"));
+  assert.ok(source.includes("COALESCE(pi.branch_id,ao.branch_id)=?2"));
+  assert.ok(source.includes("companyLevelEntriesExcluded"));
+  assert.ok(source.includes("scope: \"COMPANY\""));
+  assert.ok(source.includes("branchFilterApplied: Boolean(branchId)"));
   assert.ok(source.includes("postedDebitsUGX"));
   assert.ok(source.includes("postedCreditsUGX"));
   assert.ok(source.includes("unbalancedPosted"));
@@ -23,7 +28,8 @@ test("finance overview aggregates existing source records without creating paral
 });
 
 test("finance records remain company-scoped and hide full payment references", () => {
-  assert.ok(source.includes("WHERE e.company_id=?1"));
+  assert.ok(source.includes("WHERE e.company_id=?1 AND (?2 IS NULL OR e.branch_id=?2)"));
+  assert.ok(source.includes("scope,requestId"));
   assert.ok(source.includes("WHERE p.company_id=?1"));
   assert.ok(source.includes("WHERE r.company_id=?1"));
   assert.ok(source.includes("CASE WHEN provider_reference IS NOT NULL"));

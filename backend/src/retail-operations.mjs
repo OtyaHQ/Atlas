@@ -467,8 +467,8 @@ async function recordOpeningStock(request, env, identity, membership, context) {
         "INSERT INTO stock_movements (id,company_id,product_id,location_id,movement_type,quantity_delta,quantity_after,unit_cost_amount,reference_type,reference_id,idempotency_key,actor_id,reason) VALUES (?1,?2,?3,?4,'OPENING',?5,?5,?6,'OPENING_STOCK',?1,?7,?8,?9)"
       ).bind(movementId, context.companyId, productId, location.id, quantity, unitCost, "OPENING:" + await sha256(key + "|" + productId), identity.userId, reason),
       env.DB.prepare(
-        "INSERT INTO journal_entries (id,company_id,entry_number,source_type,source_id,status,currency,description,idempotency_key,created_by) VALUES (?1,?2,?3,'OPENING_STOCK',?4,'DRAFT','UGX',?5,?6,?7)"
-      ).bind(journalId, context.companyId, journalNumber, movementId, "Opening stock: " + product.name, key + ":OPENING_JOURNAL", identity.userId),
+        "INSERT INTO journal_entries (id,company_id,branch_id,entry_number,source_type,source_id,status,currency,description,idempotency_key,created_by) VALUES (?1,?2,?3,?4,'OPENING_STOCK',?5,'DRAFT','UGX',?6,?7,?8)"
+      ).bind(journalId, context.companyId, context.scopedBranchId, journalNumber, movementId, "Opening stock: " + product.name, key + ":OPENING_JOURNAL", identity.userId),
       ...journalLines.value.lines.map((line, index) => env.DB.prepare(
         "INSERT INTO journal_lines (id,company_id,journal_entry_id,line_number,ledger_account_id,debit_amount,credit_amount,memo) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)"
       ).bind(crypto.randomUUID(), context.companyId, journalId, index + 1, line.ledgerAccountId, line.debitAmount, line.creditAmount, line.memo)),
@@ -633,8 +633,8 @@ async function createCashSale(request, env, identity, membership, context) {
       "INSERT INTO sale_payments (id,company_id,sale_id,payment_intent_id,allocated_amount) VALUES (?1,?2,?3,?4,?5)"
     ).bind(crypto.randomUUID(), context.companyId, saleId, paymentId, amounts.value.totalAmount),
     env.DB.prepare(
-      "INSERT INTO journal_entries (id,company_id,entry_number,source_type,source_id,status,currency,description,idempotency_key,created_by) VALUES (?1,?2,?3,'RETAIL_SALE',?4,'DRAFT','UGX',?5,?6,?7)"
-    ).bind(journalId, context.companyId, journalNumber, saleId, "Cash retail sale " + receiptNumber, key + ":JOURNAL", identity.userId),
+      "INSERT INTO journal_entries (id,company_id,branch_id,entry_number,source_type,source_id,status,currency,description,idempotency_key,created_by) VALUES (?1,?2,?3,?4,'RETAIL_SALE',?5,'DRAFT','UGX',?6,?7,?8)"
+    ).bind(journalId, context.companyId, context.scopedBranchId, journalNumber, saleId, "Cash retail sale " + receiptNumber, key + ":JOURNAL", identity.userId),
     ...validJournal.value.lines.map((line, index) => env.DB.prepare(
       "INSERT INTO journal_lines (id,company_id,journal_entry_id,line_number,ledger_account_id,debit_amount,credit_amount,memo) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)"
     ).bind(crypto.randomUUID(), context.companyId, journalId, index + 1, line.ledgerAccountId, line.debitAmount, line.creditAmount, line.memo)),

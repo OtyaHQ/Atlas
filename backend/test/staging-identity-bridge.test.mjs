@@ -53,3 +53,10 @@ test("staging denies unauthenticated identity requests without contacting OID", 
   assert.equal((await staging.fetch(new Request("https://stage/v1/me"), env)).status, 401);
   assert.equal(calls.length, 0);
 });
+
+test("Quickteller staging receiver is disabled by default and cannot call identity", async () => {
+  const { env, calls } = setup();
+  const response = await staging.fetch(new Request("https://stage/v1/webhooks/quickteller", { method:"POST" }), env);
+  assert.equal(response.status, 404);
+  assert.equal(calls.length, 0);
+});

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import worker, { isUGXAmount, normalizeCompanyName, normalizeSlug, maskPhone, maskEmail, parseProductInput, REQUIRED_TABLES, REQUIRED_GUARDS } from "../src/index.mjs";
+import worker, { isUGXAmount, normalizeCompanyName, normalizeSlug, maskPhone, maskEmail, parseProductInput, REQUIRED_TABLES, REQUIRED_GUARDS, REQUIRED_INDEXES } from "../src/index.mjs";
 
 test("company name and slug normalization are bounded and stable", () => {
   assert.equal(normalizeCompanyName("  Otya   Retail  "), "Otya Retail");
@@ -27,6 +27,11 @@ test("Opoint readiness contract includes ledger guards and required product tabl
   assert.ok(REQUIRED_TABLES.includes("companies"));
   assert.ok(REQUIRED_TABLES.includes("payment_intents"));
   assert.ok(REQUIRED_GUARDS.includes("trg_journal_post_balance_guard"));
+  assert.ok(REQUIRED_GUARDS.includes("journal_entry_branch_company_insert"));
+  assert.ok(REQUIRED_GUARDS.includes("journal_entry_branch_company_update"));
+  assert.ok(REQUIRED_GUARDS.includes("journal_entry_branch_delete_guard"));
+  assert.ok(REQUIRED_GUARDS.includes("journal_entry_branch_identity_update_guard"));
+  assert.ok(REQUIRED_INDEXES.includes("idx_reconciliation_company_branch_type_date_without_provider"));
 });
 
 test("protected endpoints reject missing bearer tokens before data access", async () => {

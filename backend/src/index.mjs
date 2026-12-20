@@ -39,8 +39,12 @@ const REQUIRED_TABLES = [
   "governance_documents", "company_legal_profiles", "company_legal_profile_events",
   "compliance_obligations", "compliance_obligation_events", "governance_document_events",
 ];
+const REQUIRED_INDEXES = [
+  "idx_reconciliation_company_branch_type_date_without_provider",
+];
 const REQUIRED_GUARDS = [
   "companies_single_company_guard", "branches_one_active_primary_per_company", "branch_primary_status_guard",
+  "journal_entry_branch_company_insert", "journal_entry_branch_company_update", "journal_entry_branch_delete_guard", "journal_entry_branch_identity_update_guard",
   "trg_journal_post_balance_guard",
   "trg_journal_entry_update_posted_guard",
   "trg_journal_entry_delete_posted_guard",
@@ -669,9 +673,10 @@ async function handle(request, env) {
       const migrationNames = new Set((migrations.results || []).map(row => row.version));
       const missingTables = REQUIRED_TABLES.filter(name => !names.has(name));
       const missingGuards = REQUIRED_GUARDS.filter(name => !names.has(name));
-      const requiredMigrations = ["0001_opoint_core", "0002_operational_hardening", "0003_financial_integrity_guards", "0004_staff_work_assignments", "0005_enterprise_automation", "0006_message_capture_and_receipts", "0007_provider_operator_access", "0008_staff_invitations", "0009_cash_session_lifecycle", "0010_provider_float_integrity", "0011_single_company_guard", "0012_branch_operations_metadata", "0013_company_governance_compliance"];
+      const missingIndexes = REQUIRED_INDEXES.filter(name => !names.has(name));
+      const requiredMigrations = ["0001_opoint_core", "0002_operational_hardening", "0003_financial_integrity_guards", "0004_staff_work_assignments", "0005_enterprise_automation", "0006_message_capture_and_receipts", "0007_provider_operator_access", "0008_staff_invitations", "0009_cash_session_lifecycle", "0010_provider_float_integrity", "0011_single_company_guard", "0012_branch_operations_metadata", "0013_company_governance_compliance", "0014_journal_branch_scope", "0015_reconciliation_null_provider_scope"];
       const missingMigrations = requiredMigrations.filter(name => !migrationNames.has(name));
-      const ready = missingTables.length === 0 && missingGuards.length === 0 && missingMigrations.length === 0;
+      const ready = missingTables.length === 0 && missingGuards.length === 0 && missingIndexes.length === 0 && missingMigrations.length === 0;
       return json({ service: "Opoint", status: ready ? "ready" : "schema_not_ready", schemaReady: ready, requestId }, ready ? 200 : 503, requestId);
     } catch {
       return json({ service: "Opoint", status: "database_unavailable", requestId }, 503, requestId);
@@ -1043,10 +1048,23 @@ async function handle(request, env) {
 
   if (request.method === "GET" && url.pathname === "/v1/ledger/entries") {
     if (!["OWNER","ADMIN","ACCOUNTANT","AUDITOR"].includes(membership.role_key)) return json({ error: "forbidden", requestId }, 403, requestId);
-    const rows = await env.DB.prepare(
-      "SELECT e.id,e.entry_number,e.source_type,e.source_id,e.status,e.currency,e.description,e.created_by,e.posted_by,e.created_at,e.posted_at,COALESCE(SUM(l.debit_amount),0) AS debit_total,COALESCE(SUM(l.credit_amount),0) AS credit_total FROM journal_entries e LEFT JOIN journal_lines l ON l.company_id=e.company_id AND l.journal_entry_id=e.id WHERE e.company_id=?1 GROUP BY e.id ORDER BY e.created_at DESC LIMIT 100"
-    ).bind(companyId).all();
-    return json({ data: rows.results || [], requestId }, 200, requestId);
+    const [rows, companyLevelEntries] = await Promise.all([
+      env.DB.prepare(
+        "SELECT e.id,e.branch_id,e.entry_number,e.source_type,e.source_id,e.status,e.currency,e.description,e.created_by,e.posted_by,e.created_at,e.posted_at,COALESCE(SUM(l.debit_amount),0) AS debit_total,COALESCE(SUM(l.credit_amount),0) AS credit_total FROM journal_entries e LEFT JOIN journal_lines l ON l.company_id=e.company_id AND l.journal_entry_id=e.id WHERE e.company_id=?1 AND (?2 IS NULL OR e.branch_id=?2) GROUP BY e.id ORDER BY e.created_at DESC LIMIT 100"
+      ).bind(companyId, scopedBranchId).all(),
+      env.DB.prepare(
+        "SELECT COUNT(*) AS total FROM journal_entries WHERE company_id=?1 AND branch_id IS NULL"
+      ).bind(companyId).first(),
+    ]);
+    return json({
+      data: rows.results || [],
+      scope: {
+        level: scopedBranchId ? "BRANCH" : "COMPANY",
+        branchId: scopedBranchId,
+        companyLevelEntriesExcluded: scopedBranchId ? Number(companyLevelEntries?.total || 0) : 0,
+      },
+      requestId,
+    }, 200, requestId);
   }
 
   if (request.method === "GET" && url.pathname === "/v1/payment-intents") {
@@ -1105,6 +1123,6 @@ const worker = {
   },
 };
 
-export { REQUIRED_TABLES, REQUIRED_GUARDS };
+export { REQUIRED_TABLES, REQUIRED_GUARDS, REQUIRED_INDEXES };
 
 export default worker;
