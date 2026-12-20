@@ -20,7 +20,7 @@ test("OtyaPoint staging API is private and can only be reached through service b
 test("OtyaPoint dashboard Worker has no public workers.dev or version preview URL", () => {
   assert.match(cloudflare, /workersDev:\s*false/);
   assert.match(cloudflare, /previewUrls:\s*false/);
-  assert.match(cloudflare, /worker:\s*"otya-id-staging"/);
+  assert.match(cloudflare, /worker:\s*"oid-staging"/);
   assert.match(cloudflare, /worker:\s*"opoint-api-staging"/);
   assert.doesNotMatch(cloudflare, /domains:\s*\[/);
 });
@@ -49,7 +49,7 @@ test("dashboard release is manual, identity-gated, uses Vinext, and remains priv
   assert.match(dashboardDeploy, /github\.ref == "refs\/heads\/main"/);
   assert.match(dashboardDeploy, /DEPLOY-STAGING/);
   assert.match(dashboardDeploy, /CLOUDFLARE_API_TOKEN_STAGING/);
-  assert.match(dashboardDeploy, /for worker in otya-id-staging opoint-api-staging; do/);
+  assert.match(dashboardDeploy, /for worker in oid-staging opoint-api-staging; do/);
   assert.match(dashboardDeploy, /workers\/scripts\/\$worker/);
   assert.match(dashboardDeploy, /workers\/scripts\/opoint-api-staging\/settings/);
   assert.match(dashboardDeploy, /npx @vinext\/cloudflare deploy --env staging --dry-run/);
