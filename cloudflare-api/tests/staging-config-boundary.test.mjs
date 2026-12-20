@@ -45,7 +45,7 @@ test("API release is gated, applies migrations, verifies private identity bindin
 
 test("dashboard release is manual, identity-gated, uses Vinext, and remains private", () => {
   assert.match(dashboardDeploy, /workflow_dispatch:/);
-  assert.match(dashboardDeploy, /github\.ref == "refs\/heads\/main"/);
+  assert.match(dashboardDeploy, /github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main'/);
   assert.match(dashboardDeploy, /DEPLOY-STAGING/);
   assert.match(dashboardDeploy, /CLOUDFLARE_API_TOKEN_STAGING/);
   assert.match(dashboardDeploy, /for worker in otya-id-staging opoint-api-staging; do/);
@@ -56,3 +56,4 @@ test("dashboard release is manual, identity-gated, uses Vinext, and remains priv
   assert.match(dashboardDeploy, /workers\/scripts\/opoint-dashboard-staging\/subdomain/);
   assert.doesNotMatch(dashboardDeploy, /wrangler deploy|petersmartlink/);
 });
+

@@ -39,3 +39,16 @@ test("production deployment keeps payment, provider and AI execution disabled in
   assert.ok(config.includes('PROVIDER_EXECUTION_ENABLED = "false"'));
   assert.ok(config.includes('AI_ENABLED = "false"'));
 });
+
+
+test("private staging dashboard deploy only runs on explicit workflow dispatch from main", () => {
+  const staging = readFileSync(new URL("../.github/workflows/deploy-opoint-dashboard-staging.yml", import.meta.url), "utf8");
+  assert.ok(staging.includes("workflow_dispatch:"));
+  assert.ok(staging.includes("github.event_name == 'workflow_dispatch'"));
+  assert.ok(staging.includes("github.ref == 'refs/heads/main'"));
+  assert.ok(staging.includes('CONFIRM: ${{ inputs.confirm }}'));
+  assert.ok(staging.includes('test "$CONFIRM" = "DEPLOY-STAGING"'));
+  assert.ok(staging.includes("otya-id-staging"));
+  assert.ok(staging.includes("opoint-api-staging"));
+  assert.ok(staging.includes('.result.enabled == false and .result.previews_enabled == false'));
+});
