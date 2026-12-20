@@ -25,6 +25,7 @@ export const EXPECTED_MIGRATIONS = Object.freeze([
   ["0012_branch_operations_metadata", "7c1d7f871332ed5640a3434f3a1f8d850f27a82d12035943c02b033d92bcea60"],
   ["0013_company_governance_compliance", "edc0866e5e7db5c455a48b9572cfd37c72e03f97c0d731f5672f8ab371489687"],
   ["0014_journal_branch_scope", "e55addab512b9fc71136cde4025887d735fca51b5f81a9a8c247e07237301472"],
+  ["0015_reconciliation_null_provider_scope", "e26738095a686326cbfc5d4d2128d54cdbdc833dc81567b7ee23377afabd3472"],
 ]);
 
 function fail(message) {
@@ -55,20 +56,24 @@ export function verifyMigrationSourceChecksum(version) {
     "0012_branch_operations_metadata",
     "0013_company_governance_compliance",
     "0014_journal_branch_scope",
+    "0015_reconciliation_null_provider_scope",
   ].includes(version)) {
-    fail("Only reviewed forward migration sources 0012 through 0014 can be checksum-verified here");
+    fail("Only reviewed forward migration sources 0012 through 0015 can be checksum-verified here");
   }
   const path = {
     "0012_branch_operations_metadata": "backend/schema/migrations/0012_branch_operations_metadata.sql",
     "0013_company_governance_compliance": "backend/schema/migrations/0013_company_governance_compliance.sql",
     "0014_journal_branch_scope": "backend/schema/migrations/0014_journal_branch_scope.sql",
+    "0015_reconciliation_null_provider_scope": "backend/schema/migrations/0015_reconciliation_null_provider_scope.sql",
   }[version];
   const sql = readFileSync(path, "utf8");
   const marker = version === "0012_branch_operations_metadata"
     ? "-- Checksum covers the DDL/backfill above and excludes this ledger insert."
     : version === "0013_company_governance_compliance"
       ? "-- Checksum covers the DDL above and excludes this migration-ledger insert."
-      : "-- Checksum covers the DDL/backfill above and excludes this migration-ledger insert.";
+      : version === "0014_journal_branch_scope"
+        ? "-- Checksum covers the DDL/backfill above and excludes this migration-ledger insert."
+        : "-- Checksum covers the DDL above and excludes this migration-ledger insert.";
   const ddl = sql.split(marker)[0];
   if (ddl === sql || createHash("sha256").update(ddl, "utf8").digest("hex") !== entry[1]) {
     fail("Reviewed migration source checksum does not match " + version);
@@ -107,8 +112,9 @@ function executeMigration(version) {
     "0012_branch_operations_metadata": "backend/schema/migrations/0012_branch_operations_metadata.sql",
     "0013_company_governance_compliance": "backend/schema/migrations/0013_company_governance_compliance.sql",
     "0014_journal_branch_scope": "backend/schema/migrations/0014_journal_branch_scope.sql",
+    "0015_reconciliation_null_provider_scope": "backend/schema/migrations/0015_reconciliation_null_provider_scope.sql",
   }[version] || null;
-  if (!file) fail("Only the reviewed Opoint production migrations 0012 through 0014 may be run here");
+  if (!file) fail("Only the reviewed Opoint production migrations 0012 through 0015 may be run here");
   const result = spawnSync("npx", [
     "--yes", "wrangler@4.173.1", "d1", "execute", DATABASE_NAME,
     "--remote", "--yes", "--file", file, "--config", CONFIG,
@@ -186,11 +192,26 @@ async function verifyJournalBranchMigration() {
   }
 }
 
+async function verifyReconciliationNullProviderMigration() {
+  const rows = await query("SELECT " +
+    "EXISTS(SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_reconciliation_company_branch_type_date_without_provider') AS no_provider_index");
+  if (!rows[0] || Number(rows[0].no_provider_index) !== 1) {
+    fail("Migration 0015 ledger row exists but the provider-less reconciliation uniqueness index is missing");
+  }
+  const duplicates = await query("SELECT COUNT(*) AS groups FROM (" +
+    "SELECT company_id,branch_id,reconciliation_type,business_date FROM reconciliation_sessions " +
+    "WHERE provider_code IS NULL GROUP BY company_id,branch_id,reconciliation_type,business_date HAVING COUNT(*) > 1)");
+  if (!duplicates[0] || Number(duplicates[0].groups) !== 0) {
+    fail("Provider-less reconciliation records still contain duplicate branch/type/date keys");
+  }
+}
+
 async function main() {
   if (!ACCOUNT_ID || !API_TOKEN) fail("Production Cloudflare credentials are required");
   verifyMigrationSourceChecksum("0012_branch_operations_metadata");
   verifyMigrationSourceChecksum("0013_company_governance_compliance");
   verifyMigrationSourceChecksum("0014_journal_branch_scope");
+  verifyMigrationSourceChecksum("0015_reconciliation_null_provider_scope");
   const config = readFileSync(CONFIG, "utf8");
   if (!config.includes('database_id = "' + DATABASE_ID + '"') ||
       !config.includes('migrations_dir = "backend/schema/migrations"')) {
@@ -268,11 +289,30 @@ async function main() {
     if (count !== 14) fail("Migration 0014 did not append the expected ledger record");
   }
 
-  if (count !== 14) fail("Production migration sequence is incomplete");
+  if (count === 14) {
+    const duplicates = await query("SELECT COUNT(*) AS groups FROM (" +
+      "SELECT company_id,branch_id,reconciliation_type,business_date FROM reconciliation_sessions " +
+      "WHERE provider_code IS NULL GROUP BY company_id,branch_id,reconciliation_type,business_date HAVING COUNT(*) > 1)");
+    if (!duplicates[0] || Number(duplicates[0].groups) !== 0) {
+      fail("Duplicate provider-less reconciliation sessions exist; resolve them with an owner-approved audit before migration 0015");
+    }
+    const partial = await query("SELECT COUNT(*) AS indexes FROM sqlite_master WHERE type='index' AND name='idx_reconciliation_company_branch_type_date_without_provider'");
+    if (!partial[0] || Number(partial[0].indexes) !== 0) {
+      fail("Partial reconciliation uniqueness index exists without migration 0015 ledger evidence; refusing ambiguous schema");
+    }
+    console.log("Applying reviewed forward-only migration 0015.");
+    executeMigration("0015_reconciliation_null_provider_scope");
+    rows = await query("SELECT version,checksum_sha256 FROM opoint_schema_migrations ORDER BY version");
+    count = validateMigrationLedger(rows);
+    if (count !== 15) fail("Migration 0015 did not append the expected ledger record");
+  }
+
+  if (count !== 15) fail("Production migration sequence is incomplete");
   await verifyBranchMigration();
   await verifyGovernanceMigration();
   await verifyJournalBranchMigration();
-  console.log("Production Opoint D1 now has the reviewed 0012–0014 schemas and guards. No application records were seeded.");
+  await verifyReconciliationNullProviderMigration();
+  console.log("Production Opoint D1 now has the reviewed 0012–0015 schemas and guards. No application records were seeded.");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

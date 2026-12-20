@@ -12,6 +12,7 @@ from health import (
     MIGRATIONS_SQL,
     OBJECTS_SQL,
     REQUIRED_GUARDS,
+    REQUIRED_INDEXES,
     REQUIRED_MIGRATIONS,
     REQUIRED_TABLES,
     check_schema_readiness,
@@ -43,7 +44,7 @@ class _FakeD1:
 
 
 def ready_database():
-    names = list(dict.fromkeys([*REQUIRED_TABLES, *REQUIRED_GUARDS]))
+    names = list(dict.fromkeys([*REQUIRED_TABLES, *REQUIRED_GUARDS, *REQUIRED_INDEXES]))
     objects = [SimpleNamespace(name=name) for name in names]
     migrations = [
         SimpleNamespace(version=version) for version in REQUIRED_MIGRATIONS
@@ -71,6 +72,14 @@ class OpointPythonHealthContractTests(unittest.IsolatedAsyncioTestCase):
             row for row in db.objects if row.name != REQUIRED_GUARDS[0]
         ]
         status, payload = await check_schema_readiness(db, "req-456")
+        self.assertEqual(status, 503)
+        self.assertEqual(payload["status"], "schema_not_ready")
+        self.assertFalse(payload["schemaReady"])
+
+    async def test_missing_required_index_fails_closed(self):
+        db = ready_database()
+        db.objects = [row for row in db.objects if row.name != REQUIRED_INDEXES[0]]
+        status, payload = await check_schema_readiness(db, "req-index")
         self.assertEqual(status, 503)
         self.assertEqual(payload["status"], "schema_not_ready")
         self.assertFalse(payload["schemaReady"])
