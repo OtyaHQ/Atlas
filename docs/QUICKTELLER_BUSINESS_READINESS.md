@@ -49,3 +49,61 @@ Use the official [Interswitch Uganda product catalogue](https://interswitchgroup
 6. Review authenticated provider inquiry, duplicate/out-of-order events, unknown outcomes, settlement and reconciliation before adding any payment-initiation, refund or payout adapter. Keep collection, agency and disbursement entitlements isolated, and ledger posting under OPoint's existing idempotency and authorization rules.
 
 The client bounds each token/status request through body consumption and caps provider JSON responses to 64 KiB; oversized, malformed and stalled responses fail closed. This change does not enable a new route, call a real provider, or provision any credential.
+
+## Uganda hosted checkout adapter (sandbox and production)
+
+The private backend's `src/quickteller-checkout.mjs` implements the provider's
+[Web Checkout v1.1](https://docs.interswitchgroup.com/v1.1/docs/web-checkout)
+hosted collection form and server-side status inquiry. It uses the documented
+Uganda currency code 800 and different fixed hosts for each environment. It
+does not send card data to Otya, need an OAuth token for this specific documented
+flow, or fall back to the other environment. Direct-card APIs, agency bill
+payments, refunds and payouts are different contracts and remain unsupported
+by this adapter.
+
+Use only from an authorized server-side payment orchestration service with an
+immutable persisted collection intent. Do not expose the functions as an
+unrestricted HTTP endpoint. The intent must contain the environment, provider
+QUICKTELLER, operation COLLECTION, UGX currency, merchant and pay item binding,
+provider-approved amount factor, globally unique server-generated reference,
+positive integer UGX amount and state. The checkout returns form fields only;
+render using an escaped POST form and do not accept client edits as evidence.
+The independent status request must match the stored reference and encoded
+amount. The documented response may omit currency/merchant, so inquiry evidence
+is not posting authorization. Confirm those bindings and settlement reports
+through merchant-specific acceptance and reconcile exactly once under the
+existing ledger rules. Never fulfill from a redirect or webhook alone.
+
+The private runtime selects sandbox only for staging and production only for
+production. Both global execution controls and the corresponding profile gate
+must be explicitly enabled. No deployment or environment variables are changed
+by this source addition. Private configuration names (no real values here):
+
+| Setting suffix | Meaning |
+| --- | --- |
+| CHECKOUT_ENABLED | Explicit activation; absent means disabled |
+| CONTRACT_PROFILE | UG_WEB_CHECKOUT_V1_1 after approved provider contract |
+| MERCHANT_CODE | Environment-specific merchant code |
+| PAY_ITEM_ID | Environment-specific payable identifier |
+| UGX_AMOUNT_FACTOR | 1 or 100, only after written provider confirmation |
+| RETURN_URL | Server-configured HTTPS Otya return route; no query or fragment |
+
+Prefix each setting with QUICKTELLER_SANDBOX_ or QUICKTELLER_PRODUCTION_.
+The existing sandbox OAuth diagnostic uses a separate profile: do not re-use
+its generic bindings as a production fallback. Factor 1 and factor 100 are
+supported encodings, not claims that either is correct for this account.
+Before runtime integration, add a private authenticated intent creation route,
+durable unique reference/amount/merchant binding, callback routing, verification
+and idempotent ledger posting, and replay/settlement checks. Define the exact
+approved return URL only after that route exists. Confirm callback contracts
+and live entitlements with the merchant dashboard/provider. Run synthetic
+sandbox acceptance before a reviewed, separately authorized live acceptance
+test; never use real money as an automated CI test.
+
+The adapter returns only APPROVED_EVIDENCE or UNKNOWN for provider enquiries;
+it never posts a payment or exposes raw provider response data. It bounds
+response data and time, rejects redirects, and fails closed for uncertain
+responses. Unit tests inject synthetic responses; they do not contact the
+provider. Removing the feature gate stops checkout, and reconciliation of
+previously issued references must be managed via an approved operational path
+during any rollback.
