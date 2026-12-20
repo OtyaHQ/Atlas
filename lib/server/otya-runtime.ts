@@ -1,5 +1,6 @@
 import "server-only";
 import { parseRefreshResponse } from "./refresh-response.mjs";
+import { readJsonObject } from "../../backend/src/http-input.mjs";
 
 export const ACCESS_COOKIE = "__Host-otya_access";
 export const REFRESH_COOKIE = "__Host-otya_refresh";
@@ -106,24 +107,7 @@ export async function readJsonBody(
   request: Request,
   maxBytes = 4_096,
 ): Promise<{ value: JsonRecord } | { error: string; status: number }> {
-  let raw: string;
-  try {
-    raw = await request.text();
-  } catch {
-    return { error: "invalid_request_body", status: 400 };
-  }
-  if (new TextEncoder().encode(raw).byteLength > maxBytes) {
-    return { error: "request_too_large", status: 413 };
-  }
-  try {
-    const value: unknown = JSON.parse(raw);
-    if (!value || typeof value !== "object" || Array.isArray(value)) {
-      return { error: "invalid_json_object", status: 400 };
-    }
-    return { value: value as JsonRecord };
-  } catch {
-    return { error: "invalid_json", status: 400 };
-  }
+  return readJsonObject(request, maxBytes);
 }
 
 export async function getOtyaWorkerBindings(): Promise<OtyaWorkerBindings | null> {
@@ -189,6 +173,7 @@ export async function getOtyaSession(request: Request): Promise<SessionLookup> {
   const refreshToken = readCookie(request, REFRESH_COOKIE);
   let accessToken = readCookie(request, ACCESS_COOKIE);
   let verified: { response: Response; body: JsonRecord } | null = null;
+  let refreshed = false;
 
   if (accessToken) {
     try {
@@ -199,7 +184,7 @@ export async function getOtyaSession(request: Request): Promise<SessionLookup> {
   }
 
   if (!verified || !verified.response.ok) {
-    if (verified && verified.response.status >= 500) {
+    if (verified && ![401, 403].includes(verified.response.status)) {
       return { error: "identity_service_unavailable", status: 503, cookieHeaders };
     }
     if (!refreshToken) {
@@ -218,13 +203,13 @@ export async function getOtyaSession(request: Request): Promise<SessionLookup> {
       accessToken = refreshResult.accessToken;
       verified = await verifyAccessToken(bindings.OTYA_ID!, accessToken);
       if (!verified.response.ok) {
-        if (verified.response.status >= 500) {
+        if (![401, 403].includes(verified.response.status)) {
           return { error: "identity_service_unavailable", status: 503, cookieHeaders };
         }
         appendClearedSessionCookies(cookieHeaders);
         return { authenticated: false, cookieHeaders };
       }
-      appendSessionCookies(cookieHeaders, accessToken, refreshToken);
+      refreshed = true;
     } catch {
       return { error: "identity_service_unavailable", status: 503, cookieHeaders };
     }
@@ -232,10 +217,15 @@ export async function getOtyaSession(request: Request): Promise<SessionLookup> {
 
   const userId = typeof verified.body.user_id === "string" ? verified.body.user_id : "";
   const email = typeof verified.body.email === "string" ? verified.body.email : "";
-  if (!userId || !email || verified.body.email_verified !== true) {
+  if (verified.body.ok !== true || !userId || !email || typeof verified.body.email_verified !== "boolean") {
+    return { error: "identity_response_invalid", status: 503, cookieHeaders };
+  }
+  if (verified.body.email_verified !== true) {
     appendClearedSessionCookies(cookieHeaders);
     return { authenticated: false, cookieHeaders };
   }
+
+  if (refreshed) appendSessionCookies(cookieHeaders, accessToken, refreshToken);
 
   try {
     const membershipResponse = await bindings.OPOINT_API!.fetch(new Request(
@@ -257,9 +247,11 @@ export async function getOtyaSession(request: Request): Promise<SessionLookup> {
     const responseData = membershipBody.data && typeof membershipBody.data === "object"
       ? membershipBody.data as JsonRecord
       : {};
-    const memberships = Array.isArray(responseData.memberships)
-      ? responseData.memberships as JsonRecord[]
-      : [];
+    if (responseData.userId !== userId || !Array.isArray(responseData.memberships) ||
+        responseData.memberships.some(member => !member || typeof member !== "object" || Array.isArray(member))) {
+      return { error: "company_response_invalid", status: 503, cookieHeaders };
+    }
+    const memberships = responseData.memberships as JsonRecord[];
 
     return {
       authenticated: true,
@@ -343,3 +335,4 @@ export async function proxyOpointRequest(
     return jsonResponse({ error: "company_service_unavailable" }, 503, sessionResult.session.cookieHeaders);
   }
 }
+

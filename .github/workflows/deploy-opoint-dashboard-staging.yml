@@ -52,7 +52,7 @@ jobs:
         run: |
           set -euo pipefail
           headers=(-H "Authorization: Bearer $CF_TOKEN")
-          for worker in otya-id-staging opoint-api-staging; do
+          for worker in oid-staging opoint-api-staging; do
             base="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/scripts/$worker"
             curl --fail --silent --show-error "${headers[@]}" "$base" | jq -e '.success == true' >/dev/null
             curl --fail --silent --show-error "${headers[@]}" "$base/subdomain"               | jq -e '.success == true and .result.enabled == false and .result.previews_enabled == false' >/dev/null
@@ -60,7 +60,7 @@ jobs:
           api_settings="$(curl --fail --silent --show-error "${headers[@]}"             "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/scripts/opoint-api-staging/settings")"
           echo "$api_settings" | jq -e '
             .success == true
-            and ([.result.bindings[] | select(.name == "OID" and .type == "service" and .service == "otya-id-staging")] | length == 1)
+            and ([.result.bindings[] | select(.name == "OID" and .type == "service" and .service == "oid-staging")] | length == 1)
             and ([.result.bindings[] | select(.type == "plain_text" and (.name == "PAYMENT_EXECUTION_ENABLED" or .name == "PROVIDER_EXECUTION_ENABLED" or .name == "AI_ENABLED") and .text == "false")] | length == 3)
           ' >/dev/null
           echo "Identity/API prerequisites are present, isolated, private, and have execution flags disabled."

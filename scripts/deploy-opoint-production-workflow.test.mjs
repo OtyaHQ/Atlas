@@ -48,7 +48,9 @@ test("private staging dashboard deploy only runs on explicit workflow dispatch f
   assert.ok(staging.includes("github.ref == 'refs/heads/main'"));
   assert.ok(staging.includes('CONFIRM: ${{ inputs.confirm }}'));
   assert.ok(staging.includes('test "$CONFIRM" = "DEPLOY-STAGING"'));
-  assert.ok(staging.includes("otya-id-staging"));
+  assert.ok(staging.includes("oid-staging"));
+  assert.ok(!staging.includes("otya-id-staging"));
+  assert.ok(staging.includes("CLOUDFLARE_API_TOKEN_STAGING"));
   assert.ok(staging.includes("opoint-api-staging"));
   assert.ok(staging.includes('.result.enabled == false and .result.previews_enabled == false'));
 });
