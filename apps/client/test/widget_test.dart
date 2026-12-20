@@ -254,7 +254,7 @@ void main() {
         find.byWidgetPredicate(
           (widget) =>
               widget is TextField &&
-              widget.decoration.hintText == '+256700123456',
+              widget.decoration?.hintText == '+256700123456',
         ),
         '+256700123456',
       );
