@@ -1,34 +1,35 @@
-name: Opoint staging smoke (workers.dev)
+name: Opoint private staging configuration checks
 on:
-  push:
-    branches: [opoint-rebuild-foundation]
-    paths:
-      - ".github/workflows/opoint-staging-smoke.yml"
-      - "backend/**"
-      - "wrangler.opoint-staging.toml"
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  smoke:
+  configuration:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - name: Check public staging health
+      - name: Verify private Workers and Opoint binding boundaries
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN_STAGING: ${{ secrets.CLOUDFLARE_API_TOKEN_STAGING }}
         run: |
           set -euo pipefail
-          base="https://opoint-api-staging.petersmartlink.workers.dev"
-          health="$(curl --retry 3 --retry-delay 2 --retry-all-errors --max-time 25 -fsS "$base/health")"
-          echo "$health"
-          node -e 'const x=JSON.parse(process.argv[1]); if(x.status!=="ready" || x.schemaReady!==true) process.exit(1)' "$health"
-      - name: Confirm payment execution remains disabled
-        run: |
-          set -euo pipefail
-          body="$(curl --retry 5 --retry-delay 1 --retry-all-errors --max-time 30 -fsS "https://opoint-api-staging.petersmartlink.workers.dev/v1/capabilities")"
-          echo "$body"
-          node -e 'const x=JSON.parse(process.argv[1]); if(x.paymentsEnabled!==false || x.providerExecutionEnabled!==false || x.aiAssistantEnabled!==false || x.salesPostingEnabled!==false || x.journalPostingEnabled!==false || x.cashMovementEnabled!==false) process.exit(1)' "$body"
-      - name: Confirm protected routes require identity
-        run: |
-          set -euo pipefail
-          status="$(curl --max-time 20 -sS -o /tmp/protected.json -w '%{http_code}' "https://opoint-api-staging.petersmartlink.workers.dev/v1/me")"
-          cat /tmp/protected.json
-          test "$status" = "401"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$CLOUDFLARE_API_TOKEN_STAGING"
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts"
+          for worker in oid-staging opoint-api-staging; do
+            curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN_STAGING" "$api/$worker/subdomain" |
+              jq -e '.success == true and .result.enabled == false and .result.previews_enabled == false' >/dev/null
+          done
+          curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN_STAGING" "$api/opoint-api-staging/settings" |
+            jq -e '.success == true and
+              (.result.bindings | any(.name == "OID" and .type == "service" and .service == "oid-staging")) and
+              (.result.bindings | any(.name == "DB" and .type == "d1" and .id == "2c2d9012-9062-49c2-aac3-119aeb782b6a")) and
+              (.result.bindings | any(.name == "OID_STAGING_ACCESS_TOKEN" and .type == "secret_text")) and
+              (.result.bindings | any(.name == "ENVIRONMENT" and .text == "staging")) and
+              (.result.bindings | any(.name == "PAYMENT_EXECUTION_ENABLED" and .text == "false")) and
+              (.result.bindings | any(.name == "PROVIDER_EXECUTION_ENABLED" and .text == "false")) and
+              (.result.bindings | any(.name == "AI_ENABLED" and .text == "false")) and
+              (.result.bindings | any(.name == "PHONE_VERIFICATION_ENABLED" and .text == "false")) and
+              (.result.bindings | any(.name == "ACCOUNT_EVENT_EMAIL_ENABLED" and .text == "false")) ' >/dev/null
+          echo 'Private configuration checked; runtime HTTP acceptance is separate.'

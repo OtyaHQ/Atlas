@@ -1,9 +1,10 @@
 name = "opoint-api-staging"
-main = "backend/src/index.mjs"
+main = "backend/src/staging-entrypoint.mjs"
 compatibility_date = "2026-11-11"
 # The dashboard reaches this API only through a Cloudflare service binding.
 # Do not expose a public workers.dev endpoint or custom domain.
 workers_dev = false
+preview_urls = false
 keep_vars = false
 
 [vars]
@@ -12,6 +13,8 @@ PRODUCT_CODE = "OPOINT"
 PAYMENT_EXECUTION_ENABLED = "false"
 PROVIDER_EXECUTION_ENABLED = "false"
 AI_ENABLED = "false"
+PHONE_VERIFICATION_ENABLED = "false"
+ACCOUNT_EVENT_EMAIL_ENABLED = "false"
 
 [observability]
 enabled = true
@@ -28,9 +31,9 @@ head_sampling_rate = 0.05
 [[d1_databases]]
 binding = "DB"
 database_name = "opoint-staging-db"
-database_id = "ec080a51-cfc9-4375-8b3c-64667744b466"
+database_id = "2c2d9012-9062-49c2-aac3-119aeb782b6a"
 migrations_dir = "backend/schema/migrations"
 
 [[services]]
 binding = "OID"
-service = "otya-id-staging"
+service = "oid-staging"
