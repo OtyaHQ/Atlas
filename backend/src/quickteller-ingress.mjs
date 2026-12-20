@@ -29,6 +29,11 @@ export default {
     if (env.ENVIRONMENT !== "staging" || env.QUICKTELLER_INGRESS_ENABLED !== "true" ||
         url.pathname !== PATH || url.search) return reply(404);
     if (request.method !== "POST") return reply(405);
+    // Defense in depth: the dedicated proxied hostname must also enforce a zone WAF IP allowlist.
+    // Never trust X-Forwarded-For, and keep closed until the provider IP list is configured.
+    const allowed = (env.QUICKTELLER_ALLOWED_SOURCE_IPS || "").split(",").map(x => x.trim()).filter(Boolean);
+    const ip = request.headers.get("cf-connecting-ip");
+    if (!ip || !allowed.includes(ip)) return reply(403);
     if (!env.OPOINT_STAGING?.fetch) return reply(503);
     const signature = request.headers.get("x-interswitch-signature") || "";
     if (!/^[0-9a-f]{128}$/i.test(signature)) return reply(401);

@@ -8,6 +8,8 @@ keep_vars = false
 [vars]
 ENVIRONMENT = "staging"
 QUICKTELLER_INGRESS_ENABLED = "false"
+# Set only confirmed Quickteller sandbox IPs, and enforce the same list at the zone WAF.
+QUICKTELLER_ALLOWED_SOURCE_IPS = ""
 
 [observability]
 enabled = true
