@@ -665,10 +665,8 @@ class _OpointPhoneVerificationCardState
         _notice = switch (status) {
           'already_verified' =>
             'This phone number is already verified for your Opoint account.',
-          'accepted' =>
-            'Your verification message was accepted for delivery. Enter the code when it arrives.',
-          _ =>
-            'We could not confirm whether a verification message was sent. Check your phone before requesting another code.',
+          'accepted' => 'Your verification message was accepted for delivery. Enter the code when it arrives.',
+          _ => 'We could not confirm whether a verification message was sent. Check your phone before requesting another code.',
         };
       });
     } on OpointAuthException catch (error) {
