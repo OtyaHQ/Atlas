@@ -1,3 +1,5 @@
+import { readJsonObject as readBody } from "./http-input.mjs";
+
 const HR_ROLES = new Set(["OWNER", "ADMIN"]);
 const EMPLOYMENT_TYPES = new Set(["PERMANENT", "FIXED_TERM", "CASUAL", "CONTRACTOR", "INTERN"]);
 const EMPLOYMENT_STATUSES = new Set(["PREBOARDING", "ACTIVE", "ON_LEAVE", "SUSPENDED", "TERMINATED"]);
@@ -54,19 +56,6 @@ function dateTime(value, fallbackNow = false) {
 function reasonText(body) {
   const reason = clean(body?.reason, 300);
   return reason.length >= 4 ? reason : "";
-}
-async function readBody(request, maxBytes = 16_384) {
-  const declared = request.headers.get("content-length");
-  if (declared && /^\d+$/.test(declared) && Number(declared) > maxBytes) return { error: "request_too_large", status: 413 };
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > maxBytes) return { error: "request_too_large", status: 413 };
-  try {
-    const body = JSON.parse(raw);
-    if (!body || typeof body !== "object" || Array.isArray(body)) return { error: "invalid_json_object", status: 400 };
-    return { value: body };
-  } catch {
-    return { error: "invalid_json", status: 400 };
-  }
 }
 async function audit(env, companyId, actorId, action, entityType, entityId, requestId, before, after) {
   return env.DB.prepare(

@@ -1,4 +1,5 @@
 import { isPrivilegedCompanyRole } from "./work-assignments.mjs";
+import { readJsonObject as readBody } from "./http-input.mjs";
 
 const PROVIDERS = Object.freeze(["AIRTEL_MONEY", "MTN_MOMO"]);
 const OUTLET_KINDS = Object.freeze(["AGENT_FLOAT", "MERCHANT_TILL", "PAYPOINT", "COMMISSION", "SETTLEMENT", "OTHER"]);
@@ -44,19 +45,6 @@ function reply(body, status, requestId) {
       "referrer-policy": "no-referrer",
     },
   });
-}
-
-async function readBody(request) {
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > 16_384) return { error: "request_too_large", status: 413 };
-  try {
-    const body = JSON.parse(raw);
-    if (!body || typeof body !== "object" || Array.isArray(body)) return { error: "invalid_json_object", status: 400 };
-    if (containsForbiddenField(body)) return { error: "sensitive_identity_or_credential_field_not_accepted", status: 400 };
-    return { value: body };
-  } catch {
-    return { error: "invalid_json", status: 400 };
-  }
 }
 
 export function normalizeProviderRelationship(body) {
