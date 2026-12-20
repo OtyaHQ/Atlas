@@ -164,15 +164,63 @@ async function audit(env: Env, actor: string, action: string, entityType: string
 }
 function requestId(request: Request) { return request.headers.get("cf-ray") || uuid(); }
 
+const MAX_JSON_BODY_BYTES = 64 * 1024;
+
 async function parseBody(request: Request): Promise<Record<string, unknown> | Response> {
   if (!(request.headers.get("content-type") || "").toLowerCase().includes("application/json")) return json({ error: "content_type_must_be_json" }, 415);
-  const length = Number(request.headers.get("content-length") || "0");
-  if (length > 64 * 1024) return json({ error: "request_too_large" }, 413);
+
+  // Content-Length is only an early-rejection hint. It can be absent on
+  // streamed/chunked requests, so enforce the cap against bytes actually read.
+  const contentLength = request.headers.get("content-length");
+  if (contentLength !== null) {
+    if (!/^[0-9]+$/.test(contentLength)) return json({ error: "invalid_content_length" }, 400);
+    if (Number(contentLength) > MAX_JSON_BODY_BYTES) return json({ error: "request_too_large" }, 413);
+  }
+  if (!request.body) return json({ error: "invalid_json" }, 400);
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
   try {
-    const body = await request.json();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_JSON_BODY_BYTES) {
+        await reader.cancel().catch(() => {});
+        return json({ error: "request_too_large" }, 413);
+      }
+      chunks.push(value);
+    }
+  } catch {
+    await reader.cancel().catch(() => {});
+    return json({ error: "invalid_json" }, 400);
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  let decoded: string;
+  try {
+    decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return json({ error: "invalid_json" }, 400);
+  }
+
+  try {
+    const body: unknown = JSON.parse(decoded);
     if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "invalid_body" }, 400);
     return body as Record<string, unknown>;
-  } catch { return json({ error: "invalid_json" }, 400); }
+  } catch {
+    return json({ error: "invalid_json" }, 400);
+  }
 }
 const isBodyResponse = (value: Record<string, unknown> | Response): value is Response => value instanceof Response;
 

@@ -109,6 +109,48 @@ test("actual sales route fails closed for a legacy sale without a fingerprint", 
   assert.equal(calls.batchCalls, 0);
 });
 
+test("actual sales route enforces the byte limit when Content-Length is absent", async () => {
+  const { env, calls } = makeEnv(null);
+  const body = JSON.stringify({
+    paymentMethod: "CASH",
+    items: savedLines,
+    padding: "x".repeat(70 * 1024)
+  });
+  const request = new Request("https://omnipoint.test/api/sales", {
+    method: "POST",
+    headers: {
+      authorization: "Bearer synthetic-token",
+      "content-type": "application/json",
+      "idempotency-key": "sale-key-oversized"
+    },
+    body
+  });
+  assert.equal(request.headers.get("content-length"), null);
+  const response = await worker.fetch(request, env);
+  assert.equal(response.status, 413);
+  assert.equal((await response.json()).error, "request_too_large");
+  assert.equal(calls.existingSaleLookups, 0);
+  assert.equal(calls.batchCalls, 0);
+});
+
+test("actual sales route rejects a declared body size above the byte limit", async () => {
+  const { env, calls } = makeEnv(null);
+  const response = await worker.fetch(new Request("https://omnipoint.test/api/sales", {
+    method: "POST",
+    headers: {
+      authorization: "Bearer synthetic-token",
+      "content-type": "application/json",
+      "content-length": String(70 * 1024),
+      "idempotency-key": "sale-key-declared-large"
+    },
+    body: JSON.stringify({ paymentMethod: "CASH", items: savedLines })
+  }), env);
+  assert.equal(response.status, 413);
+  assert.equal((await response.json()).error, "request_too_large");
+  assert.equal(calls.existingSaleLookups, 0);
+  assert.equal(calls.batchCalls, 0);
+});
+
 test("actual sales route still rejects a new unsupported payment method", async () => {
   const { env, calls } = makeEnv(null);
   const response = await postSale(env, "MOBILE_MONEY");
