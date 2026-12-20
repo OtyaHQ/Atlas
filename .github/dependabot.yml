@@ -7,7 +7,7 @@ updates:
       day: "monday"
       time: "05:30"
       timezone: "Africa/Kampala"
-    open-pull-requests-limit: 8
+    open-pull-requests-limit: 2
     groups:
       safe-runtime-updates:
         applies-to: version-updates
@@ -23,7 +23,7 @@ updates:
       day: "monday"
       time: "05:45"
       timezone: "Africa/Kampala"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
 
   - package-ecosystem: "pub"
     directory: "/apps/client"
@@ -32,7 +32,7 @@ updates:
       day: "monday"
       time: "05:55"
       timezone: "Africa/Kampala"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
     groups:
       client-flutter-safe-updates:
         applies-to: version-updates
@@ -49,7 +49,7 @@ updates:
       day: "monday"
       time: "06:05"
       timezone: "Africa/Kampala"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
     groups:
       dashboard-runtime-safe-updates:
         applies-to: version-updates
@@ -66,7 +66,7 @@ updates:
       day: "monday"
       time: "06:15"
       timezone: "Africa/Kampala"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
     groups:
       python-parity-safe-updates:
         applies-to: version-updates
