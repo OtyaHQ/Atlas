@@ -14,6 +14,8 @@ export const QUICKTELLER_SANDBOX_TOKEN_URL =
 export const QUICKTELLER_SANDBOX_STATUS_URL =
   "https://sandbox.interswitchng.com/api/v3/purchases";
 
+const MAX_PROVIDER_RESPONSE_BYTES = 64 * 1024;
+
 export type QuicktellerSandboxOptions = {
   clientId: string;
   clientSecret: string;
@@ -131,7 +133,7 @@ export class QuicktellerBusinessSandboxClient {
     // Interswitch documents amount and transactionRef as request headers,
     // not query parameters. Amount is in the major denomination for this
     // status endpoint (distinct from Web Checkout's minor-unit create amount).
-    const response = await this.fetchWithTimeout(QUICKTELLER_SANDBOX_STATUS_URL, {
+    const payload = await this.fetchJson(QUICKTELLER_SANDBOX_STATUS_URL, {
       method: "GET",
       headers: {
         Accept: "application/json",
@@ -141,22 +143,6 @@ export class QuicktellerBusinessSandboxClient {
       },
       redirect: "error"
     });
-
-    if (!response.ok) {
-      try { await response.body?.cancel(); } catch {}
-      throw new QuicktellerBusinessError(
-        "http",
-        `Quickteller sandbox status enquiry returned HTTP ${response.status}.`,
-        response.status
-      );
-    }
-
-    let payload: unknown;
-    try {
-      payload = await response.json();
-    } catch {
-      throw new QuicktellerBusinessError("invalid_response", "Quickteller sandbox returned invalid JSON.");
-    }
 
     if (!isRecord(payload)) {
       throw new QuicktellerBusinessError("invalid_response", "Quickteller sandbox returned an unexpected response.");
@@ -181,7 +167,7 @@ export class QuicktellerBusinessSandboxClient {
     const authorization = "Basic " + encodeBase64Utf8(`${this.clientId}:${this.clientSecret}`);
     const form = new URLSearchParams({ grant_type: "client_credentials" });
 
-    const response = await this.fetchWithTimeout(
+    const payload = await this.fetchJson(
       `${QUICKTELLER_SANDBOX_TOKEN_URL}?grant_type=client_credentials`,
       {
         method: "POST",
@@ -194,22 +180,6 @@ export class QuicktellerBusinessSandboxClient {
         redirect: "error"
       }
     );
-
-    if (!response.ok) {
-      try { await response.body?.cancel(); } catch {}
-      throw new QuicktellerBusinessError(
-        "http",
-        `Quickteller sandbox authentication returned HTTP ${response.status}.`,
-        response.status
-      );
-    }
-
-    let payload: unknown;
-    try {
-      payload = await response.json();
-    } catch {
-      throw new QuicktellerBusinessError("invalid_response", "Quickteller sandbox authentication returned invalid JSON.");
-    }
 
     if (!isRecord(payload)) {
       throw new QuicktellerBusinessError("invalid_response", "Quickteller sandbox authentication returned an unexpected response.");
@@ -232,16 +202,61 @@ export class QuicktellerBusinessSandboxClient {
     return token;
   }
 
-  private async fetchWithTimeout(input: string, init: RequestInit): Promise<Response> {
+  /** The deadline covers headers and the entire bounded response body. */
+  private async fetchJson(input: string, init: RequestInit): Promise<unknown> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(new QuicktellerBusinessError("transport", "Quickteller sandbox request failed or timed out."));
+      }, this.timeoutMs);
+    });
+    const responseBody = async (): Promise<unknown> => {
+      const response = await this.fetchImpl(input, { ...init, signal: controller.signal });
+      if (controller.signal.aborted) {
+        void response.body?.cancel().catch(() => {});
+        throw new QuicktellerBusinessError("transport", "Quickteller sandbox request failed or timed out.");
+      }
+      if (!response.ok) {
+        void response.body?.cancel().catch(() => {});
+        throw new QuicktellerBusinessError("http", `Quickteller sandbox returned HTTP ${response.status}.`, response.status);
+      }
+      if (!response.body || Number(response.headers.get("Content-Length")) > MAX_PROVIDER_RESPONSE_BYTES) {
+        void response.body?.cancel().catch(() => {});
+        throw new QuicktellerBusinessError("invalid_response", "Quickteller sandbox returned an invalid response size.");
+      }
+      reader = response.body.getReader();
+      const decoder = new TextDecoder("utf-8", { fatal: true });
+      let size = 0;
+      let body = "";
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          size += value.byteLength;
+          if (size > MAX_PROVIDER_RESPONSE_BYTES) {
+            throw new QuicktellerBusinessError("invalid_response", "Quickteller sandbox returned an invalid response size.");
+          }
+          body += decoder.decode(value, { stream: true });
+        }
+        body += decoder.decode();
+        return JSON.parse(body);
+      } catch (error) {
+        if (controller.signal.aborted || error instanceof QuicktellerBusinessError) throw error;
+        throw new QuicktellerBusinessError("invalid_response", "Quickteller sandbox returned invalid JSON.");
+      }
+    };
     try {
-      return await this.fetchImpl(input, { ...init, signal: controller.signal });
-    } catch {
+      return await Promise.race([responseBody(), timeout]);
+    } catch (error) {
+      if (error instanceof QuicktellerBusinessError) throw error;
       // Never expose provider exception detail; it may include request headers.
       throw new QuicktellerBusinessError("transport", "Quickteller sandbox request failed or timed out.");
     } finally {
       clearTimeout(timer);
+      if (reader) void reader.cancel().catch(() => {});
     }
   }
 }

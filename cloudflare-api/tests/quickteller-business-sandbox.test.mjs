@@ -4,12 +4,10 @@ import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import ts from "typescript";
+import { stripTypeScriptTypes } from "node:module";
 
 const source = readFileSync(new URL("../src/providers/quickteller-business-sandbox.ts", import.meta.url), "utf8");
-const compiled = ts.transpileModule(source, {
-  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext }
-}).outputText;
+const compiled = stripTypeScriptTypes(source, { mode: "transform" });
 const tempDir = mkdtempSync(join(tmpdir(), "otya-quickteller-sandbox-"));
 const modulePath = join(tempDir, "quickteller-business-sandbox.mjs");
 writeFileSync(modulePath, compiled);
@@ -168,6 +166,32 @@ test("provider HTTP errors remain errors and never become successful payment sta
       return true;
     }
   );
+});
+
+test("provider response body is bounded and cancelled", async () => {
+  let cancelled = false;
+  const client = new QuicktellerBusinessSandboxClient({
+    ...credentials,
+    fetchImpl: async () => new Response(new ReadableStream({
+      start(controller) { controller.enqueue(new Uint8Array(65537)); },
+      cancel() { cancelled = true; }
+    }))
+  });
+  await assert.rejects(client.getAccessToken(), error => error.kind === "invalid_response");
+  assert.equal(cancelled, true);
+});
+
+test("deadline includes a stalled response body", async () => {
+  let cancelled = false;
+  const client = new QuicktellerBusinessSandboxClient({
+    ...credentials, timeoutMs: 1000,
+    fetchImpl: async () => new Response(new ReadableStream({
+      start(controller) { controller.enqueue(new TextEncoder().encode("{")); },
+      cancel() { cancelled = true; }
+    }))
+  });
+  await assert.rejects(client.getAccessToken(), error => error.kind === "transport");
+  assert.equal(cancelled, true);
 });
 
 test.after(() => rmSync(tempDir, { recursive: true, force: true }));
