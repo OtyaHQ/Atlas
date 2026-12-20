@@ -39,24 +39,41 @@ jobs:
 
       - name: Generate Android platform runner
         working-directory: apps/client
-        run: flutter create --project-name=opoint --org=com.otya --platforms=android .
-
-      - name: Install dependencies
-        working-directory: apps/client
-        run: flutter pub get
-
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The Flutter generator rewrites root files even with --no-pub.
+          # Generate outside the checked-out app and copy only Android files.
+          test ! -e android || { echo 'ERROR: Android runner already exists; review generation policy'; exit 1; }
+          runner="$(mktemp -d)"
+          trap 'rm -rf "$runner"' EXIT
+          flutter create --no-pub --project-name=opoint --org=com.otya --platforms=android "$runner/project"
+          cp -a "$runner/project/android" ./android
+          git -C "$GITHUB_WORKSPACE" diff --exit-code -- apps/client/pubspec.yaml apps/client/pubspec.lock
 
       - name: Install locked Dart dependencies
+        id: locked_dependencies
         working-directory: apps/client
         shell: bash
         run: |
           set -euo pipefail
           test -s pubspec.lock || { echo 'ERROR: committed apps/client/pubspec.lock is missing'; exit 1; }
           BEFORE="$(sha256sum pubspec.lock | awk '{print $1}')"
-          flutter pub get
+          git -C "$GITHUB_WORKSPACE" diff --exit-code -- apps/client/pubspec.yaml apps/client/pubspec.lock
+          flutter pub get --enforce-lockfile
           AFTER="$(sha256sum pubspec.lock | awk '{print $1}')"
           test "$BEFORE" = "$AFTER" || { echo 'ERROR: flutter pub get changed the committed lockfile'; exit 1; }
           git -C "$GITHUB_WORKSPACE" diff --exit-code -- apps/client/pubspec.yaml apps/client/pubspec.lock
+
+      - name: Show regenerated lockfile patch on dependency failure
+        if: failure() && steps.locked_dependencies.outcome == 'failure'
+        working-directory: apps/client
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter pub get
+          git -C "$GITHUB_WORKSPACE" diff -- apps/client/pubspec.yaml apps/client/pubspec.lock
+          echo 'Diagnostic only: regenerate and review the lockfile in a separate source commit.'
 
       - name: Verify Dart source formatting without modifying source
         id: dart_format
@@ -80,4 +97,4 @@ jobs:
 
       - name: Build Android debug APK
         working-directory: apps/client
-        run: flutter build apk --debug
+        run: flutter build apk --debug --no-pub

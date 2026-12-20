@@ -14,7 +14,7 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
-      OTYA_ID: bindings.worker({ worker: "otya-id-staging" }),
+      OTYA_ID: bindings.worker({ worker: "oid-staging" }),
       OPOINT_API: bindings.worker({ worker: "opoint-api-staging" }),
     },
   }),

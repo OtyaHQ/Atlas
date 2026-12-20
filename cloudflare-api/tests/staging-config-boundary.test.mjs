@@ -10,7 +10,8 @@ const dashboardDeploy = readFileSync(new URL("../../.github/workflows/deploy-opo
 
 test("OtyaPoint staging API is private and can only be reached through service bindings", () => {
   assert.match(manifest, /^workers_dev\s*=\s*false\s*$/m);
-  assert.match(manifest, /\[\[services\]\]\s*\n\s*binding\s*=\s*"OID"\s*\n\s*service\s*=\s*"otya-id-staging"/);
+  assert.match(manifest, /^preview_urls\s*=\s*false\s*$/m);
+  assert.match(manifest, /\[\[services\]\]\s*\n\s*binding\s*=\s*"OID"\s*\n\s*service\s*=\s*"oid-staging"/);
   assert.doesNotMatch(manifest, /custom_domain\s*=\s*true|\bworkers_dev\s*=\s*true/);
   assert.match(worker, /env\.OID/);
   assert.doesNotMatch(worker, /env\.AUTH\b/);
@@ -19,7 +20,7 @@ test("OtyaPoint staging API is private and can only be reached through service b
 test("OtyaPoint dashboard Worker has no public workers.dev or version preview URL", () => {
   assert.match(cloudflare, /workersDev:\s*false/);
   assert.match(cloudflare, /previewUrls:\s*false/);
-  assert.match(cloudflare, /worker:\s*"otya-id-staging"/);
+  assert.match(cloudflare, /worker:\s*"oid-staging"/);
   assert.match(cloudflare, /worker:\s*"opoint-api-staging"/);
   assert.doesNotMatch(cloudflare, /domains:\s*\[/);
 });
@@ -35,7 +36,7 @@ test("API release is gated, applies migrations, verifies private identity bindin
   assert.match(apiDeploy, /workflow_dispatch:/);
   assert.match(apiDeploy, /DEPLOY-STAGING/);
   assert.match(apiDeploy, /d1 migrations apply opoint-staging-db --remote/);
-  assert.match(apiDeploy, /binding\.service !== 'otya-id-staging'/);
+  assert.match(apiDeploy, /binding\.service !== 'oid-staging'/);
   assert.match(apiDeploy, /PAYMENT_EXECUTION_ENABLED/);
   assert.match(apiDeploy, /workers.*opoint-api-staging.*subdomain/);
   assert.match(apiDeploy, /previews_enabled == false/);
@@ -45,10 +46,10 @@ test("API release is gated, applies migrations, verifies private identity bindin
 
 test("dashboard release is manual, identity-gated, uses Vinext, and remains private", () => {
   assert.match(dashboardDeploy, /workflow_dispatch:/);
-  assert.match(dashboardDeploy, /github\.ref == "refs\/heads\/main"/);
+  assert.match(dashboardDeploy, /github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main'/);
   assert.match(dashboardDeploy, /DEPLOY-STAGING/);
   assert.match(dashboardDeploy, /CLOUDFLARE_API_TOKEN_STAGING/);
-  assert.match(dashboardDeploy, /for worker in otya-id-staging opoint-api-staging; do/);
+  assert.match(dashboardDeploy, /for worker in oid-staging opoint-api-staging; do/);
   assert.match(dashboardDeploy, /workers\/scripts\/\$worker/);
   assert.match(dashboardDeploy, /workers\/scripts\/opoint-api-staging\/settings/);
   assert.match(dashboardDeploy, /npx @vinext\/cloudflare deploy --env staging --dry-run/);

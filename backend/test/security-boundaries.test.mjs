@@ -336,7 +336,7 @@ test("staging identity binding matches the Opoint Worker's OID binding contract"
 
   assert.match(source, /env\.OID\?\.fetch/);
   assert.match(staging, /binding\s*=\s*"OID"/);
-  assert.match(staging, /service\s*=\s*"otya-id-staging"/);
+  assert.match(staging, /service\s*=\s*"oid-staging"/);
   assert.match(staging, /PAYMENT_EXECUTION_ENABLED\s*=\s*"false"/);
   assert.match(staging, /PROVIDER_EXECUTION_ENABLED\s*=\s*"false"/);
   assert.match(staging, /AI_ENABLED\s*=\s*"false"/);
