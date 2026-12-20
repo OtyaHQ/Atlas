@@ -95,6 +95,27 @@ void main() {
   );
 
   test(
+    'phone request never reports an unrecognized status as accepted',
+    () async {
+      for (final status in [null, 'unknown', 'unexpected']) {
+        final repository = OidAuthRepository(
+          tokenStore: MemoryTokenStore()..accessToken = 'saved-access',
+          client: MockClient(
+            (_) async => jsonResponse({'ok': true, 'status': status}, 202),
+          ),
+        );
+        expect(
+          await repository.requestPhoneVerification(
+            companyId: 'company-otya',
+            phoneNumber: '+256700123456',
+          ),
+          'unknown',
+        );
+      }
+    },
+  );
+
+  test(
     'Opoint phone verification rejects invalid phone and code formats locally',
     () async {
       final store = MemoryTokenStore()..accessToken = 'saved-access';

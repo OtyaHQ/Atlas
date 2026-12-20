@@ -662,9 +662,12 @@ class _OpointPhoneVerificationCardState
       if (!mounted) return;
       setState(() {
         _codeRequested = status != 'already_verified';
-        _notice = status == 'already_verified'
-            ? 'This phone number is already verified for your Opoint account.'
-            : 'A verification message was accepted for delivery. Enter the code when it arrives.';
+        _notice = switch (status) {
+          'already_verified' =>
+            'This phone number is already verified for your Opoint account.',
+          'accepted' => 'Your verification message was accepted for delivery. Enter the code when it arrives.',
+          _ => 'We could not confirm whether a verification message was sent. Check your phone before requesting another code.',
+        };
       });
     } on OpointAuthException catch (error) {
       if (!mounted) return;
@@ -739,7 +742,7 @@ class _OpointPhoneVerificationCardState
             ),
             const SizedBox(height: 8),
             Text(
-              'For Opoint company operations only. This does not enable phone sign-in or password recovery.',
+              'For Opoint company operations only. This does not enable phone sign-in or password recovery. Codes expire after 10 minutes; only the newest code works. Never share a code with anyone.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colors.onSurfaceVariant,
                 height: 1.5,
@@ -810,7 +813,7 @@ class _OpointPhoneVerificationCardState
                         _notice = null;
                         _error = null;
                       }),
-                child: const Text('Use a different number'),
+                child: const Text('Change number or try again'),
               ),
             ],
             if (_error != null) ...[
