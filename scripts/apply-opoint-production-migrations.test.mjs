@@ -10,7 +10,7 @@ test("accepts the observed production prefix through migration 0011", () => {
 });
 
 test("accepts the complete reviewed migration chain", () => {
-  assert.equal(validateMigrationLedger(rowsFor(15)), 14);
+  assert.equal(validateMigrationLedger(rowsFor(15)), 15);
 });
 
 test("rejects missing historical migrations before executing forward SQL", () => {
@@ -26,7 +26,7 @@ test("rejects an altered checksum or out-of-order migration row", () => {
 
 test("rejects unexpected extra migration rows", () => {
   const rows = rowsFor(15);
-  rows.push({ version: "0014_unreviewed", checksum_sha256: "a".repeat(64) });
+  rows.push({ version: "0016_unreviewed", checksum_sha256: "a".repeat(64) });
   assert.throws(() => validateMigrationLedger(rows), /beyond the reviewed Opoint migration chain/);
 });
 
