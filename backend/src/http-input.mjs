@@ -4,6 +4,9 @@
  * Enforces the configured byte limit while consuming the request stream.
  * Content-Length is an early-rejection hint only; it is never trusted as the
  * sole size control because streamed requests may omit it.
+ * @param {Request} request
+ * @param {number} maxBytes
+ * @returns {Promise<{value: Record<string, unknown>} | {error: string, status: number}>}
  */
 export async function readJsonObject(request, maxBytes = 16_384) {
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 1) {
