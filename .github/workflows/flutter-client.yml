@@ -39,7 +39,17 @@ jobs:
 
       - name: Generate Android platform runner
         working-directory: apps/client
-        run: flutter create --no-pub --project-name=opoint --org=com.otya --platforms=android .
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The Flutter generator rewrites root files even with --no-pub.
+          # Generate outside the checked-out app and copy only Android files.
+          test ! -e android || { echo 'ERROR: Android runner already exists; review generation policy'; exit 1; }
+          runner="$(mktemp -d)"
+          trap 'rm -rf "$runner"' EXIT
+          flutter create --no-pub --project-name=opoint --org=com.otya --platforms=android "$runner/project"
+          cp -a "$runner/project/android" ./android
+          git -C "$GITHUB_WORKSPACE" diff --exit-code -- apps/client/pubspec.yaml apps/client/pubspec.lock
 
       - name: Install locked Dart dependencies
         id: locked_dependencies
@@ -49,11 +59,8 @@ jobs:
           set -euo pipefail
           test -s pubspec.lock || { echo 'ERROR: committed apps/client/pubspec.lock is missing'; exit 1; }
           BEFORE="$(sha256sum pubspec.lock | awk '{print $1}')"
-          # Flutter 3.50.0 rejects the already-reproduced lockfile on this runner
-          # with --enforce-lockfile. Require successful resolution AND exact
-          # byte-for-byte equality with the reviewed tracked lockfile instead.
           git -C "$GITHUB_WORKSPACE" diff --exit-code -- apps/client/pubspec.yaml apps/client/pubspec.lock
-          flutter pub get
+          flutter pub get --enforce-lockfile
           AFTER="$(sha256sum pubspec.lock | awk '{print $1}')"
           test "$BEFORE" = "$AFTER" || { echo 'ERROR: flutter pub get changed the committed lockfile'; exit 1; }
           git -C "$GITHUB_WORKSPACE" diff --exit-code -- apps/client/pubspec.yaml apps/client/pubspec.lock
