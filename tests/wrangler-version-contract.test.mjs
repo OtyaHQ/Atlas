@@ -7,7 +7,6 @@ const version = "4.173.1";
 const operationalFiles = [
   "scripts/export-d1-backup.mjs",
   "scripts/apply-opoint-production-migrations.mjs",
-  ".github/workflows/backup-d1.yml",
   ".github/workflows/deploy-api.yml",
   ".github/workflows/opoint-backend-ci.yml",
   ".github/workflows/deploy-opoint-staging.yml",
@@ -22,6 +21,13 @@ test("all Opoint operational scripts and workflows use the reviewed Wrangler CLI
     assert.ok(content.includes(`wrangler@${version}`), `${path} does not pin Wrangler ${version}`);
     assert.equal(content.includes("wrangler@4.159.0"), false, `${path} still pins the superseded Wrangler version`);
   }
+});
+
+test("standalone backup uses the scoped S3 interface while the exporter pins Wrangler", () => {
+  const backupWorkflow = read(".github/workflows/backup-d1.yml");
+  assert.ok(backupWorkflow.includes("aws --version"));
+  assert.ok(!backupWorkflow.includes("r2 object put"));
+  assert.ok(read("scripts/export-d1-backup.mjs").includes(`wrangler@${version}`));
 });
 
 test("local development uses the same reviewed Wrangler CLI version", () => {

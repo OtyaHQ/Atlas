@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm_deploy:
-        description: Select DEPLOY only after reviewing the backup, 0012/0013 migrations, and private production Worker release.
+        description: Select DEPLOY only after reviewing the backup, 0012–0015 migrations, and private production Worker release.
         required: true
         type: choice
         default: NO
@@ -127,11 +127,36 @@ jobs:
           OBJECT_PATH="otyapoint-backups/$BACKUP_OBJECT_KEY"
           VERIFY_FILE="$RUNNER_TEMP/otyapoint-d1-verify-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.sql"
 
-          npx --yes wrangler@4.173.1 r2 object put "$OBJECT_PATH" \
-            --remote --file "$BACKUP_FILE" --content-type application/sql --config wrangler.toml
+          # Bucket-scoped Cloudflare R2 tokens use S3 authentication rather than
+          # Wrangler's account-level R2 REST object API.
+          AWS_ACCESS_KEY_ID="$(node --input-type=module - <<'NODE'
+          const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+          if (!/^[a-f0-9]{32}$/.test(account)) throw new Error('Invalid Cloudflare account ID');
+          const response = await fetch('https://api.cloudflare.com/client/v4/accounts/' + account + '/tokens/verify', {
+            headers: { Authorization: 'Bearer ' + process.env.CLOUDFLARE_API_TOKEN },
+            signal: AbortSignal.timeout(15000)
+          });
+          const body = await response.json().catch(() => null);
+          if (!response.ok || body?.success !== true || body?.result?.status !== 'active' ||
+              !/^[a-f0-9]{32}$/.test(body?.result?.id || '')) {
+            throw new Error('Backup account token verification failed');
+          }
+          process.stdout.write(body.result.id);
+          NODE
+          )"
+          AWS_SECRET_ACCESS_KEY="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | sha256sum | cut -d ' ' -f1)"
+          echo "::add-mask::$AWS_SECRET_ACCESS_KEY"
+          export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+          unset AWS_SESSION_TOKEN AWS_SECURITY_TOKEN AWS_PROFILE
+          export AWS_DEFAULT_REGION=auto AWS_EC2_METADATA_DISABLED=true
+          export AWS_REQUEST_CHECKSUM_CALCULATION=WHEN_REQUIRED AWS_RESPONSE_CHECKSUM_VALIDATION=WHEN_REQUIRED
+          R2_ENDPOINT="https://$CLOUDFLARE_ACCOUNT_ID.r2.cloudflarestorage.com"
 
-          npx --yes wrangler@4.173.1 r2 object get "$OBJECT_PATH" \
-            --remote --file "$VERIFY_FILE" --config wrangler.toml
+          aws --endpoint-url "$R2_ENDPOINT" s3 cp "$BACKUP_FILE" "s3://$OBJECT_PATH" \
+            --content-type application/sql --only-show-errors --no-progress
+          aws --endpoint-url "$R2_ENDPOINT" s3 cp "s3://$OBJECT_PATH" "$VERIFY_FILE" \
+            --only-show-errors --no-progress
+          unset AWS_SECRET_ACCESS_KEY AWS_ACCESS_KEY_ID
 
           ACTUAL_SHA256="$(sha256sum "$VERIFY_FILE" | cut -d ' ' -f1)"
           ACTUAL_BYTES="$(wc -c < "$VERIFY_FILE" | tr -d ' ')"

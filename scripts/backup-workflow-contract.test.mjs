@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs"
 const workflow = readFileSync(new URL("../.github/workflows/backup-d1.yml", import.meta.url), "utf8")
 
 test("production D1 export receives the dedicated Cloudflare token through Wrangler's expected variable", () => {
-  const exportStep = workflow.slice(workflow.indexOf("      - name: Export a consistent D1 SQL snapshot"), workflow.indexOf("      - name: Install the pinned Wrangler CLI"))
+  const exportStep = workflow.slice(workflow.indexOf("      - name: Export a consistent D1 SQL snapshot"), workflow.indexOf("      - name: Verify the runner provides AWS CLI"))
   assert.match(exportStep, /CLOUDFLARE_ACCOUNT_ID:\s*\$\{\{ vars\.CLOUDFLARE_ACCOUNT_ID \}\}/)
   assert.match(exportStep, /CLOUDFLARE_API_TOKEN:\s*\$\{\{ secrets\.OTYAPOINT_BACKUP_CLOUDFLARE_API_TOKEN \}\}/)
   assert.doesNotMatch(exportStep, /OTYAPOINT_BACKUP_CLOUDFLARE_API_TOKEN:\s*\$\{\{/)
@@ -15,10 +15,30 @@ test("production D1 export receives the dedicated Cloudflare token through Wrang
 test("backup stays restricted to canonical Opoint D1 and private R2 checksum verification", () => {
   assert.match(workflow, /refs\/heads\/main/)
   assert.match(workflow, /sha256sum/)
-  assert.match(workflow, /r2 object put/)
-  assert.match(workflow, /r2 object get/)
+  assert.match(workflow, /aws --endpoint-url/)
   assert.match(workflow, /EXPECTED_SHA256/)
   assert.match(workflow, /EXPECTED_BYTES/)
   assert.match(workflow, /workflow_dispatch:/)
   assert.doesNotMatch(workflow, /^\s+schedule:/m)
+})
+
+test("standalone and deployment backups use scoped S3 auth and fail closed on read-back mismatch", () => {
+  const production = readFileSync(new URL("../.github/workflows/deploy-api.yml", import.meta.url), "utf8")
+  for (const source of [workflow, production]) {
+    const step = source.slice(source.indexOf("      - name: Upload the snapshot to private R2"), source.indexOf("      - name:", source.indexOf("      - name: Upload the snapshot to private R2") + 1))
+    assert.match(step, /set -euo pipefail/)
+    assert.match(step, /accounts\/.*\/tokens\/verify/)
+    assert.match(step, /body\?\.result\?\.status !== 'active'/)
+    assert.match(step, /AWS_SECRET_ACCESS_KEY=.*sha256sum/)
+    assert.match(step, /::add-mask::\$AWS_SECRET_ACCESS_KEY/)
+    assert.match(step, /OBJECT_PATH="otyapoint-backups\/\$BACKUP_OBJECT_KEY"/)
+    assert.match(step, /aws --endpoint-url "\$R2_ENDPOINT" s3 cp "\$BACKUP_FILE" "s3:\/\/\$OBJECT_PATH"/)
+    assert.match(step, /aws --endpoint-url "\$R2_ENDPOINT" s3 cp "s3:\/\/\$OBJECT_PATH" "\$VERIFY_FILE"/)
+    assert.match(step, /test "\$ACTUAL_SHA256" = "\$EXPECTED_SHA256" \|\|/)
+    assert.match(step, /test "\$ACTUAL_BYTES" = "\$EXPECTED_BYTES" \|\|/)
+    assert.doesNotMatch(step, /--acl\s+public-read|r2 object put|upload-artifact/)
+    assert.ok(step.indexOf("::add-mask::") < step.indexOf("aws --endpoint-url"))
+    assert.ok(step.indexOf('s3 cp "s3://$OBJECT_PATH"') < step.indexOf('test "$ACTUAL_SHA256"'))
+    assert.ok(step.indexOf('test "$ACTUAL_BYTES"') < step.indexOf("Verified private R2 backup"))
+  }
 })
