@@ -31,7 +31,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if git ls-files | grep -E '(^|/)(\.env($|\.)|\.dev\.vars$|key\.properties$|keystore\.jks$|.*\.(jks|keystore|p12|pfx|pem|key)$|.*firebase-adminsdk.*\.json$|service-account.*\.json$)' | grep -Ev '(^|/)\.env\.example$'; then
+          if git ls-files | grep -E '(^|/)(\.env($|\.)|\.dev\.vars$|key\.properties$|keystore\.jks$|.*\.(jks|keystore|p12|pfx|pem|key)$|.*firebase-adminsdk.*\.json$|service-account.*\.json$)' | grep -Ev '(^|/)\.env\.example$' >/dev/null; then
             echo '::error::Potential secret or signing material is tracked.'
             exit 1
           fi
@@ -51,7 +51,7 @@ jobs:
             '\bsk-[A-Za-z0-9_-]{20,}\b'
           )
           for pattern in "${checks[@]}"; do
-            if git grep -n -I -E -- "$pattern" -- ':!docs/**' ':!README.md' ':!.github/**'; then
+            if git grep -q -I -E -- "$pattern" -- ':!docs/**' ':!README.md' ':!.github/**'; then
               echo "::error::Possible committed secret matched a high-confidence pattern: $pattern"
               exit 1
             fi
@@ -61,7 +61,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if git grep -n -I -E -- 'NEXT_PUBLIC_[A-Z0-9_]*(SERVICE_ROLE|SECRET|PRIVATE_KEY|DATABASE_URL|ACCESS_TOKEN)' -- ':!.env.example'; then
+          if git grep -q -I -E -- 'NEXT_PUBLIC_[A-Z0-9_]*(SERVICE_ROLE|SECRET|PRIVATE_KEY|DATABASE_URL|ACCESS_TOKEN)' -- ':!.env.example'; then
             echo '::error::A server-only secret appears to use a public NEXT_PUBLIC_ variable.'
             exit 1
           fi
