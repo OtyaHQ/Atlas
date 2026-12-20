@@ -1,6 +1,7 @@
 import worker from "./index.mjs";
+import { handleQuicktellerStagingWebhook } from "./quickteller-webhook.mjs";
 
-// Private, read-only acceptance surface. Never use this entrypoint in production.
+// Private acceptance surface: identity reads and opt-in synthetic webhook evidence only.
 export default {
   async fetch(request, env) {
     const reject = (error, status) => Response.json({ error }, { status });
@@ -11,6 +12,9 @@ export default {
         typeof env.OID_STAGING_ACCESS_TOKEN !== "string" ||
         env.OID_STAGING_ACCESS_TOKEN.length < 32 || !env.OID?.fetch) {
       return reject("staging_configuration_invalid", 503);
+    }
+    if (new URL(request.url).pathname === "/v1/webhooks/quickteller") {
+      return handleQuicktellerStagingWebhook(request, env);
     }
     if (request.method !== "GET") return reject("method_not_allowed", 405);
     if (!["/health", "/v1/me"].includes(new URL(request.url).pathname)) {
