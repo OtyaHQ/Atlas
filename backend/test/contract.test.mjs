@@ -59,8 +59,7 @@ test("readiness checks include the operational tables exposed by the API", () =>
 
 test("production Worker manifest keeps Cloudflare Issues enabled across deploys", () => {
   const config = readFileSync(new URL("../../wrangler.toml", import.meta.url), "utf8");
-  assert.ok(config.includes("[observability.issues]
-enabled = true"));
+  assert.ok(config.includes("[observability.issues]\nenabled = true"));
 });
 
 test("company bootstrap requires the configured OID founder identity and an idempotency fingerprint", () => {
