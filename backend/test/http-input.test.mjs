@@ -49,7 +49,9 @@ test("declared oversized body is rejected before the request stream is read", as
     pull() {
       pulled = true;
     },
-  });
+    // Prevent the stream's own eager buffering from being mistaken for
+    // consumption by readJsonObject.
+  }, { highWaterMark: 0 });
   const request = new Request("https://opoint.test/input", {
     method: "POST",
     headers: { "content-length": "4096" },
@@ -92,5 +94,23 @@ test("bounded JSON reader rejects invalid UTF-8, malformed JSON and non-object J
   assert.deepEqual(await readJsonObject(array), {
     error: "invalid_json_object",
     status: 400,
+  });
+});
+
+
+
+test("understated Content-Length cannot bypass the actual byte limit", async () => {
+  const request = requestFrom(JSON.stringify({ name: "Opoint" }), {
+    "content-length": "2",
+  });
+  assert.deepEqual(await readJsonObject(request, 8), {
+    error: "request_too_large", status: 413,
+  });
+});
+
+test("a valid JSON object at the exact byte limit is accepted", async () => {
+  const body = JSON.stringify({ name: "Opoint" });
+  assert.deepEqual(await readJsonObject(requestFrom(body), new TextEncoder().encode(body).length), {
+    value: { name: "Opoint" },
   });
 });
