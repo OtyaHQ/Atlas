@@ -252,7 +252,9 @@ void main() {
 
       await tester.enterText(
         find.byWidgetPredicate(
-          (widget) => widget is TextField && widget.decoration.hintText == '+256700123456',
+          (widget) =>
+              widget is TextField &&
+              widget.decoration.hintText == '+256700123456',
         ),
         '+256700123456',
       );
@@ -266,7 +268,9 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text('A verification message was accepted for delivery. Enter the code when it arrives.'),
+        find.text(
+          'Your verification message was accepted for delivery. Enter the code when it arrives.',
+        ),
         findsNothing,
       );
       expect(

@@ -39,12 +39,7 @@ jobs:
 
       - name: Generate Android platform runner
         working-directory: apps/client
-        run: flutter create --project-name=opoint --org=com.otya --platforms=android .
-
-      - name: Install dependencies
-        working-directory: apps/client
-        run: flutter pub get
-
+        run: flutter create --no-pub --project-name=opoint --org=com.otya --platforms=android .
 
       - name: Install locked Dart dependencies
         working-directory: apps/client
@@ -53,7 +48,7 @@ jobs:
           set -euo pipefail
           test -s pubspec.lock || { echo 'ERROR: committed apps/client/pubspec.lock is missing'; exit 1; }
           BEFORE="$(sha256sum pubspec.lock | awk '{print $1}')"
-          flutter pub get
+          flutter pub get --enforce-lockfile
           AFTER="$(sha256sum pubspec.lock | awk '{print $1}')"
           test "$BEFORE" = "$AFTER" || { echo 'ERROR: flutter pub get changed the committed lockfile'; exit 1; }
           git -C "$GITHUB_WORKSPACE" diff --exit-code -- apps/client/pubspec.yaml apps/client/pubspec.lock
