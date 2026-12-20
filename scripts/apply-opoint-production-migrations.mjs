@@ -24,6 +24,7 @@ export const EXPECTED_MIGRATIONS = Object.freeze([
   ["0011_single_company_guard", "75025e09e9d950fd69d852cc97cecd1fb41e94c80f0c6a5d415eea7b5d12b123"],
   ["0012_branch_operations_metadata", "7c1d7f871332ed5640a3434f3a1f8d850f27a82d12035943c02b033d92bcea60"],
   ["0013_company_governance_compliance", "edc0866e5e7db5c455a48b9572cfd37c72e03f97c0d731f5672f8ab371489687"],
+  ["0014_journal_branch_scope", "e55addab512b9fc71136cde4025887d735fca51b5f81a9a8c247e07237301472"],
 ]);
 
 function fail(message) {
@@ -50,16 +51,24 @@ export function validateMigrationLedger(rows) {
 
 export function verifyMigrationSourceChecksum(version) {
   const entry = EXPECTED_MIGRATIONS.find(([name]) => name === version);
-  if (!entry || !["0012_branch_operations_metadata", "0013_company_governance_compliance"].includes(version)) {
-    fail("Only reviewed forward migration sources 0012 and 0013 can be checksum-verified here");
+  if (!entry || ![
+    "0012_branch_operations_metadata",
+    "0013_company_governance_compliance",
+    "0014_journal_branch_scope",
+  ].includes(version)) {
+    fail("Only reviewed forward migration sources 0012 through 0014 can be checksum-verified here");
   }
-  const path = version === "0012_branch_operations_metadata"
-    ? "backend/schema/migrations/0012_branch_operations_metadata.sql"
-    : "backend/schema/migrations/0013_company_governance_compliance.sql";
+  const path = {
+    "0012_branch_operations_metadata": "backend/schema/migrations/0012_branch_operations_metadata.sql",
+    "0013_company_governance_compliance": "backend/schema/migrations/0013_company_governance_compliance.sql",
+    "0014_journal_branch_scope": "backend/schema/migrations/0014_journal_branch_scope.sql",
+  }[version];
   const sql = readFileSync(path, "utf8");
   const marker = version === "0012_branch_operations_metadata"
     ? "-- Checksum covers the DDL/backfill above and excludes this ledger insert."
-    : "-- Checksum covers the DDL above and excludes this migration-ledger insert.";
+    : version === "0013_company_governance_compliance"
+      ? "-- Checksum covers the DDL above and excludes this migration-ledger insert."
+      : "-- Checksum covers the DDL/backfill above and excludes this migration-ledger insert.";
   const ddl = sql.split(marker)[0];
   if (ddl === sql || createHash("sha256").update(ddl, "utf8").digest("hex") !== entry[1]) {
     fail("Reviewed migration source checksum does not match " + version);
@@ -94,12 +103,12 @@ async function query(sql) {
 }
 
 function executeMigration(version) {
-  const file = version === "0012_branch_operations_metadata"
-    ? "backend/schema/migrations/0012_branch_operations_metadata.sql"
-    : version === "0013_company_governance_compliance"
-      ? "backend/schema/migrations/0013_company_governance_compliance.sql"
-      : null;
-  if (!file) fail("Only the reviewed Opoint production migrations 0012 and 0013 may be run here");
+  const file = {
+    "0012_branch_operations_metadata": "backend/schema/migrations/0012_branch_operations_metadata.sql",
+    "0013_company_governance_compliance": "backend/schema/migrations/0013_company_governance_compliance.sql",
+    "0014_journal_branch_scope": "backend/schema/migrations/0014_journal_branch_scope.sql",
+  }[version] || null;
+  if (!file) fail("Only the reviewed Opoint production migrations 0012 through 0014 may be run here");
   const result = spawnSync("npx", [
     "--yes", "wrangler@4.173.1", "d1", "execute", DATABASE_NAME,
     "--remote", "--yes", "--file", file, "--config", CONFIG,
@@ -153,10 +162,35 @@ async function verifyGovernanceMigration() {
   }
 }
 
+async function verifyJournalBranchMigration() {
+  const rows = await query("SELECT " +
+    "EXISTS(SELECT 1 FROM pragma_table_info('journal_entries') WHERE name='branch_id') AS branch_column," +
+    "EXISTS(SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_journal_company_branch_created') AS branch_index," +
+    "EXISTS(SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='journal_entry_branch_company_insert') AS insert_guard," +
+    "EXISTS(SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='journal_entry_branch_company_update') AS update_guard," +
+    "EXISTS(SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='journal_entry_branch_delete_guard') AS delete_guard," +
+    "EXISTS(SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='journal_entry_branch_identity_update_guard') AS identity_update_guard");
+  const row = rows[0];
+  if (!row || ["branch_column","branch_index","insert_guard","update_guard","delete_guard","identity_update_guard"].some(key => Number(row[key]) !== 1)) {
+    fail("Migration 0014 ledger row exists but one or more journal branch schema controls are missing");
+  }
+
+  const integrity = await query("SELECT " +
+    "(SELECT COUNT(*) FROM journal_entries e JOIN sales s ON s.company_id=e.company_id AND s.id=e.source_id WHERE e.source_type='RETAIL_SALE' AND (e.branch_id IS NULL OR e.branch_id<>s.branch_id)) AS retail_mismatches," +
+    "(SELECT COUNT(*) FROM journal_entries e JOIN stock_movements sm ON sm.company_id=e.company_id AND sm.id=e.source_id JOIN inventory_locations il ON il.company_id=sm.company_id AND il.id=sm.location_id WHERE e.source_type='OPENING_STOCK' AND (e.branch_id IS NULL OR e.branch_id<>il.branch_id)) AS stock_mismatches," +
+    "(SELECT COUNT(*) FROM journal_entries e WHERE e.branch_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM branches b WHERE b.company_id=e.company_id AND b.id=e.branch_id)) AS invalid_branch_references");
+  const check = integrity[0];
+  if (!check || Number(check.retail_mismatches) !== 0 ||
+      Number(check.stock_mismatches) !== 0 || Number(check.invalid_branch_references) !== 0) {
+    fail("Journal branch backfill or company ownership verification failed");
+  }
+}
+
 async function main() {
   if (!ACCOUNT_ID || !API_TOKEN) fail("Production Cloudflare credentials are required");
   verifyMigrationSourceChecksum("0012_branch_operations_metadata");
   verifyMigrationSourceChecksum("0013_company_governance_compliance");
+  verifyMigrationSourceChecksum("0014_journal_branch_scope");
   const config = readFileSync(CONFIG, "utf8");
   if (!config.includes('database_id = "' + DATABASE_ID + '"') ||
       !config.includes('migrations_dir = "backend/schema/migrations"')) {
@@ -218,10 +252,27 @@ async function main() {
     if (count !== 13) fail("Migration 0013 did not append the expected ledger record");
   }
 
-  if (count !== 13) fail("Production migration sequence is incomplete");
+  if (count === 13) {
+    const partial = await query("SELECT " +
+      "(SELECT COUNT(*) FROM pragma_table_info('journal_entries') WHERE name='branch_id') AS columns," +
+      "(SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='idx_journal_company_branch_created') AS indexes," +
+      "(SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('journal_entry_branch_company_insert','journal_entry_branch_company_update','journal_entry_branch_delete_guard','journal_entry_branch_identity_update_guard')) AS guards");
+    if (!partial[0] || Number(partial[0].columns) !== 0 ||
+        Number(partial[0].indexes) !== 0 || Number(partial[0].guards) !== 0) {
+      fail("Partial journal branch schema exists without migration 0014 ledger evidence; refusing duplicate DDL");
+    }
+    console.log("Applying reviewed forward-only migration 0014.");
+    executeMigration("0014_journal_branch_scope");
+    rows = await query("SELECT version,checksum_sha256 FROM opoint_schema_migrations ORDER BY version");
+    count = validateMigrationLedger(rows);
+    if (count !== 14) fail("Migration 0014 did not append the expected ledger record");
+  }
+
+  if (count !== 14) fail("Production migration sequence is incomplete");
   await verifyBranchMigration();
   await verifyGovernanceMigration();
-  console.log("Production Opoint D1 now has the reviewed 0012 and 0013 schemas and guards. No application records were seeded.");
+  await verifyJournalBranchMigration();
+  console.log("Production Opoint D1 now has the reviewed 0012–0014 schemas and guards. No application records were seeded.");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -41,6 +41,7 @@ const REQUIRED_TABLES = [
 ];
 const REQUIRED_GUARDS = [
   "companies_single_company_guard", "branches_one_active_primary_per_company", "branch_primary_status_guard",
+  "journal_entry_branch_company_insert", "journal_entry_branch_company_update", "journal_entry_branch_delete_guard", "journal_entry_branch_identity_update_guard",
   "trg_journal_post_balance_guard",
   "trg_journal_entry_update_posted_guard",
   "trg_journal_entry_delete_posted_guard",
@@ -1043,10 +1044,23 @@ async function handle(request, env) {
 
   if (request.method === "GET" && url.pathname === "/v1/ledger/entries") {
     if (!["OWNER","ADMIN","ACCOUNTANT","AUDITOR"].includes(membership.role_key)) return json({ error: "forbidden", requestId }, 403, requestId);
-    const rows = await env.DB.prepare(
-      "SELECT e.id,e.entry_number,e.source_type,e.source_id,e.status,e.currency,e.description,e.created_by,e.posted_by,e.created_at,e.posted_at,COALESCE(SUM(l.debit_amount),0) AS debit_total,COALESCE(SUM(l.credit_amount),0) AS credit_total FROM journal_entries e LEFT JOIN journal_lines l ON l.company_id=e.company_id AND l.journal_entry_id=e.id WHERE e.company_id=?1 GROUP BY e.id ORDER BY e.created_at DESC LIMIT 100"
-    ).bind(companyId).all();
-    return json({ data: rows.results || [], requestId }, 200, requestId);
+    const [rows, companyLevelEntries] = await Promise.all([
+      env.DB.prepare(
+        "SELECT e.id,e.branch_id,e.entry_number,e.source_type,e.source_id,e.status,e.currency,e.description,e.created_by,e.posted_by,e.created_at,e.posted_at,COALESCE(SUM(l.debit_amount),0) AS debit_total,COALESCE(SUM(l.credit_amount),0) AS credit_total FROM journal_entries e LEFT JOIN journal_lines l ON l.company_id=e.company_id AND l.journal_entry_id=e.id WHERE e.company_id=?1 AND (?2 IS NULL OR e.branch_id=?2) GROUP BY e.id ORDER BY e.created_at DESC LIMIT 100"
+      ).bind(companyId, scopedBranchId).all(),
+      env.DB.prepare(
+        "SELECT COUNT(*) AS total FROM journal_entries WHERE company_id=?1 AND branch_id IS NULL"
+      ).bind(companyId).first(),
+    ]);
+    return json({
+      data: rows.results || [],
+      scope: {
+        level: scopedBranchId ? "BRANCH" : "COMPANY",
+        branchId: scopedBranchId,
+        companyLevelEntriesExcluded: scopedBranchId ? Number(companyLevelEntries?.total || 0) : 0,
+      },
+      requestId,
+    }, 200, requestId);
   }
 
   if (request.method === "GET" && url.pathname === "/v1/payment-intents") {
