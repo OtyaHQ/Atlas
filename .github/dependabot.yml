@@ -24,3 +24,54 @@ updates:
       time: "05:45"
       timezone: "Africa/Kampala"
     open-pull-requests-limit: 5
+
+  - package-ecosystem: "pub"
+    directory: "/apps/client"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "05:55"
+      timezone: "Africa/Kampala"
+    open-pull-requests-limit: 5
+    groups:
+      client-flutter-safe-updates:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "npm"
+    directory: "/dashboard"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:05"
+      timezone: "Africa/Kampala"
+    open-pull-requests-limit: 5
+    groups:
+      dashboard-runtime-safe-updates:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "uv"
+    directory: "/backend/python"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:15"
+      timezone: "Africa/Kampala"
+    open-pull-requests-limit: 5
+    groups:
+      python-parity-safe-updates:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
