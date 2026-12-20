@@ -18,7 +18,7 @@ concurrency:
 jobs:
   deploy:
     name: Validate prerequisites and deploy private dashboard
-    if: github.ref == "refs/heads/main"
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
