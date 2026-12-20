@@ -22,29 +22,30 @@ test("masks phone and email values", () => {
   assert.equal(maskEmail("not-an-email"), null);
 });
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 test("staging identity service never binds to production Auth", () => {
-  const config = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../wrangler.toml"), "utf8");
-  assert.match(config, /binding\s*=\s*"OTYA_ID"[\s\S]*?service\s*=\s*"otya-id-staging"/);
+  const config = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../../wrangler.opoint-staging.toml"), "utf8");
+  assert.match(config, /binding\s*=\s*"OID"[\s\S]*?service\s*=\s*"oid-staging"/);
   assert.doesNotMatch(config, /service\s*=\s*"otya-auth"/);
   assert.match(config, /ENVIRONMENT\s*=\s*"staging"/);
+  assert.equal(existsSync(new URL("../wrangler.toml", import.meta.url)), false, "historical prototype must not have a deployable manifest");
 });
 
 test("OtyaPoint staging deployment is manual and waits for isolated Otya ID", () => {
-  const manifest = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
+  const manifest = readFileSync(new URL("../../../wrangler.opoint-staging.toml", import.meta.url), "utf8");
   const workflow = readFileSync(new URL("../../../.github/workflows/deploy-opoint-staging.yml", import.meta.url), "utf8");
   assert.match(manifest, /name = "opoint-api-staging"/);
   assert.match(manifest, /workers_dev = false/);
   assert.match(manifest, /ENVIRONMENT = "staging"/);
-  assert.ok(manifest.includes('binding = "OTYA_ID"\nservice = "otya-id-staging"'));
+  assert.ok(manifest.includes('binding = "OID"\nservice = "oid-staging"'));
   assert.doesNotMatch(manifest, /service = "otya-auth"/);
   assert.match(workflow, /workflow_dispatch:/);
   assert.match(workflow, /DEPLOY-STAGING/);
   assert.match(workflow, /CLOUDFLARE_API_TOKEN_STAGING/);
-  assert.ok(workflow.includes("/workers/scripts/otya-id-staging/settings"));
+  assert.ok(workflow.includes("/workers/scripts/oid-staging/settings"));
   assert.ok(workflow.includes("wrangler@4.173.1 deploy --config wrangler.opoint-staging.toml"));
-  assert.ok(workflow.includes("binding.service !== \'otya-id-staging\'"));
+  assert.ok(workflow.includes("binding.service !== \'oid-staging\'"));
 });

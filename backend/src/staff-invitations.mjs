@@ -1,3 +1,7 @@
+import { readJsonObject } from "./http-input.mjs";
+
+const readBody = (request, maxBytes = 8192) => readJsonObject(request, maxBytes);
+
 const INVITATION_ROLES = new Set([
   "ADMIN",
   "MANAGER",
@@ -28,22 +32,6 @@ function clean(value, max = 160) {
   return typeof value === "string"
     ? value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max)
     : "";
-}
-
-async function readBody(request, maxBytes = 8192) {
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > maxBytes) {
-    return { error: "request_too_large", status: 413 };
-  }
-  try {
-    const value = JSON.parse(raw);
-    if (!value || typeof value !== "object" || Array.isArray(value)) {
-      return { error: "invalid_json_object", status: 400 };
-    }
-    return { value };
-  } catch {
-    return { error: "invalid_json", status: 400 };
-  }
 }
 
 async function sha256Hex(value) {

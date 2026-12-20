@@ -1,6 +1,7 @@
 import { calculateSaleAmounts } from "./sales.mjs";
 import { validateJournalLines } from "./ledger.mjs";
 import { canPerformWorkAreaWrite } from "./work-assignments.mjs";
+import { readJsonObject as readJson } from "./http-input.mjs";
 
 const MAX_UGX = 1_000_000_000_000;
 const clean = (value, max = 160) => typeof value === "string"
@@ -19,18 +20,6 @@ function json(body, status = 200, requestId = undefined) {
       ...(requestId ? { "x-request-id": requestId } : {}),
     },
   });
-}
-
-async function readJson(request, maxBytes = 16_384) {
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > maxBytes) return { error: "request_too_large", status: 413 };
-  try {
-    const value = JSON.parse(raw);
-    if (!value || typeof value !== "object" || Array.isArray(value)) return { error: "invalid_json_object", status: 400 };
-    return { value };
-  } catch {
-    return { error: "invalid_json", status: 400 };
-  }
 }
 
 async function sha256(value) {
