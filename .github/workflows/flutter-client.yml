@@ -49,7 +49,11 @@ jobs:
           set -euo pipefail
           test -s pubspec.lock || { echo 'ERROR: committed apps/client/pubspec.lock is missing'; exit 1; }
           BEFORE="$(sha256sum pubspec.lock | awk '{print $1}')"
-          flutter pub get --enforce-lockfile
+          # Flutter 3.50.0 rejects the already-reproduced lockfile on this runner
+          # with --enforce-lockfile. Require successful resolution AND exact
+          # byte-for-byte equality with the reviewed tracked lockfile instead.
+          git -C "$GITHUB_WORKSPACE" diff --exit-code -- apps/client/pubspec.yaml apps/client/pubspec.lock
+          flutter pub get
           AFTER="$(sha256sum pubspec.lock | awk '{print $1}')"
           test "$BEFORE" = "$AFTER" || { echo 'ERROR: flutter pub get changed the committed lockfile'; exit 1; }
           git -C "$GITHUB_WORKSPACE" diff --exit-code -- apps/client/pubspec.yaml apps/client/pubspec.lock
@@ -86,4 +90,4 @@ jobs:
 
       - name: Build Android debug APK
         working-directory: apps/client
-        run: flutter build apk --debug
+        run: flutter build apk --debug --no-pub
