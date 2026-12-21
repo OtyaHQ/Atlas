@@ -446,7 +446,7 @@ export default function OtyaWorkspace() {
           <button onClick={logout} style={secondaryButton}>Sign out</button>
         </div>
       </header>
-      <section className="opoint-workspace-content" style={content}>
+      <section className="opoint-workspace-content" style={content} aria-busy={companyBusy}>
         <div className="opoint-workspace-intro" style={intro}>
           <div><p style={eyebrow}>COMPANY OPERATIONS</p><h1>Good to see you</h1><p style={muted}>Your access is determined by company membership, branch scope and separate work assignments.</p></div>
           {session.memberships.length > 1 && (
@@ -534,13 +534,21 @@ export default function OtyaWorkspace() {
           </section>
         ) : membership ? (
           <>
-            <section style={grid}>
+            <nav className="opoint-workspace-jump" aria-label="Company workspace sections">
+              <a href="#workspace-overview">Overview</a>
+              {canManageStaff && membership.company_status === "SETUP" && <a href="#workspace-activation">Company setup</a>}
+              {membership.status === "ACTIVE" && <a href="#workspace-catalog">Product catalogue</a>}
+              {membership.status === "ACTIVE" && ["OWNER", "ADMIN", "ACCOUNTANT", "AUDITOR"].includes(role) && <a href="#workspace-finance">Finance</a>}
+              {canManageStaff && <><a href="#workspace-staff">Staff</a><a href="#workspace-duties">Work assignments</a></>}
+              {canInvite && <a href="#workspace-invitations">Invitations</a>}
+            </nav>
+            <section id="workspace-overview" tabIndex={-1} style={grid}>
               <article style={panel}><p style={eyebrow}>COMPANY</p><h2>{membership.company_name || membership.company_slug || "Your company"}</h2><p style={muted}>Role: {role || "Staff"} · {membership.branch_name || "Company-wide / assigned branch scope"}</p><p style={smallMuted}>Company status: {membership.company_status || "UNKNOWN"}</p></article>
               <article style={panel}><p style={eyebrow}>YOUR WORK AREAS</p>{assignments.length ? assignments.map((item) => <div key={item.id} style={assignmentRow}><strong>{item.work_area.replace(/_/g, " ")}</strong><span style={smallMuted}>{item.duty_role} · {item.branch_name || "Assigned branch"}</span></div>) : <p style={muted}>No active work-area assignment is linked to this account.</p>}</article>
               <article style={panel}><p style={eyebrow}>BRANCH ACCESS</p>{branches.length ? branches.map((item) => <div key={item.id} style={assignmentRow}><strong>{item.name}</strong><span style={smallMuted}>{[item.town_council, item.district].filter(Boolean).join(", ")}</span></div>) : <p style={muted}>No active branch is available in your current scope.</p>}</article>
             </section>
 
-            {canManageStaff && membership.company_status === "SETUP" && <section style={panel}>
+            {canManageStaff && membership.company_status === "SETUP" && <section id="workspace-activation" tabIndex={-1} style={panel}>
               <div style={sectionHeader}>
                 <div><p style={eyebrow}>COMPANY ACTIVATION</p><h2>Complete setup before operations</h2><p style={muted}>The company remains in SETUP until its legal profile and compliance review are resolved. Staff, invitations, branches and work assignments can be prepared, but operational writes remain blocked.</p></div>
                 <span style={counter}>{activationReadiness?.readyToActivate ? "READY" : "SETUP"}</span>
@@ -600,11 +608,11 @@ export default function OtyaWorkspace() {
             </section>}
 
             {membership.status === "ACTIVE" && <div className="opoint-browser-views">
-              <ProductCatalog key={companyId} companyId={companyId}/>
-              {["OWNER", "ADMIN", "ACCOUNTANT", "AUDITOR"].includes(role) && <FinanceControlPanel key={companyId} companyId={companyId} endpoint="/api/otyapoint/browser-views"/>}
+              <div id="workspace-catalog" tabIndex={-1}><ProductCatalog key={companyId} companyId={companyId}/></div>
+              {["OWNER", "ADMIN", "ACCOUNTANT", "AUDITOR"].includes(role) && <div id="workspace-finance" tabIndex={-1}><FinanceControlPanel key={companyId} companyId={companyId} endpoint="/api/otyapoint/browser-views"/></div>}
             </div>}
 
-            {canManageStaff && <section style={panel}>
+            {canManageStaff && <section id="workspace-staff" tabIndex={-1} style={panel}>
               <div style={sectionHeader}><div><p style={eyebrow}>WORKFORCE</p><h2>Staff directory</h2><p style={muted}>Company membership and access status. Retail and Mobile Money duties are assigned separately.</p></div><span style={counter}>{staff.length} staff</span></div>
               {staff.length === 0 ? <p style={muted}>No staff memberships were returned for this company scope.</p> : (
                 <div style={tableWrap}><table style={table}><thead><tr><th>STAFF</th><th>ROLE</th><th>BRANCH</th><th>MEMBERSHIP</th><th>ACCESS CONTROL</th></tr></thead><tbody>
@@ -624,7 +632,7 @@ export default function OtyaWorkspace() {
               )}
             </section>}
 
-            {canManageStaff && <section style={panel}>
+            {canManageStaff && <section id="workspace-duties" tabIndex={-1} style={panel}>
               <div style={sectionHeader}><div><p style={eyebrow}>DUTY SEPARATION</p><h2>Retail and Mobile Money assignments</h2><p style={muted}>A staff job title alone does not grant access. Assign each work area independently.</p></div><span style={counter}>{staffAssignments.length} assignments</span></div>
               <form onSubmit={createWorkAssignment} style={inviteGrid}>
                 <label style={field}>Active staff member<select required value={assignmentStaff} onChange={(e) => setAssignmentStaff(e.target.value)} style={textInput}><option value="">Select staff</option>{assignableStaff.map((person) => <option key={person.membership_id} value={person.membership_id}>{person.display_name} · {person.role_key}</option>)}</select></label>
@@ -653,7 +661,7 @@ export default function OtyaWorkspace() {
               </div>
             </section>}
 
-            {canInvite && <section style={panel}>
+            {canInvite && <section id="workspace-invitations" tabIndex={-1} style={panel}>
               <div style={sectionHeader}><div><p style={eyebrow}>ONBOARDING</p><h2>Invite a staff member</h2><p style={muted}>An invitation does not grant access. New memberships start pending.</p></div></div>
               <form onSubmit={sendInvite} style={inviteGrid}>
                 <label style={field}>Full name<input required minLength={2} maxLength={120} value={inviteName} onChange={(e) => setInviteName(e.target.value)} style={textInput}/></label>
@@ -673,7 +681,7 @@ export default function OtyaWorkspace() {
             </section>}
           </>
         ) : null}
-        <div style={bottomNote}>Operational access is enforced by OtyaPoint on the server. This dashboard does not grant provider access or enable payment execution.</div>
+        <div style={bottomNote}>Operational access is enforced by OPoint on the server. This dashboard does not grant provider access or enable payment execution.</div>
       </section>
     </main>
   );
