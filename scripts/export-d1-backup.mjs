@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { appendFile, mkdir, rm, stat } from "node:fs/promises";
+import { appendFile, chmod, lstat, mkdir, rm } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { join } from "node:path";
@@ -48,6 +48,7 @@ export async function exportOtyaPointD1({
   runWrangler = (command, args, options) => execFileAsync(command, args, options),
 }) {
   accountId = required(accountId, "CLOUDFLARE_ACCOUNT_ID");
+  if (!/^[a-f0-9]{32}$/.test(accountId)) throw new Error("Invalid CLOUDFLARE_ACCOUNT_ID");
   apiToken = required(apiToken, "CLOUDFLARE_API_TOKEN");
   runId = required(String(runId ?? ""), "GITHUB_RUN_ID");
   attempt = required(String(attempt ?? ""), "GITHUB_RUN_ATTEMPT");
@@ -66,21 +67,27 @@ export async function exportOtyaPointD1({
       "--skip-confirmation",
       "--config", "wrangler.toml",
     ];
-    await runWrangler("npx", args, {
-      env: {
-        ...process.env,
-        CLOUDFLARE_ACCOUNT_ID: accountId,
-        CLOUDFLARE_API_TOKEN: apiToken,
-      },
-      timeout: 10 * 60 * 1000,
-      maxBuffer: 8 * 1024 * 1024,
-      windowsHide: true,
-    });
-    const fileStats = await stat(filePath);
+    try {
+      await runWrangler("npx", args, {
+        env: {
+          ...process.env,
+          CLOUDFLARE_ACCOUNT_ID: accountId,
+          CLOUDFLARE_API_TOKEN: apiToken,
+        },
+        timeout: 10 * 60 * 1000,
+        maxBuffer: 8 * 1024 * 1024,
+        windowsHide: true,
+      });
+    } catch {
+      // Wrangler errors can include temporary signed download URLs or response details.
+      throw new Error("Wrangler D1 export failed; check the dedicated backup credential and D1 access.");
+    }
+    const fileStats = await lstat(filePath);
     if (!fileStats.isFile()) throw new Error("Wrangler did not produce a regular SQL export");
     if (fileStats.size > DATABASE.maxBytes) {
       throw new Error("D1 export exceeds the configured 512 MiB safety limit");
     }
+    await chmod(filePath, 0o600);
     const digest = await hashFile(filePath, DATABASE.maxBytes);
     if (digest.bytes !== fileStats.size) throw new Error("D1 export size verification failed");
     return {
@@ -97,6 +104,7 @@ export async function exportOtyaPointD1({
 }
 
 async function main() {
+  process.umask(0o077);
   const runnerTemp = process.env.RUNNER_TEMP?.trim() || "/tmp";
   const result = await exportOtyaPointD1({
     accountId: process.env.CLOUDFLARE_ACCOUNT_ID,

@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs"
 const workflow = readFileSync(new URL("../.github/workflows/backup-d1.yml", import.meta.url), "utf8")
 
 test("production D1 export receives the dedicated Cloudflare token through Wrangler's expected variable", () => {
-  const exportStep = workflow.slice(workflow.indexOf("      - name: Export a consistent D1 SQL snapshot"), workflow.indexOf("      - name: Verify the runner provides AWS CLI"))
+  const exportStep = workflow.slice(workflow.indexOf("      - name: Export a consistent D1 SQL snapshot"), workflow.indexOf("      - name: Upload the snapshot to private R2"))
   assert.match(exportStep, /CLOUDFLARE_ACCOUNT_ID:\s*\$\{\{ vars\.CLOUDFLARE_ACCOUNT_ID \}\}/)
   assert.match(exportStep, /CLOUDFLARE_API_TOKEN:\s*\$\{\{ secrets\.OTYAPOINT_BACKUP_CLOUDFLARE_API_TOKEN \}\}/)
   assert.doesNotMatch(exportStep, /OTYAPOINT_BACKUP_CLOUDFLARE_API_TOKEN:\s*\$\{\{/)
@@ -40,5 +40,26 @@ test("standalone and deployment backups use scoped S3 auth and fail closed on re
     assert.ok(step.indexOf("::add-mask::") < step.indexOf("aws --endpoint-url"))
     assert.ok(step.indexOf('s3 cp "s3://$OBJECT_PATH"') < step.indexOf('test "$ACTUAL_SHA256"'))
     assert.ok(step.indexOf('test "$ACTUAL_BYTES"') < step.indexOf("Verified private R2 backup"))
+  }
+})
+
+test("backup and production deployments share the same concurrency group and perform preflight before exporting", () => {
+  const production = readFileSync(new URL("../.github/workflows/deploy-api.yml", import.meta.url), "utf8")
+  for (const source of [workflow, production]) {
+    assert.match(source, /group: opoint-production/)
+    assert.match(source, /cancel-in-progress: false/)
+    assert.ok(source.indexOf("tokens/verify") < source.indexOf("run: node scripts/export-d1-backup.mjs"))
+    assert.ok(source.indexOf("aws --version") < source.indexOf("run: node scripts/export-d1-backup.mjs"))
+    assert.ok(source.indexOf("SQL export changed before R2 upload (checksum mismatch)") < source.indexOf('s3 cp "$BACKUP_FILE"'))
+    assert.match(source, /umask 077/)
+  }
+  assert.match(workflow, /if: github.ref == 'refs\/heads\/main' && github.event_name == 'workflow_dispatch'/)
+})
+
+test("staging diagnostics require a dedicated token without a production fallback", () => {
+  for (const path of ["deploy-opoint-staging.yml", "deploy-opoint-dashboard-staging.yml"]) {
+    const staging = readFileSync(new URL("../.github/workflows/" + path, import.meta.url), "utf8")
+    assert.match(staging, /Configure the dedicated CLOUDFLARE_API_TOKEN_STAGING secret/)
+    assert.doesNotMatch(staging, /secrets\.CLOUDFLARE_API_TOKEN\s/);
   }
 })
