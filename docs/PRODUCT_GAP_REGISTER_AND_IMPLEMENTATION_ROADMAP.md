@@ -4,6 +4,10 @@
 **Scope:** Opoint's Otya-operated one-company deployment, with multiple branches/outlets and workforce; Uganda-first working assumption. Supersedes prior customer-owned distribution plans  
 **Release posture:** production API is private; provider, payment and AI execution are disabled. This register is a build plan, not permission to activate regulated services.
 
+## Scope correction — 22 December 2026
+
+The company-only model is authoritative. This is a historical readiness assessment, not current deployment evidence. The OID, OPoint API and dashboard staging Workers now exist; their complete authenticated workflow and provider UAT still require evidence. Do not interpret any historical reference to tenant onboarding, independent customer hosting or multi-company expansion as current product scope.
+
 ## Executive assessment
 
 Opoint already has a substantial backend foundation: company and branch records, workforce memberships and assignments, retail product and stock records, cash sessions, cash-only retail sales, a balanced double-entry journal, provider relationship/outlet/operator records, provider-balance observations, statement/message evidence records, receipts and security guards.
@@ -78,9 +82,9 @@ Single-company release acceptance:
 
 ### Legal entity and licensing
 
-The onboarding wizard must collect the customer's actual registered/trading entity, registration number, TIN, legal and trading names, business address, directors/beneficial owners and authorised signatories as applicable. Do not represent Otya Holdings Limited as incorporated until registration is confirmed.
+The restricted founder-only provisioning and company legal-profile workflow must record Otya's actual registered/trading entity, registration number, TIN, legal and trading names, business address, directors/beneficial owners and authorised signatories as applicable. Do not represent Otya Holdings Limited as incorporated until registration is confirmed.
 
-For mobile-money agency activity, Opoint must record the licensed provider/principal, executed agency agreement, approved outlet/premises, allowed services, training/agent identifiers, limits, due-diligence evidence, approval dates and suspension/expiry. The National Payment Systems (Agents) Regulations place agent approval and appointment requirements on the licensee and require due diligence, an agency agreement and AML/CFT/operational controls. Do not let a tenant self-select an arbitrary "agent" status. If Otya intends to aggregate, route, hold or settle third-party funds in its own name, obtain a separate Ugandan legal and Bank of Uganda licensing assessment before designing or enabling that role.
+For mobile-money agency activity, Opoint must record the licensed provider/principal, executed agency agreement, approved outlet/premises, allowed services, training/agent identifiers, limits, due-diligence evidence, approval dates and suspension/expiry. The National Payment Systems (Agents) Regulations place agent approval and appointment requirements on the licensee and require due diligence, an agency agreement and AML/CFT/operational controls. Do not let staff self-select an arbitrary "agent" status. If Otya intends to aggregate, route, hold or settle third-party funds in its own name, obtain a separate Ugandan legal and Bank of Uganda licensing assessment before designing or enabling that role.
 
 Reference: https://media.ulii.org/media/legislation/128578/source_file/c4332b0eaca625fd/ug-act-si-2021-19-publication-document.pdf
 
@@ -102,7 +106,7 @@ The tax pack must also support the other applicable tax calculations and reporti
 
 ### Personal data protection
 
-The Opoint operator is likely to process customer, employee, director, supplier and identity data. Complete a PDPO registration assessment for each legal entity and Otya's roles as controller and/or processor. Uganda's PDPO states that organisations collecting personal data must register; its portal supports controller, processor and collector registration. Design for privacy notices, purpose limitation, minimisation, DPO contact, retention schedule, rights requests, processor agreements, breach response, access logging and cross-border transfers before production onboarding.
+The Opoint operator is likely to process customer, employee, director, supplier and identity data. Complete a PDPO registration assessment for Otya's actual legal operator and its roles as controller and/or processor. Uganda's PDPO states that organisations collecting personal data must register; its portal supports controller, processor and collector registration. Design for privacy notices, purpose limitation, minimisation, DPO contact, retention schedule, rights requests, processor agreements, breach response, access logging and cross-border transfers before production onboarding.
 
 References:
 - https://pdpo.go.ug/
@@ -116,9 +120,9 @@ Also add customer fee disclosure before confirmation, clear receipts, dispute/re
 
 ## 4. Architecture and product workstreams
 
-### A. Tenant and identity foundation
+### A. Single-company identity foundation
 
-Deliver company onboarding and verification, multiple memberships, branch/company switching, OID SSO, secure same-origin BFF, staff invitations, approval, suspension, role changes, access recertification and platform support delegation. OID authenticates identity; Opoint owns tenant membership and permissions.
+Deliver one-time founder-only provisioning and legal-profile verification, one company with multiple branches and staff assignments, OID SSO, secure same-origin BFF, staff invitations, approval, suspension, role changes and access recertification. OID authenticates identity; Opoint owns company membership and permissions. No public company signup, company switching or second company.
 
 ### B. Finance, provider and reconciliation foundation
 
@@ -148,13 +152,13 @@ Add tenant-isolation and abuse testing, rate limits, credential rotation, depend
 
 | Stage | Scope | Exit gate |
 |---|---|---|
-| 0 — Legal/entity readiness | Confirm launch jurisdiction; Otya/tenant legal entity, TIN, signatories, PDPO, provider contract/agent appointment and tax classification | Documentary checklist approved; no assumption of provider or regulatory permission |
-| 1 — Multi-tenant and identity | Resolve single-company guard, full tenant isolation tests, OID workspace/SSO, branch roles and invitation approvals | Two or more isolated test companies pass positive and negative access tests |
+| 0 — Legal/entity readiness | Confirm launch jurisdiction; Otya's legal operator, TIN, signatories, PDPO, provider contract/agent appointment and tax classification | Documentary checklist approved; no assumption of provider or regulatory permission |
+| 1 — Single-company and identity | Preserve the single-company guard, OID workspace/SSO, branch roles, invitation approvals, and role/work-area authorization | The second-company insert and public signup fail; multiple branches and staff work with positive/negative authorization tests |
 | 2 — Retail operations | POS terminal/till, inventory/procurement, cash sessions, split tender, refunds/returns and tax snapshots | Complete retail lifecycle tests, cash close and stock reconciliation |
 | 3 — Agency and providers | One provider/product at a time; sandbox adapter, callback, status enquiry, limits, float, reversals, reconciliation and UAT | Provider written approval, zero unexplained test variance and explicit owner activation |
 | 4 — Accounting/tax/compliance | General ledger, bank reconciliation, EFRIS/tax pack, complaints, retention and compliance reports | Finance and tax review, fiscal evidence and close reports reconcile |
 | 5 — Mobile and workforce scale | Flutter app, device management, shifts, HR, notifications, safe offline drafts and multi-branch management | Device acceptance, app security review and role/branch acceptance |
-| 6 — Enterprise scale | Multi-currency/country, franchise/group, APIs, support operations, DR and analytics | Per-country compliance certification and tested RTO/RPO |
+| 6 — Enterprise scale | Approved internal divisions, additional branches, APIs, support operations, DR and analytics | Per-country compliance certification and tested RTO/RPO |
 
 ## 6. Current deployment and repository notes
 
@@ -162,7 +166,7 @@ Add tenant-isolation and abuse testing, rate limits, credential rotation, depend
 - Current capabilities endpoint says agency operations, bills, airtime/data and EFRIS submission are disabled.
 - Agency and payment intent list endpoints are read-only. Do not mistake them for initiation or reconciliation completion.
 - The current retail write path accepts cash only.
-- The single-company guard is present in the latest main migration and is verified by a test; removal needs a deliberate multi-tenant redesign and new tests.
+- The single-company guard is intentional and must remain. Do not remove it to make company signup or branch creation work.
 - PR #166 contains the proposed Otya ID workforce workspace and a staging dashboard/API isolation approach; it remains draft. It must be brought up to date with current main and pass exact-head validation.
 - PR #170 documents the agency/retail/provider operating model; it is documentation-only and is not a deployment.
 

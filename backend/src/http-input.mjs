@@ -16,10 +16,12 @@ export async function readJsonObject(request, maxBytes = 16_384) {
   const declaredLength = request.headers.get("content-length");
   if (declaredLength !== null) {
     if (!/^[0-9]+$/.test(declaredLength)) {
+      void request.body?.cancel().catch(() => {});
       return { error: "invalid_content_length", status: 400 };
     }
     const declaredBytes = Number(declaredLength);
     if (!Number.isSafeInteger(declaredBytes) || declaredBytes > maxBytes) {
+      void request.body?.cancel().catch(() => {});
       return { error: "request_too_large", status: 413 };
     }
   }
@@ -37,22 +39,15 @@ export async function readJsonObject(request, maxBytes = 16_384) {
 
       totalBytes += value.byteLength;
       if (totalBytes > maxBytes) {
-        try {
-          await reader.cancel();
-        } catch {
-          // The body is already being rejected; cancellation failure does not
-          // change the response or permit the body to be parsed.
-        }
+        // Cancellation of a tee'd body can wait for the other branch.
+        // Reject now; the cancellation promise must not delay the response.
+        void reader.cancel().catch(() => {});
         return { error: "request_too_large", status: 413 };
       }
       chunks.push(value);
     }
   } catch {
-    try {
-      await reader.cancel();
-    } catch {
-      // Ignore cancellation failures while failing closed.
-    }
+    void reader.cancel().catch(() => {});
     return { error: "invalid_request_body", status: 400 };
   } finally {
     reader.releaseLock();

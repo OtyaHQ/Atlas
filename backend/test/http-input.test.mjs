@@ -114,3 +114,26 @@ test("a valid JSON object at the exact byte limit is accepted", async () => {
     value: { name: "Opoint" },
   });
 });
+
+test("oversized body rejection does not wait for an unresolved cancellation", async () => {
+  let cancelled = false;
+  let completeCancel;
+  const cancellation = new Promise(resolve => { completeCancel = resolve; });
+  const stream = new ReadableStream({
+    pull(controller) { controller.enqueue(new Uint8Array(2048)); },
+    cancel() { cancelled = true; return cancellation; },
+  });
+  const request = new Request("https://opoint.test/input", { method: "POST", body: stream, duplex: "half" });
+  let timeout;
+  try {
+    const result = await Promise.race([
+      readJsonObject(request, 1024),
+      new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error("rejection was blocked by cancellation")), 500); }),
+    ]);
+    assert.deepEqual(result, { error: "request_too_large", status: 413 });
+    assert.equal(cancelled, true);
+  } finally {
+    clearTimeout(timeout);
+    completeCancel();
+  }
+});

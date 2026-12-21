@@ -117,6 +117,6 @@ A release must pass schema/migration validation, API and authorization tests, fi
 See [Architecture](docs/ARCHITECTURE.md), [Firebase setup](docs/FIREBASE_SETUP.md) and [Security](SECURITY.md).
 
 
-## Offline retail target
+## Offline operation
 
-Opoint's customer-owned deployment has a local/offline retail target for stores with unreliable connectivity. Android and OWeb will use one local Opoint API and authoritative store database. Offline cash and stock drafts remain pending until the local Opoint server commits them; provider-dependent mobile-money, bill-pay and other external operations remain pending/unknown until authoritative provider reconciliation. The local API, SQLite single-workstation adapter, multi-till PostgreSQL adapter, offline sync, backup/restore and signed updater are not yet complete. See [the local/offline retail architecture](docs/LOCAL_OFFLINE_RETAIL_ARCHITECTURE.md).
+OPoint is for Otya's own company only. Android and OWeb use the existing OPoint API, OID and company membership boundary. On unreliable networks, encrypted, expiring retail drafts may be queued for authorised server reconciliation; a draft is not a finished sale, journal entry, payment, or provider-confirmed operation. Never execute provider transactions offline. Customer-hosted distributions, alternative local identity systems and public company signup are outside the current scope.
