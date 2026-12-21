@@ -1,11 +1,11 @@
-## 0. Provisioning status — 11 November 2026
+## 0. Provisioning status — 21 December 2026
 
-The OPoint Android Firebase App ID was supplied and is recorded below. The Firebase project ID and project number have not yet been independently verified from Firebase Console or a current `google-services.json`; do not infer the project ID from the App ID or deploy server-side Firebase credentials until verified:
+The OPoint project and Android registration were independently inspected in Firebase Console on 21 December 2026. The console confirms the dedicated production project and the following Android identity. FCM HTTP v1 is enabled and the legacy API is disabled. No Android SHA fingerprints were registered at inspection; App Check is not yet enforced.
 
 | Field | Confirmed value |
 |---|---|
-| Firebase project ID | **Not yet verified** |
-| Firebase project number / sender ID | `364659191146` (parsed from the supplied Firebase Android App ID; confirm in Firebase Console) |
+| Firebase project ID | `opoint-otya-prod` |
+| Firebase project number / sender ID | `364659191146` |
 | Firebase Android App ID | `1:364659191146:android:159ab2c76deafd5628c913` |
 | Android application ID | `com.otya.opoint` |
 | OAuth client entries in this config | None |
@@ -14,40 +14,40 @@ The current `google-services.json` has not been independently verified in this r
 
 # OPoint Firebase setup (manual console checklist)
 
-Firebase project creation and app registration must be completed in the Firebase Console by an authorised Otya administrator. **OPoint and Omy Play use separate Firebase projects and separate Android application IDs.** OPoint's Android App ID is recorded below; its project ID still needs verification. Omy Play uses its own dedicated Firebase project `omyplay-otya-prod` and Android application ID `com.otya.omyplay`. Do not register either app in the other product's Firebase project.
+Firebase project creation and Android/web registrations are already present; do not create duplicate projects or app registrations. **OPoint and Omy Play use separate Firebase projects and separate Android application IDs.** OPoint's project identity and Android App ID are verified above. Omy Play uses its own dedicated Firebase project `omyplay-otya-prod` and Android application ID `com.otya.omyplay`. Do not register either app in the other product's Firebase project.
 
 ## 1. Product identity and package names
 
 | Product | Android application ID | Firebase project |
 |---|---|---|
-| OPoint | `com.otya.opoint` | New dedicated OPoint project |
+| OPoint | `com.otya.opoint` | `opoint-otya-prod` |
 | Omy Play | `com.otya.omyplay` | `omyplay-otya-prod` |
 
 Omy Play's current rebuild uses `com.otya.omyplay`; its Firebase app registration is separate from OPoint.
 
 OPoint is a new Android app and should use `com.otya.opoint`, provided the identifier is not already registered in Google Play or another relevant distribution channel. Confirm it before registering. Once an app is published, changing the application ID makes it a different app rather than an update.
 
-## 2. Create the OPoint project
+## 2. Existing OPoint project (do not recreate)
 
 1. Open https://console.firebase.google.com/
-2. Create a new project named **OPoint**.
-3. If the project does not yet exist, `opoint-otya-prod` may be requested if available. If it already exists, record its actual project ID; Firebase project IDs are globally unique and cannot be changed after creation.
+2. Open the existing **OPoint** project, `opoint-otya-prod`.
+3. Verify the project number and app identifiers against the table above.
 4. Keep this project separate from Omy Play's `omyplay-otya-prod` Firebase project.
 5. Enable Google Analytics only if its data collection purpose and consent/privacy notices are configured for OPoint.
 
-## 3. Register the OPoint Android app
+## 3. Existing OPoint Android app
 
-1. In the new OPoint Firebase project, add an Android app.
-2. Enter this exact application ID: `com.otya.opoint`.
-3. Enter an internal nickname such as `OPoint Android`.
+1. In the existing OPoint Firebase project, open the registered Android app.
+2. Confirm the exact application ID: `com.otya.opoint`.
+3. Confirm the Firebase App ID matches the table above.
 4. Download `google-services.json` for the OPoint app. It is a client configuration file with identifiers, not a server service-account private key.
 5. Keep the file out of public repositories and apply the team's private build-configuration process.
 
 Do not register `com.otya.omyplay` in this OPoint project. That app belongs to Omy Play.
 
-## 4. Enable mobile services
+## 4. Mobile service rollout
 
-Enable:
+FCM HTTP v1 is enabled in the console, but backend delivery is not validated. Configure the following only after client implementation and acceptance testing, with consent where required:
 - Firebase Cloud Messaging;
 - Firebase App Check;
 - Crashlytics;
