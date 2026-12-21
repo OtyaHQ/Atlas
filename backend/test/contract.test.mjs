@@ -67,9 +67,12 @@ test("company bootstrap requires the configured OID founder identity and an idem
   const block = source.slice(source.indexOf("async function createCompany"), source.indexOf("function normalizeBranchInput", source.indexOf("async function createCompany")));
   assert.match(block, /identity\.emailVerified !== true/);
   assert.match(block, /verified_account_email_required/);
-  assert.match(block, /resolveOpointSecret\(env\.OTYAPOINT_BOOTSTRAP_OWNER_ID\)/);
+  const guard = source.slice(source.indexOf("async function isAuthorizedBootstrapOwner"), source.indexOf("async function createCompany"));
+  assert.match(guard, /identity\.emailVerified !== true/);
+  assert.match(guard, /resolveOpointSecret\(env\.OTYAPOINT_BOOTSTRAP_OWNER_ID\)/);
+  assert.match(guard, /authorizedOwnerSubject && identity\.userId === authorizedOwnerSubject/);
+  assert.match(block, /!await isAuthorizedBootstrapOwner\(env, identity\)/);
   assert.match(block, /owner_bootstrap_not_authorized/);
-  assert.match(block, /identity\.userId !== authorizedOwnerSubject/);
   assert.match(block, /JSON\.stringify\(\{ displayName, legalName, branchName, ownerName \}\)/);
   assert.match(block, /idempotency_key_reused_with_different_request/);
 });
