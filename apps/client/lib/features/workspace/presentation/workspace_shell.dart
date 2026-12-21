@@ -45,16 +45,17 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
         titleSpacing: isWide ? 24 : null,
         title: _OpointWordmark(companyName: widget.companyName),
         actions: [
-          if (widget.memberships.length > 1)
+          if (isWide && widget.memberships.length > 1)
             _CompanyPicker(
               memberships: widget.memberships,
               selectedCompanyId: widget.selectedCompanyId,
               onChanged: widget.onCompanyChanged,
             ),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: _BuildStatus(role: widget.role),
-          ),
+          if (isWide)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: _BuildStatus(role: widget.role),
+            ),
           IconButton(
             onPressed: widget.onSignOut,
             tooltip: 'Sign out',
@@ -69,6 +70,10 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
               child: SafeArea(
                 child: _MobileNavigation(
                   companyName: widget.companyName,
+                  role: widget.role,
+                  memberships: widget.memberships,
+                  selectedCompanyId: widget.selectedCompanyId,
+                  onCompanyChanged: widget.onCompanyChanged,
                   selected: _selectedSection,
                   onSelected: (section) {
                     Navigator.of(context).pop();
@@ -172,25 +177,33 @@ class _OpointWordmark extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 11),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Opoint',
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.3),
-            ),
-            Text(
-              companyName == null || companyName!.isEmpty
-                  ? 'BUSINESS WORKSPACE'
-                  : companyName!,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: colors.onSurfaceVariant,
-                letterSpacing: 0.8,
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Opoint',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
+                ),
               ),
-            ),
-          ],
+              Text(
+                companyName == null || companyName!.isEmpty
+                    ? 'BUSINESS WORKSPACE'
+                    : companyName!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  letterSpacing: 0.8,
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -269,9 +282,17 @@ class _MobileNavigation extends StatelessWidget {
     required this.selected,
     required this.onSelected,
     required this.companyName,
+    required this.role,
+    required this.memberships,
+    required this.selectedCompanyId,
+    required this.onCompanyChanged,
   });
 
   final String companyName;
+  final String role;
+  final List<OpointMembership> memberships;
+  final String selectedCompanyId;
+  final ValueChanged<String> onCompanyChanged;
   final WorkspaceSection selected;
   final ValueChanged<WorkspaceSection> onSelected;
 
@@ -285,7 +306,23 @@ class _MobileNavigation extends StatelessWidget {
         Container(
           color: colors.surfaceContainerLow,
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
-          child: _OpointWordmark(companyName: companyName),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _OpointWordmark(companyName: companyName),
+              const SizedBox(height: 12),
+              _BuildStatus(role: role),
+              if (memberships.length > 1) ...[
+                const SizedBox(height: 12),
+                const Text('Company'),
+                _CompanyPicker(
+                  memberships: memberships,
+                  selectedCompanyId: selectedCompanyId,
+                  onChanged: onCompanyChanged,
+                ),
+              ],
+            ],
+          ),
         ),
         const SizedBox(height: 10),
         for (final section in WorkspaceSection.values)
@@ -323,7 +360,9 @@ class _WorkspaceContent extends StatelessWidget {
     final colors = theme.colorScheme;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(
+        MediaQuery.sizeOf(context).width < 600 ? 16 : 24,
+      ),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1120),

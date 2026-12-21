@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
 type LoginResult = {
   error?: string;
@@ -15,10 +15,13 @@ export default function LoginForm() {
   const [recoveryCode, setRecoveryCode] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
   const [error, setError] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setError("");
     try {
@@ -26,6 +29,7 @@ export default function LoginForm() {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         credentials: "same-origin",
+        signal: AbortSignal.timeout(30_000),
         body: JSON.stringify({
           email,
           password,
@@ -34,7 +38,7 @@ export default function LoginForm() {
         }),
       });
       const result = await response.json().catch(() => ({})) as LoginResult;
-      if (!response.ok) {
+      if (!response.ok || result.authenticated !== true) {
         const message = result.code === "TWO_FACTOR_REQUIRED"
           ? "Enter your authenticator code or a recovery code."
           : result.error || "Sign in could not be completed.";
@@ -45,12 +49,13 @@ export default function LoginForm() {
     } catch {
       setError("The identity service is temporarily unavailable. Please try again.");
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }
 
   return (
-    <form className="login-form" onSubmit={submit}>
+    <form className="login-form" onSubmit={submit} aria-busy={busy}>
       {error ? <div className="message error" role="alert">{error}</div> : null}
       <div className="field">
         <label htmlFor="email">Otya Account email</label>
@@ -63,6 +68,7 @@ export default function LoginForm() {
           required
           maxLength={254}
           value={email}
+          disabled={busy}
           onChange={event => setEmail(event.target.value)}
           placeholder="name@example.com"
         />
@@ -77,6 +83,7 @@ export default function LoginForm() {
           required
           maxLength={1024}
           value={password}
+          disabled={busy}
           onChange={event => setPassword(event.target.value)}
           placeholder="Your Otya Account password"
         />
@@ -91,7 +98,7 @@ export default function LoginForm() {
           maxLength={12}
           value={totpCode}
           onChange={event => setTotpCode(event.target.value)}
-          disabled={useRecovery}
+          disabled={busy || useRecovery}
           placeholder="Optional 2-step code"
         />
       </div>
@@ -104,7 +111,7 @@ export default function LoginForm() {
           maxLength={128}
           value={recoveryCode}
           onChange={event => setRecoveryCode(event.target.value)}
-          disabled={!useRecovery}
+          disabled={busy || !useRecovery}
           placeholder="Use only when authenticator is unavailable"
         />
       </div>
@@ -112,6 +119,7 @@ export default function LoginForm() {
         <input
           type="checkbox"
           checked={useRecovery}
+          disabled={busy}
           onChange={event => {
             setUseRecovery(event.target.checked);
             setTotpCode("");

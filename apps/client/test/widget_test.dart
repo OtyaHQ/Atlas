@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:opoint_client/app/opoint_app.dart';
 import 'package:opoint_client/features/auth/data/oid_auth_repository.dart';
+import 'package:opoint_client/features/workspace/presentation/workspace_shell.dart';
 
 class FakeAuthRepository implements OpointSessionRepository {
   FakeAuthRepository(
@@ -82,6 +83,66 @@ void setWideViewport(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets('phone workspace keeps company selector in the drawer', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final memberships = [
+      OpointMembership(
+        membershipId: 'membership-1',
+        companyId: 'company-1',
+        companyName: 'A very long company name for a compact mobile phone',
+        companySlug: 'company-one',
+        displayName: 'Owner',
+        role: 'OWNER',
+        branchName: 'Main branch',
+      ),
+      OpointMembership(
+        membershipId: 'membership-2',
+        companyId: 'company-2',
+        companyName: 'Second company',
+        companySlug: 'company-two',
+        displayName: 'Owner',
+        role: 'OWNER',
+        branchName: 'Main branch',
+      ),
+    ];
+    String? changedCompany;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: WorkspaceShell(
+          companyName: memberships.first.companyName,
+          role: 'OWNER',
+          email: 'staff@example.com',
+          authRepository: FakeAuthRepository(session(memberships: memberships)),
+          memberships: memberships,
+          selectedCompanyId: memberships.first.companyId,
+          onCompanyChanged: (value) => changedCompany = value,
+          onSignOut: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(DropdownButton<String>), findsNothing);
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(DropdownButton<String>), findsOneWidget);
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Second company').last);
+    await tester.pumpAndSettle();
+    expect(changedCompany, 'company-2');
+  });
+
   testWidgets('Opoint sign-in requests a public Otya ID', (tester) async {
     setWideViewport(tester);
     addTearDown(tester.view.resetPhysicalSize);
