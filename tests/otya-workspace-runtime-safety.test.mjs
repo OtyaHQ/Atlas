@@ -84,12 +84,23 @@ test("malformed or mismatched Opoint membership response cannot unlock owner set
   }
 });
 
-test("verified identity and matching empty membership list permit legitimate owner setup", async () => {
+test("empty memberships alone do not permit owner setup", async () => {
   identity = verifiedIdentity();
   company = { data: { userId: "synthetic", memberships: [] } };
   const result = await getOtyaSession(sessionRequest());
   assert.equal(result.authenticated, true);
   assert.deepEqual(result.session.memberships, []);
+  assert.equal(result.session.ownerBootstrapAllowed, false);
+});
+
+test("owner bootstrap eligibility requires an explicit true from Opoint and no active memberships", async () => {
+  identity = verifiedIdentity();
+  for (const [ownerBootstrapAllowed, memberships, expected] of [[true, [], true], ["true", [], false], [true, [{company_id: "company-a", role_key: "OWNER", status: "ACTIVE"}], false]]) {
+    company = { data: { userId: "synthetic", memberships, ownerBootstrapAllowed } };
+    const result = await getOtyaSession(sessionRequest());
+    assert.equal(result.authenticated, true);
+    assert.equal(result.session.ownerBootstrapAllowed, expected);
+  }
 });
 
 function viewRequest(query, init = {}) {

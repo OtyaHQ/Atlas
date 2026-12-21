@@ -1,6 +1,6 @@
 # Opoint customer-owned distribution model
 
-**Status:** approved target architecture; not yet a released standalone installation.  
+**Status:** superseded historical proposal. On 2026-12-21 the owner confirmed Opoint and OWeb are company-only software; do not implement standalone customer distribution, customer provisioning or alternative customer database/identity profiles. Preserve existing Otya production and staging resources. The following historical proposal is retained for context only, not as an active engineering mandate.  
 **Applies to:** Opoint application, its client packages, and the companion OWeb browser workspace.
 
 ## 1. Two deployment profiles must remain distinct

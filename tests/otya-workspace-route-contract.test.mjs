@@ -38,7 +38,7 @@ test("the BFF session lookup reads memberships from Opoint after verifying the O
   assert.ok(verify >= 0);
   assert.ok(membershipFetch > verify);
   assert.match(runtime, /emailVerified:\s*verified\.body\.email_verified === true/);
-  assert.match(runtime, /memberships,\s*accessToken/);
+  assert.match(runtime, /memberships,\s*ownerBootstrapAllowed: memberships\.length === 0 && responseData\.ownerBootstrapAllowed === true,\s*accessToken/);
 });
 
 test("the browser workspace uses same-origin BFF routes and never stores bearer tokens", () => {
@@ -72,7 +72,7 @@ test("a verified invitee can redeem an invitation before they have an active com
   assert.ok(activationHandler > membershipGuard);
 });
 
-test("first-owner setup is shown only to a verified identity with no active or pending membership", () => {
+test("first-owner setup is shown only to an explicitly eligible verified identity with no membership", () => {
   const client = read("app/workspace/workspace-client.tsx");
   assert.match(client, /session\.memberships\.length === 0/);
   assert.match(client, /pendingMembershipsLoaded/);
@@ -81,7 +81,11 @@ test("first-owner setup is shown only to a verified identity with no active or p
   assert.match(client, /setPendingMembershipsLoaded\(true\)/);
   assert.match(client, /pendingMemberships\.length > 0/);
   assert.match(client, /session\.user\.emailVerified/);
-  assert.match(client, /OTYAPOINT_BOOTSTRAP_OWNER_ID/);
+  assert.match(client, /session\.user\.emailVerified && session\.ownerBootstrapAllowed/);
+  assert.match(client, /result\.ownerBootstrapAllowed === true/);
+  assert.doesNotMatch(client, /OTYAPOINT_BOOTSTRAP_OWNER_ID/);
+  assert.match(client, /Company access required/);
+  assert.match(read('app/api/otyapoint/session/route.ts'), /ownerBootstrapAllowed: result\.session\.ownerBootstrapAllowed === true/);
   assert.match(client, /\/api\/otyapoint\/company\/bootstrap/);
   assert.match(client, /Idempotency-Key/);
 });
