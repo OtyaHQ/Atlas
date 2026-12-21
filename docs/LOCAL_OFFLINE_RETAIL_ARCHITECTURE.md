@@ -1,6 +1,6 @@
 # Opoint local and offline retail architecture
 
-**Status:** target architecture; the implementation is not complete. This document defines a customer-owned deployment without changing the current Otya-operated production profile.
+**Status:** superseded historical distribution proposal. Customer-owned/offline server distributions are outside the 2026-12-21 company-only scope. Retain the following safety principles for any separately reviewed internal offline resilience work; no alternate authority, local identity system, separate company or provider execution is approved.
 
 ## 1. One Opoint system, two clients
 

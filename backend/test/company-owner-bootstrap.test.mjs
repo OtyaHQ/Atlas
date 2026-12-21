@@ -29,6 +29,7 @@ function makeEnv(userId, ownerBinding, options = {}) {
       const statement = {
         bind() { return statement; },
         async first() { return options.firstResults?.shift?.() ?? null; },
+        async all() { return { results: options.memberships ?? [] }; },
       };
       return statement;
     },
@@ -118,4 +119,22 @@ test("an already provisioned company rejects a new first-owner request", async (
   assert.equal(response.status, 409);
   assert.deepEqual(await response.json(), { error: "company_already_provisioned" });
   assert.equal(fixture.wasDatabaseTouched(), true);
+});
+
+test("only the approved owner of an unprovisioned installation sees bootstrap eligibility", async () => {
+  const scenarios = [
+    ["ordinary-user", "founder", {}, false],
+    ["founder", undefined, {}, false],
+    ["founder", "founder", { firstResults: [{ id: "already-provisioned" }] }, false],
+    ["founder", "founder", { memberships: [{ company_id: "company-1" }] }, false],
+    ["founder", "founder", {}, true],
+  ];
+  for (const [subject, allowlist, options, expected] of scenarios) {
+    const { env } = makeEnv(subject, allowlist, options);
+    const result = await worker.fetch(new Request("https://opoint.internal/v1/me", {
+      headers: { authorization: "Bearer synthetic-oid-token" },
+    }), env);
+    assert.equal(result.status, 200);
+    assert.equal((await result.json()).data.ownerBootstrapAllowed, expected);
+  }
 });

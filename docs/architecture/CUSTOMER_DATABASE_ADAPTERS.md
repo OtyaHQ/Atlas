@@ -1,6 +1,6 @@
 # Opoint customer database adapters
 
-**Status:** design target; no standalone PostgreSQL adapter is implemented by this document.  
+**Status:** superseded historical design; no standalone PostgreSQL adapter is implemented. Customer database adapters are outside the 2026-12-21 company-only scope. The existing D1 system remains authoritative; the following is retained as historical technical analysis.  
 **Scope:** Opoint business persistence for customer-owned installations.  
 **Current production profile:** unchanged Cloudflare Worker + D1 under the Otya ecosystem.
 

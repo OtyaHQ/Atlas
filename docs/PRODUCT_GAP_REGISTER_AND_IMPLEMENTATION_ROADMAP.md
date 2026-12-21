@@ -1,7 +1,7 @@
 # Opoint product gap register and implementation roadmap
 
 **Assessment date:** 23 November 2026  
-**Scope:** Opoint's current Otya-operated one-company deployment and future isolated customer-owned installations, each with multiple branches/outlets and workforce; Uganda-first working assumption  
+**Scope:** Opoint's Otya-operated one-company deployment, with multiple branches/outlets and workforce; Uganda-first working assumption. Supersedes prior customer-owned distribution plans  
 **Release posture:** production API is private; provider, payment and AI execution are disabled. This register is a build plan, not permission to activate regulated services.
 
 ## Executive assessment
@@ -138,7 +138,7 @@ Add expense approvals, supplier bills, accounts payable, receivables/credit poli
 
 ### F. Mobile and offline operation
 
-The mobile app uses the OID identity and Opoint API contracts for the existing Otya profile. Customer-owned and offline-local installations must use their own local identity/session authority. Android and OWeb use the same installation-specific Opoint API. Store only encrypted, expiring offline drafts and device-bound idempotency metadata. Never allow offline agent cash-out, agency cash-in, float edits, payment success claims or settlement. Provide reliable sync-conflict handling, secure notifications, printer/scanner support, accessible UI and supported Android-device testing.
+The mobile app uses the OID identity and Opoint API contracts for the existing Otya profile. Android and OWeb use the same Otya Opoint API and OID-backed identity; private company authorization remains server-side. No customer-owned or alternate local identity deployment is in scope. Store only encrypted, expiring offline drafts and device-bound idempotency metadata. Never allow offline agent cash-out, agency cash-in, float edits, payment success claims or settlement. Provide reliable sync-conflict handling, secure notifications, printer/scanner support, accessible UI and supported Android-device testing.
 
 ### G. Security and resilience
 

@@ -10,13 +10,11 @@ Opoint is a product within the Otya ecosystem. Otya Holdings Limited is the inte
 
 See [Opoint brand usage](docs/BRANDING.md) for the approved Otya master artwork, Opoint product icon, palette and naming rules.
 
-## Deployment and distribution profiles
+## Company-only deployment
 
-Opoint has two intentionally separate operating profiles. The existing Otya ecosystem profile uses the current OEnd/OID gateway, private Opoint API and configured Cloudflare resources; it remains intact while the standalone product is developed. The customer-owned distribution is installed independently by each customer company into infrastructure and a database they control. Otya provides the software and integration adapters, not shared customer hosting. D1 is optional for standalone customers, not a mandatory database. See [Opoint customer-owned distribution](docs/DISTRIBUTION_MODEL.md).
+Opoint and OWeb are private software for Otya's own operations. They use OID identity, the OEnd gateway, the private Opoint API and the existing Cloudflare resources. There is no customer-hosted distribution, multi-company signup or standalone customer installation in scope. Omy Play is the public software product. See the [canonical Otya architecture index](https://github.com/OtyaHQ/OEnd/blob/main/docs/architecture/README.md).
 
-The existing ecosystem profile follows the [canonical Otya architecture index](https://github.com/OtyaHQ/OEnd/blob/main/docs/architecture/README.md) for shared identity integration, the single public API gateway, browser BFF rules and platform operations. Opoint remains the authority for company membership, branch permissions, retail, inventory and financial records; these are not moved into OEnd or a shared database.
-
-OWeb is the authenticated browser workspace people use to access an existing Opoint installation from computers. It must use the associated Opoint API and secure browser session, not access the business database directly. A native desktop client is a separate deliverable from OWeb and is not considered available until its installer and release pipeline are built and verified.
+Opoint owns company membership, branch permissions, retail, inventory and financial records. OWeb is the authenticated browser channel for Opoint and never accesses the company database directly. Authorized staff join by invitation; only the separately authorized founder can perform one-time provisioning of an empty installation. Keep existing product data and runtime boundaries intact.
 
 ## Product principles
 
@@ -52,7 +50,7 @@ Provider integrations are independent and must not be conflated: Quickteller Bus
 - Opoint company workspace: https://opoint.otya.site
 - API gateway: https://api.otya.site/v1/opoint
 
-OPoint is a company workspace. A person may have an Otya ID without having access to a company. OID authenticates the person; OPoint separately checks active company membership, branch access, role and financial permissions. Do not place Cloudflare Access in front of the normal staff portal because customer-company staff are not members of the Otya Cloudflare account.
+OPoint is a company workspace. A person may have an Otya ID without having access to a company. OID authenticates the person; OPoint separately checks active company membership, branch access, role and financial permissions. Staff use OID-backed authentication and OPoint membership checks; a Cloudflare account is not an authorization requirement.
 
 Omy Play remains a separate public consumer product but uses the same OID person account. Media-player display, artist and creator names are profile data, not a second login. Public Omy registration does not grant OPoint company membership.
 

@@ -20,7 +20,7 @@ type Membership = {
   company_status?: string;
 };
 type ApiObject = Record<string, unknown>;
-type Session = { user: { userId: string; email: string; emailVerified: boolean }; memberships: Membership[] };
+type Session = { user: { userId: string; email: string; emailVerified: boolean }; memberships: Membership[]; ownerBootstrapAllowed: boolean };
 type Branch = { id: string; name: string; district?: string | null; town_council?: string | null };
 type Staff = { membership_id: string; display_name: string; email: string; role_key: string; membership_status: string; branch_name?: string | null };
 type Invitation = { id: string; email: string; display_name: string; role_key: string; status: string; delivery_status: string; expires_at: string; branch_name?: string | null };
@@ -160,13 +160,13 @@ export default function OtyaWorkspace() {
     let cancelled = false;
     (async () => {
       try {
-        const result = await api<{ authenticated: boolean; user?: Session["user"]; memberships?: Membership[] }>("/api/otyapoint/session");
+        const result = await api<{ authenticated: boolean; user?: Session["user"]; memberships?: Membership[]; ownerBootstrapAllowed?: boolean }>("/api/otyapoint/session");
         if (!result.authenticated || !result.user) {
           window.location.replace("/workspace/sign-in");
           return;
         }
         if (cancelled) return;
-        const nextSession = { user: result.user, memberships: result.memberships || [] };
+        const nextSession = { user: result.user, memberships: result.memberships || [], ownerBootstrapAllowed: result.ownerBootstrapAllowed === true };
         setSession(nextSession);
         const first = nextSession.memberships[0];
         if (first?.company_id) setCompanyId(first.company_id);
@@ -387,8 +387,8 @@ export default function OtyaWorkspace() {
 
   async function bootstrapCompany(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!session?.user.emailVerified) {
-      setError("Verify your Otya Account email before requesting first-owner setup.");
+    if (!session?.user.emailVerified || !session.ownerBootstrapAllowed) {
+      setError("First-owner setup is not available for this account.");
       return;
     }
     const payload = {
@@ -498,11 +498,11 @@ export default function OtyaWorkspace() {
                 <p style={muted}>Your accepted invitation is pending approval. An Owner or Administrator must activate it before you can access company operations.</p>
                 <p style={muted}>Already have another invitation code? <a href="/workspace/invitations/accept" style={link}>Accept your invitation</a></p>
               </>
-            ) : session.user.emailVerified ? (
+            ) : session.user.emailVerified && session.ownerBootstrapAllowed ? (
               <>
                 <p style={eyebrow}>FIRST-OWNER SETUP</p>
                 <h2>Set up Otya’s company workspace</h2>
-                <p style={muted}>Opoint is a private, single-company system. This one-time setup is accepted only for the verified OID identity explicitly allowlisted by the Worker Secrets Store binding OTYAPOINT_BOOTSTRAP_OWNER_ID. A verified email alone does not grant the right to claim the Owner role.</p>
+                <p style={muted}>This is the authorized one-time Otya workspace provisioning step, not company registration for staff.</p>
                 <form onSubmit={bootstrapCompany} style={{ display: "grid", gap: 12, marginTop: 16 }}>
                   <div style={inviteGrid}>
                     <label style={field}>Company display name
@@ -525,8 +525,9 @@ export default function OtyaWorkspace() {
               </>
             ) : (
               <>
-                <h2>Verify your Otya Account email</h2>
-                <p style={muted}>First-owner setup and invitation acceptance require a verified OID email address. Verify your email in Otya Account, then return here.</p>
+                <h2>Company access required</h2>
+                <p style={muted}>Opoint is for authorized Otya staff. Contact your administrator for an invitation. No additional company setup is required.</p>
+                {!session.user.emailVerified && <p style={muted}>Verify your Otya Account email before accepting your invitation.</p>}
                 <p style={muted}>Already have an invitation code? <a href="/workspace/invitations/accept" style={link}>Accept your invitation</a></p>
               </>
             )}

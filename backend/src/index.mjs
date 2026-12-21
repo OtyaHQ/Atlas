@@ -445,6 +445,12 @@ async function handleWorkAssignmentRoutes(request, env, identity, membership, ur
 }
 
 
+async function isAuthorizedBootstrapOwner(env, identity) {
+  if (identity.emailVerified !== true || !identity.email) return false;
+  const authorizedOwnerSubject = await resolveOpointSecret(env.OTYAPOINT_BOOTSTRAP_OWNER_ID);
+  return Boolean(authorizedOwnerSubject && identity.userId === authorizedOwnerSubject);
+}
+
 async function createCompany(request, env, identity, body) {
   if (identity.emailVerified !== true || !identity.email) {
     return json({ error: "verified_account_email_required" }, 403);
@@ -453,8 +459,7 @@ async function createCompany(request, env, identity, body) {
   // alone must never be able to claim the first-owner role. The allowlisted
   // OID subject is provisioned separately in Cloudflare Secrets Store; missing
   // configuration fails closed.
-  const authorizedOwnerSubject = await resolveOpointSecret(env.OTYAPOINT_BOOTSTRAP_OWNER_ID);
-  if (!authorizedOwnerSubject || identity.userId !== authorizedOwnerSubject) {
+  if (!await isAuthorizedBootstrapOwner(env, identity)) {
     return json({ error: "owner_bootstrap_not_authorized" }, 403);
   }
   const displayName = normalizeCompanyName(body.displayName);
@@ -717,7 +722,13 @@ async function handle(request, env) {
 
   if (request.method === "GET" && url.pathname === "/v1/me") {
     const memberships = await companyMemberships(env, identity.userId);
-    return json({ data: { userId: identity.userId, email: identity.email, memberships }, requestId }, 200, requestId);
+    // A normal OID account never receives a company setup action. The API
+    // keeps the authoritative creation guard; this is only an eligibility hint.
+    let ownerBootstrapAllowed = false;
+    if (memberships.length === 0 && await isAuthorizedBootstrapOwner(env, identity)) {
+      ownerBootstrapAllowed = !(await env.DB.prepare("SELECT id FROM companies LIMIT 1").first());
+    }
+    return json({ data: { userId: identity.userId, email: identity.email, memberships, ownerBootstrapAllowed }, requestId }, 200, requestId);
   }
 
   if (request.method === "GET" && url.pathname === "/v1/me/pending-memberships") {

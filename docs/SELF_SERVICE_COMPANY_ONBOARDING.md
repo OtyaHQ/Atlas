@@ -8,7 +8,7 @@ The production database is protected by a database-level unique index named `com
 
 ## First-time owner provisioning
 
-The workspace exposes a one-time first-owner setup form only when the signed-in identity has no active or pending company membership. The API is the authorization boundary: a verified email is necessary but not sufficient.
+The workspace exposes a one-time first-owner setup form only when the signed-in identity has no active or pending company membership and OPoint returns an explicit owner bootstrap eligibility flag for the authorized founder of an empty installation. Other users see invitation-only access. Missing or malformed eligibility fails closed. The API is the authorization boundary: a verified email is necessary but not sufficient.
 
 Before first-owner provisioning is enabled, an operator must verify the founder's exact OID `user_id` from a trusted OID account record and provision that value as the Cloudflare Secrets Store binding `OTYAPOINT_BOOTSTRAP_OWNER_ID` on the canonical `opoint` Worker. Never accept an email, role, user ID or owner flag from the browser as proof of authority. The backend compares the OID-verified `user_id` with this server-side allowlist and fails closed when the binding is absent or does not match. The secret value is not committed to GitHub, embedded in the dashboard or passed to the browser. Do not infer this identity from a GitHub account.
 

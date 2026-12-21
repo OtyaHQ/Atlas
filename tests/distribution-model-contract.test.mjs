@@ -8,15 +8,17 @@ const architecture = read("docs/ARCHITECTURE.md");
 const distribution = read("docs/DISTRIBUTION_MODEL.md");
 const adapters = read("docs/architecture/CUSTOMER_DATABASE_ADAPTERS.md");
 
-test("Opoint preserves the existing Otya profile and documents isolated customer-owned installs", () => {
-  for (const source of [readme, architecture, distribution]) {
-    assert.match(source, /Otya ecosystem profile/i);
-    assert.match(source, /customer-owned/i);
-  }
-  assert.match(readme, /installed independently by each customer company/);
-  assert.match(distribution, /one Opoint installation per company/);
+test("Opoint has one active company-only deployment and preserves runtime boundaries", () => {
+  assert.match(readme, /private software for Otya's own operations/);
+  assert.match(readme, /no customer-hosted distribution, multi-company signup or standalone customer installation in scope/i);
+  assert.match(readme, /staff join by invitation/i);
+  assert.match(architecture, /Otya ecosystem profile is the only active deployment target/i);
+  assert.match(architecture, /OID supplies verified identity/);
+  assert.match(architecture, /owns its D1 business schema/);
+  assert.match(architecture, /Preserve all current production and staging resources/);
+  assert.match(distribution, /\*\*Status:\*\* superseded historical proposal/);
+  // Preserve historical isolation evidence without reactivating the old target.
   assert.match(distribution, /no shared cross-company Opoint database/);
-  assert.match(distribution, /Existing Otya ecosystem profile/);
 });
 
 test("Opoint owns business persistence; Otya Engine local KV is not the business database", () => {
@@ -26,8 +28,8 @@ test("Opoint owns business persistence; Otya Engine local KV is not the business
   assert.match(adapters, /existing D1 profile is retained for the Otya-operated ecosystem deployment/i);
 });
 
-test("standalone database adapters are planned, not represented as implemented", () => {
-  assert.match(adapters, /\*\*Status:\*\* design target/);
+test("customer database adapter designs remain historical and are not represented as implemented", () => {
+  assert.match(adapters, /\*\*Status:\*\* superseded historical design/);
   assert.match(adapters, /no standalone PostgreSQL adapter is implemented/i);
-  assert.match(architecture, /customer-managed PostgreSQL is the first planned server-database adapter/i);
+  assert.match(architecture, /No customer-hosted distribution, multi-company onboarding, new database engine or standalone identity provider is in scope/);
 });

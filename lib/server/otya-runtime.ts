@@ -26,6 +26,7 @@ type AuthIdentity = {
 export type OtyaSession = {
   identity: AuthIdentity;
   memberships: JsonRecord[];
+  ownerBootstrapAllowed?: boolean;
   accessToken: string;
   refreshToken: string;
   cookieHeaders: Headers;
@@ -263,6 +264,7 @@ export async function getOtyaSession(request: Request): Promise<SessionLookup> {
           emailVerified: verified.body.email_verified === true,
         },
         memberships,
+        ownerBootstrapAllowed: memberships.length === 0 && responseData.ownerBootstrapAllowed === true,
         accessToken,
         refreshToken,
         cookieHeaders,
