@@ -5,7 +5,6 @@ import { readFileSync } from "node:fs";
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 const writeRoutes = [
-  ["app/api/otyapoint/company/bootstrap/route.ts", "/v1/companies"],
   ["app/api/otyapoint/workforce/invitations/route.ts", "/v1/staff/invitations"],
   ["app/api/otyapoint/workforce/invitations/accept/route.ts", "/v1/staff/invitations/accept"],
   ["app/api/otyapoint/workforce/invitations/[invitationId]/revoke/route.ts", "/v1/staff/invitations/"],
@@ -72,20 +71,16 @@ test("a verified invitee can redeem an invitation before they have an active com
   assert.ok(activationHandler > membershipGuard);
 });
 
-test("first-owner setup is shown only to an explicitly eligible verified identity with no membership", () => {
+test("ordinary browser workspace never provisions a company; invitations still work", () => {
   const client = read("app/workspace/workspace-client.tsx");
   assert.match(client, /session\.memberships\.length === 0/);
   assert.match(client, /pendingMembershipsLoaded/);
-  assert.match(client, /!pendingMembershipsLoaded/);
-  assert.match(client, /First-owner setup stays unavailable until that check succeeds/);
-  assert.match(client, /setPendingMembershipsLoaded\(true\)/);
   assert.match(client, /pendingMemberships\.length > 0/);
-  assert.match(client, /session\.user\.emailVerified/);
-  assert.match(client, /session\.user\.emailVerified && session\.ownerBootstrapAllowed/);
-  assert.match(client, /result\.ownerBootstrapAllowed === true/);
-  assert.doesNotMatch(client, /OTYAPOINT_BOOTSTRAP_OWNER_ID/);
   assert.match(client, /Company access required/);
-  assert.match(read('app/api/otyapoint/session/route.ts'), /ownerBootstrapAllowed: result\.session\.ownerBootstrapAllowed === true/);
-  assert.match(client, /\/api\/otyapoint\/company\/bootstrap/);
-  assert.match(client, /Idempotency-Key/);
+  assert.match(client, /Accept your invitation/);
+  assert.doesNotMatch(client, /bootstrapCompany|FIRST-OWNER SETUP|company\/bootstrap|ownerBootstrapAllowed/);
+  const route = read("app/api/otyapoint/company/bootstrap/route.ts");
+  assert.match(route, /company_creation_disabled/);
+  assert.match(route, /status: 410/);
+  assert.doesNotMatch(route, /proxyOpointRequest|\/v1\/companies/);
 });
