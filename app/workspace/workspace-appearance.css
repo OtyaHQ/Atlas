@@ -1,0 +1,103 @@
+/* Only the canonical staff workspace uses these tokens. The legacy dashboard is unchanged. */
+.opoint-workspace-theme {
+  color-scheme: light;
+  --workspace-bg: #F5F8FC;
+  --workspace-bar: #FFFFFF;
+  --workspace-panel: #FFFFFF;
+  --workspace-border: #D9E2EF;
+  --workspace-control-border: #A4B4C8;
+  --workspace-text: #12243B;
+  --workspace-muted: #52617A;
+  --workspace-subtle: #52617A;
+  --workspace-ink: #33445C;
+  --workspace-action: #0758CF;
+  --workspace-accent: #0758CF;
+  --workspace-soft: #EAF2FD;
+  --workspace-danger: #9F1D31;
+  --workspace-danger-bg: #FFF0F2;
+  --workspace-danger-line: #DF9CA7;
+  --workspace-notice: #174B91;
+  --workspace-notice-bg: #E8F2FF;
+  --workspace-notice-line: #A3C6F1;
+  --workspace-green: #14663D;
+  --workspace-amber: #805410;
+  --workspace-shadow: 0 12px 40px #08265c14;
+}
+.opoint-workspace-theme[data-appearance="dark"] {
+  color-scheme: dark;
+  --workspace-bg: #0C1422;
+  --workspace-bar: #0E1929;
+  --workspace-panel: #111E30;
+  --workspace-border: #35445D;
+  --workspace-control-border: #607391;
+  --workspace-text: #F0F4FA;
+  --workspace-muted: #B9C6D8;
+  --workspace-subtle: #A6B5CE;
+  --workspace-ink: #DCE5F4;
+  --workspace-action: #0758CF;
+  --workspace-accent: #A8CFFF;
+  --workspace-soft: #17273E;
+  --workspace-danger: #FFB1B7;
+  --workspace-danger-bg: #39202B;
+  --workspace-danger-line: #A05C68;
+  --workspace-notice: #D1E5FF;
+  --workspace-notice-bg: #142A42;
+  --workspace-notice-line: #506C95;
+  --workspace-green: #9CEAC2;
+  --workspace-amber: #FFD194;
+  --workspace-shadow: 0 20px 60px #0005;
+}
+@media (prefers-color-scheme: dark) {
+.opoint-workspace-theme[data-appearance="system"] {
+  color-scheme: dark;
+  --workspace-bg: #0C1422;
+  --workspace-bar: #0E1929;
+  --workspace-panel: #111E30;
+  --workspace-border: #35445D;
+  --workspace-control-border: #607391;
+  --workspace-text: #F0F4FA;
+  --workspace-muted: #B9C6D8;
+  --workspace-subtle: #A6B5CE;
+  --workspace-ink: #DCE5F4;
+  --workspace-action: #0758CF;
+  --workspace-accent: #A8CFFF;
+  --workspace-soft: #17273E;
+  --workspace-danger: #FFB1B7;
+  --workspace-danger-bg: #39202B;
+  --workspace-danger-line: #A05C68;
+  --workspace-notice: #D1E5FF;
+  --workspace-notice-bg: #142A42;
+  --workspace-notice-line: #506C95;
+  --workspace-green: #9CEAC2;
+  --workspace-amber: #FFD194;
+  --workspace-shadow: 0 20px 60px #0005;
+}
+}
+
+.opoint-workspace-theme .opoint-appearance-control { display: flex; gap: 6px; align-items: center; color: var(--workspace-muted); font-size: 12px; font-weight: 700; }
+.opoint-workspace-theme .opoint-appearance-control select { color: var(--workspace-text); background: var(--workspace-panel); min-height: 40px; border: 1px solid var(--workspace-control-border); border-radius: 8px; padding: 6px 8px; }
+.opoint-workspace-theme input::placeholder { color: var(--workspace-muted); opacity: 1; }
+.opoint-workspace-theme :focus-visible { outline: 2px solid var(--workspace-accent); outline-offset: 3px; }
+.opoint-workspace-theme button:disabled { opacity: .65; cursor: not-allowed; }
+.opoint-workspace-theme .opoint-workspace-account { min-width: 0; flex-wrap: wrap; }
+.opoint-workspace-theme .opoint-workspace-account > span { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.opoint-workspace-theme .opoint-workspace-intro > div { min-width: 0; }
+.opoint-workspace-theme select { max-width: 100%; }
+@media (max-width: 640px) {
+  .opoint-workspace-theme .opoint-workspace-header { flex-wrap: wrap; padding: 12px 16px !important; }
+  .opoint-workspace-theme .opoint-workspace-account { width: 100%; gap: 10px !important; }
+  .opoint-workspace-theme .opoint-workspace-account > span { max-width: 100%; flex-basis: 100%; }
+  .opoint-workspace-theme .opoint-workspace-content { padding: 24px 14px !important; }
+  .opoint-workspace-theme .opoint-workspace-intro { align-items: flex-start !important; flex-direction: column; }
+  .opoint-workspace-theme .opoint-auth-card { padding: 22px !important; }
+  .opoint-workspace-theme .opoint-browser-views .panel-head { flex-wrap: wrap; }
+}
+@keyframes opoint-enter { from { opacity: .8; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: no-preference) {
+  .opoint-workspace-theme .opoint-auth-card, .opoint-workspace-theme .opoint-workspace-intro { animation: opoint-enter 260ms ease-out both; }
+  .opoint-workspace-theme button { transition: background-color 140ms ease, border-color 140ms ease; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .opoint-workspace-theme .opoint-auth-card, .opoint-workspace-theme .opoint-workspace-intro { animation: none; }
+  .opoint-workspace-theme button { transition: none; }
+}

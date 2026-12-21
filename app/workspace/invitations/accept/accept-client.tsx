@@ -1,8 +1,11 @@
 "use client";
 
+import { WorkspaceAppearanceControl, useWorkspaceAppearance } from "../../appearance";
+
 import { useState, type CSSProperties, type FormEvent } from "react";
 
 export default function AcceptStaffInvitation() {
+  const appearance = useWorkspaceAppearance();
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -51,9 +54,10 @@ export default function AcceptStaffInvitation() {
   }
 
   return (
-    <main style={page}>
-      <section style={card}>
-        <div style={brandRow}><div style={mark}>O</div><div><div style={brand}>OtyaPoint</div><div style={subtitle}>STAFF INVITATION</div></div></div>
+    <main className="opoint-workspace-theme" data-appearance={appearance} style={page}>
+      <section className="opoint-auth-card" style={card}>
+        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 18 }}><WorkspaceAppearanceControl/></div>
+        <div style={brandRow}><div style={mark}>O</div><div><div style={brand}>OPoint</div><div style={subtitle}>STAFF INVITATION</div></div></div>
         <p style={eyebrow}>COMPANY WORKSPACE ACCESS</p>
         {accepted ? (
           <>
@@ -95,20 +99,21 @@ export default function AcceptStaffInvitation() {
   );
 }
 
-const page: CSSProperties = { minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "#0c1422", color: "#f0f4fa" };
-const card: CSSProperties = { width: "100%", maxWidth: 480, border: "1px solid #243249", borderRadius: 20, padding: 30, background: "#111e30", boxShadow: "0 24px 80px #0004" };
+const page: CSSProperties = { minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "var(--workspace-bg)", color: "var(--workspace-text)" };
+const card: CSSProperties = { width: "100%", maxWidth: 480, border: "1px solid var(--workspace-border)", borderRadius: 20, padding: 30, background: "var(--workspace-panel)", boxShadow: "var(--workspace-shadow)" };
 const brandRow: CSSProperties = { display: "flex", alignItems: "center", gap: 12, marginBottom: 34 };
-const mark: CSSProperties = { width: 42, height: 42, display: "grid", placeItems: "center", borderRadius: 13, background: "linear-gradient(145deg,#9c9aff,#6f75e9)", color: "white", fontSize: 22, fontWeight: 900 };
+const mark: CSSProperties = { width: 42, height: 42, display: "grid", placeItems: "center", borderRadius: 13, background: "linear-gradient(145deg,#1677FF,#08265C)", color: "white", fontSize: 22, fontWeight: 900 };
 const brand: CSSProperties = { fontSize: 18, fontWeight: 900, letterSpacing: -0.5 };
-const subtitle: CSSProperties = { fontSize: 9, letterSpacing: 1.4, color: "#8d9bb0", marginTop: 3 };
-const eyebrow: CSSProperties = { fontSize: 10, letterSpacing: 1.5, color: "#a8b8ff", fontWeight: 800, marginBottom: 10 };
+const subtitle: CSSProperties = { fontSize: 9, letterSpacing: 1.4, color: "var(--workspace-muted)", marginTop: 3 };
+const eyebrow: CSSProperties = { fontSize: 10, letterSpacing: 1.5, color: "var(--workspace-accent)", fontWeight: 800, marginBottom: 10 };
 const heading: CSSProperties = { fontSize: 27, lineHeight: 1.2, letterSpacing: -0.8, marginBottom: 10 };
-const muted: CSSProperties = { color: "#8d9bb0", lineHeight: 1.65, fontSize: 13, marginBottom: 24 };
+const muted: CSSProperties = { color: "var(--workspace-muted)", lineHeight: 1.65, fontSize: 13, marginBottom: 24 };
 const form: CSSProperties = { display: "grid", gap: 12 };
-const label: CSSProperties = { fontSize: 11, fontWeight: 700, color: "#c5d0e1" };
-const input: CSSProperties = { width: "100%", borderRadius: 9, border: "1px solid #33445f", background: "#0c1422", color: "#f0f4fa", padding: "13px 14px", fontSize: 12, outlineColor: "#a8b8ff" };
-const primaryButton: CSSProperties = { border: 0, borderRadius: 9, padding: "13px 16px", background: "#8585fa", color: "#fff", fontWeight: 800, marginTop: 4, opacity: 1 };
-const primaryLink: CSSProperties = { display: "block", textAlign: "center", textDecoration: "none", borderRadius: 9, padding: "13px 16px", background: "#8585fa", color: "#fff", fontWeight: 800, margin: "20px 0" };
-const secondaryLink: CSSProperties = { display: "block", marginTop: 20, color: "#a8b8ff", textAlign: "center", fontSize: 12 };
-const footnote: CSSProperties = { borderTop: "1px solid #243249", marginTop: 24, paddingTop: 16, color: "#62728a", fontSize: 10, lineHeight: 1.6 };
-const errorBox: CSSProperties = { color: "#fecaca", background: "#7f1d1d33", border: "1px solid #991b1b66", borderRadius: 8, padding: 11, fontSize: 12, marginBottom: 12 };
+const label: CSSProperties = { fontSize: 11, fontWeight: 700, color: "var(--workspace-ink)" };
+const input: CSSProperties = { width: "100%", borderRadius: 9, border: "1px solid var(--workspace-control-border)", background: "var(--workspace-bg)", color: "var(--workspace-text)", padding: "13px 14px", fontSize: 12, outlineColor: "var(--workspace-accent)" };
+const primaryButton: CSSProperties = { border: 0, borderRadius: 9, padding: "13px 16px", background: "var(--workspace-action)", color: "#fff", fontWeight: 800, marginTop: 4, opacity: 1 };
+const primaryLink: CSSProperties = { display: "block", textAlign: "center", textDecoration: "none", borderRadius: 9, padding: "13px 16px", background: "var(--workspace-action)", color: "#fff", fontWeight: 800, margin: "20px 0" };
+const secondaryLink: CSSProperties = { display: "block", marginTop: 20, color: "var(--workspace-accent)", textAlign: "center", fontSize: 12 };
+const footnote: CSSProperties = { borderTop: "1px solid var(--workspace-border)", marginTop: 24, paddingTop: 16, color: "var(--workspace-subtle)", fontSize: 10, lineHeight: 1.6 };
+const errorBox: CSSProperties = { color: "var(--workspace-danger)", background: "var(--workspace-danger-bg)", border: "1px solid var(--workspace-danger-line)", borderRadius: 8, padding: 11, fontSize: 12, marginBottom: 12 };
+

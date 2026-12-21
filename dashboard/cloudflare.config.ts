@@ -5,6 +5,8 @@ export default defineConfig({
     name: "opoint-dashboard-staging",
     entrypoint: "vinext/server/fetch-handler",
     compatibilityDate: "2026-11-18",
+    workersDev: false,
+    previewUrls: false,
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",
@@ -13,7 +15,7 @@ export default defineConfig({
     env: {
       ASSETS: bindings.assets(),
       OID: bindings.worker({ worker: "oid-staging" }),
-      OPOINT_API: bindings.worker({ worker: "opoint-staging" }),
+      OPOINT_API: bindings.worker({ worker: "opoint-api-staging" }),
     },
   }),
 });

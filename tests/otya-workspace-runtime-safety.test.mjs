@@ -6,6 +6,7 @@ import { registerHooks } from "node:module";
 // replaced. No real authentication service, provider or account is contacted.
 const hooks = registerHooks({
   resolve(specifier, context, next) {
+    if (specifier === "./otya-runtime" && context.parentURL?.endsWith("/browser-views.ts")) return next("./otya-runtime.ts", context);
     if (specifier === "server-only") return { url: "data:text/javascript,export%20{}", shortCircuit: true };
     if (specifier === "cloudflare:workers") {
       return { url: "data:text/javascript,export%20const%20env%3DglobalThis.__opointTestBindings", shortCircuit: true };
@@ -13,9 +14,12 @@ const hooks = registerHooks({
     return next(specifier, context);
   },
 });
-const { getOtyaSession, readJsonBody, ACCESS_COOKIE, REFRESH_COOKIE } =
+const { getOtyaSession, readJsonBody, hasSameOrigin, ACCESS_COOKIE, REFRESH_COOKIE } =
   await import("../lib/server/otya-runtime.ts");
+const { readBrowserView } = await import("../lib/server/browser-views.ts");
 const calls = [];
+const browserRequests = [];
+let browserResponse = () => Response.json({ data: [] });
 let identity = { status: 200, body: { ok: true, user_id: "synthetic", email: "test@example.invalid", email_verified: true } };
 let company = { data: { userId: "synthetic", memberships: [] } };
 const reply = ({ status, body }) => Response.json(body, { status });
@@ -26,7 +30,9 @@ globalThis.__opointTestBindings = {
   } },
   OPOINT_API: { async fetch(req) {
     calls.push(new URL(req.url).pathname);
-    return Response.json(company);
+    if (new URL(req.url).pathname === "/v1/me") return Response.json(company);
+    browserRequests.push(req);
+    return browserResponse();
   } },
 };
 const sessionRequest = () => new Request("https://opoint.invalid/session", {
@@ -84,6 +90,98 @@ test("verified identity and matching empty membership list permit legitimate own
   const result = await getOtyaSession(sessionRequest());
   assert.equal(result.authenticated, true);
   assert.deepEqual(result.session.memberships, []);
+});
+
+function viewRequest(query, init = {}) {
+  return new Request("https://opoint.invalid/api/otyapoint/browser-views?" + query, {
+    ...init,
+    headers: { cookie: ACCESS_COOKIE + "=synthetic", ...init.headers },
+  });
+}
+function scope(role = "OWNER", status = "ACTIVE") {
+  identity = verifiedIdentity();
+  company = { data: { userId: "synthetic", memberships: [{ company_id: "company-a", role_key: role, status }] } };
+  browserRequests.length = 0;
+  browserResponse = () => Response.json({ data: [] });
+}
+
+test("browser consolidation rejects cross-origin, arbitrary paths, duplicate scope, and writes before authentication", async () => {
+  scope();
+  calls.length = 0;
+  for (const [query, init, status] of [
+    ["view=products&companyId=company-a", {method:"POST"}, 405],
+    ["view=products&companyId=company-a", {headers:{"sec-fetch-site":"same-site"}}, 403],
+    ["view=products&companyId=company-a", {headers:{origin:"https://other.invalid"}}, 403],
+    ["view=products&companyId=company-a&companyId=company-b", {}, 400],
+    ["view=products&companyId=company-a&path=/admin", {}, 400],
+    ["view=__proto__&companyId=company-a", {}, 400],
+    ["view=finance-records&companyId=company-a&kind=execute-payment", {}, 400],
+  ]) {
+    assert.equal((await readBrowserView(viewRequest(query, init))).status, status);
+  }
+  assert.deepEqual(calls, []);
+});
+
+test("only active selected-company memberships can read products and finance roles cannot be bypassed", async () => {
+  scope("CASHIER");
+  assert.equal((await readBrowserView(viewRequest("view=products&companyId=company-b"))).status, 403);
+  assert.equal((await readBrowserView(viewRequest("view=finance-overview&companyId=company-a"))).status, 403);
+  scope("OWNER", "SUSPENDED");
+  assert.equal((await readBrowserView(viewRequest("view=products&companyId=company-a"))).status, 403);
+  assert.equal(browserRequests.length, 0);
+  scope("CASHIER");
+  const product = await readBrowserView(viewRequest("view=products&companyId=company-a"));
+  assert.equal(product.status, 200);
+  assert.match(product.headers.get("cache-control"), /no-store/);
+  assert.deepEqual(await product.json(), { data: [] });
+  assert.equal(browserRequests[0].url, "https://opoint/v1/products?companyId=company-a");
+  assert.equal(browserRequests[0].headers.get("X-Company-ID"), "company-a");
+  assert.equal(browserRequests[0].headers.get("authorization"), "Bearer synthetic");
+  browserResponse = () => Response.json({data:[{id:"p1",name:"Sample",sku:"S",status:"ACTIVE",unit_of_measure:"each",cost_amount:12345,description:"internal"}]});
+  const masked = await readBrowserView(viewRequest("view=products&companyId=company-a"));
+  assert.deepEqual(await masked.json(), {data:[{id:"p1",name:"Sample",sku:"S",status:"ACTIVE",unit_of_measure:"each"}]});
+});
+
+test("authorized finance reads are forwarded only to the existing company-scoped routes", async () => {
+  for (const role of ["OWNER", "ADMIN", "ACCOUNTANT", "AUDITOR"]) {
+    scope(role);
+    for (const kind of ["expenses", "purchases", "reconciliations", "journals", "payments", "cash-sessions", "suppliers"]) {
+      assert.equal((await readBrowserView(viewRequest("view=finance-records&companyId=company-a&kind=" + kind))).status, 200);
+      const target = new URL(browserRequests.at(-1).url);
+      assert.equal(target.pathname, "/v1/finance/records");
+      assert.equal(target.searchParams.get("kind"), kind);
+      assert.equal(target.searchParams.get("companyId"), "company-a");
+    }
+    browserResponse = () => Response.json({data:{currency:"UGX"},secret:"not-for-browser"}, {headers:{"set-cookie":"untrusted=1"}});
+    const overview = await readBrowserView(viewRequest("view=finance-overview&companyId=company-a"));
+    assert.equal(overview.status, 200);
+    assert.deepEqual(await overview.json(), {data:{currency:"UGX"}});
+    assert.equal(overview.headers.get("set-cookie"), null);
+  }
+});
+
+test("malformed, oversized and unavailable backend responses never become empty results", async () => {
+  scope();
+  for (const failed of [
+    () => Response.json({}),
+    () => Response.json({data:[null]}),
+    () => new Response("<html>Gateway error</html>", {headers:{"content-type":"text/html"}}),
+    () => Response.json({data:[{name:"x".repeat(2*1024*1024)}]}),
+    () => new Response("{invalid",{headers:{"content-type":"application/json"}}),
+  ]) {
+    browserResponse = failed;
+    const result = await readBrowserView(viewRequest("view=products&companyId=company-a"));
+    assert.equal(result.status, 502);
+    assert.equal((await result.json()).data, undefined);
+  }
+  browserResponse = () => Response.json({error:"backend details"}, {status:503});
+  assert.equal((await readBrowserView(viewRequest("view=products&companyId=company-a"))).status, 503);
+});
+
+test("protected mutations reject a contradictory browser fetch-site even with a matching Origin", () => {
+  assert.equal(hasSameOrigin(viewRequest("", {headers:{origin:"https://opoint.invalid","sec-fetch-site":"same-origin"}})), true);
+  assert.equal(hasSameOrigin(viewRequest("", {headers:{origin:"https://opoint.invalid","sec-fetch-site":"same-site"}})), false);
+  assert.equal(hasSameOrigin(viewRequest("", {headers:{origin:"https://opoint.invalid"}})), true);
 });
 
 test.after(() => { hooks.deregister(); delete globalThis.__opointTestBindings; });
