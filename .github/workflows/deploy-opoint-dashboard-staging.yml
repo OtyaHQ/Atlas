@@ -79,8 +79,10 @@ jobs:
       - name: Verify private staging configuration
         run: node --test cloudflare-api/tests/staging-config-boundary.test.mjs
 
-      - name: Build the dashboard
-        run: npm run build:vinext
+      - name: Build the dashboard and verify the supported output format
+        run: |
+          npm run build:vinext -- --mode staging
+          test -d .cloudflare/output/v1 || { echo "::error::Expected Cloudflare Build Output v1"; exit 1; }
 
       - name: Dry-run Vinext Cloudflare deployment
         env:

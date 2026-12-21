@@ -6,6 +6,7 @@ const manifest = readFileSync(new URL("../../wrangler.opoint-staging.toml", impo
 const worker = readFileSync(new URL("../../backend/src/index.mjs", import.meta.url), "utf8");
 const cloudflare = readFileSync(new URL("../../cloudflare.config.ts", import.meta.url), "utf8");
 const apiDeploy = readFileSync(new URL("../../.github/workflows/deploy-opoint-staging.yml", import.meta.url), "utf8");
+const dashboardPackage = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
 const dashboardDeploy = readFileSync(new URL("../../.github/workflows/deploy-opoint-dashboard-staging.yml", import.meta.url), "utf8");
 
 test("OtyaPoint staging API is private and can only be reached through service bindings", () => {
@@ -59,4 +60,10 @@ test("dashboard release is manual, identity-gated, uses Vinext, and remains priv
   assert.match(dashboardDeploy, /npx @vinext\/cloudflare deploy --env staging/);
   assert.match(dashboardDeploy, /workers\/scripts\/opoint-dashboard-staging\/subdomain/);
   assert.doesNotMatch(dashboardDeploy, /wrangler deploy|petersmartlink/);
+});
+
+test("dashboard toolchain produces the v1 build format required by cf RC", () => {
+  assert.equal(dashboardPackage.devDependencies.cf, "1.0.0-rc.1");
+  assert.equal(dashboardPackage.devDependencies["@cloudflare/vite-plugin"], "2.0.0-rc.0");
+  assert.match(dashboardDeploy, /test -d \.cloudflare\/output\/v1/);
 });
