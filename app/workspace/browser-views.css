@@ -22,3 +22,10 @@
 .opoint-browser-views .badge.amber { color: var(--workspace-amber); }
 .opoint-browser-views .badge.red, .opoint-browser-views [role="alert"] { color: var(--workspace-danger); }
 .opoint-browser-views :focus-visible { outline: 2px solid var(--workspace-accent); outline-offset: 3px; }
+
+/* Compact, permission-aware navigation for long workspace pages. */
+.opoint-workspace-jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; padding: 12px; border: 1px solid var(--workspace-border); border-radius: 13px; background: var(--workspace-panel); }
+.opoint-workspace-jump a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; border-radius: 9px; color: var(--workspace-text); background: var(--workspace-soft); border: 1px solid var(--workspace-control-border); text-decoration: none; font-size: 13px; font-weight: 650; }
+.opoint-workspace-jump a:hover { border-color: var(--workspace-accent); }
+.opoint-workspace-jump a:focus-visible, .opoint-workspace-content [id^="workspace-"]:focus-visible { outline: 2px solid var(--workspace-accent); outline-offset: 3px; }
+.opoint-workspace-content [id^="workspace-"] { scroll-margin-top: 24px; min-width: 0; }
