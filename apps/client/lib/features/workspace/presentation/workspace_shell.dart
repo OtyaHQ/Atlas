@@ -360,9 +360,7 @@ class _WorkspaceContent extends StatelessWidget {
     final colors = theme.colorScheme;
 
     return SingleChildScrollView(
-      padding: EdgeInsets.all(
-        MediaQuery.sizeOf(context).width < 600 ? 16 : 24,
-      ),
+      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 16 : 24),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1120),
