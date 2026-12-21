@@ -1,6 +1,6 @@
 ## 0. Provisioning status — 21 December 2026
 
-The OPoint project and Android registration were independently inspected in Firebase Console on 21 December 2026. The console confirms the dedicated production project and the following Android identity. FCM HTTP v1 is enabled and the legacy API is disabled. No Android SHA fingerprints were registered at inspection; App Check is not yet enforced.
+The OPoint project and Android registration were independently inspected in Firebase Console on 21 December 2026. The console confirms the dedicated production project and the following Android identity. FCM HTTP v1 is enabled and the legacy API is disabled. A follow-up console inspection on 21 December confirmed SHA-1 and SHA-256 are now registered, both Android and Web registrations exist, the project is marked Production under `otyahq-org`, the plan is Spark, and Android App Check now shows Registered (Play Integrity), using the existing SHA-256 fingerprint and a one-hour token lifetime. Enforcement was not enabled; the Web app remains unregistered. The fingerprints must still be compared to the actual distribution certificate before enforcement. Google Cloud IAM and end-to-end push delivery remain unverified.
 
 | Field | Confirmed value |
 |---|---|
@@ -116,4 +116,4 @@ Omy Play's dedicated Firebase registration is confirmed:
 - Android App ID: `1:181484175543:android:b7eae0234df6eb7e370d32`
 - Android package: `com.otya.omyplay`
 
-Its `google-services.json` is not committed to this public repository. Omy Play App Check signing SHA fingerprints still need to be registered when the final signing certificates are established. See the Omy Play repository's `docs/ANDROID_SIGNING_SHA.md`.
+Its `google-services.json` is not committed to this public repository. The Omy Play CI signing SHA-1 and SHA-256 fingerprints are now registered in its own Firebase project; the Play-distributed certificate, if different, must also be verified before enforcement. See the Omy Play repository's `docs/ANDROID_SIGNING_SHA.md`.
