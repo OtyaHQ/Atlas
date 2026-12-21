@@ -31,20 +31,16 @@ test("dashboard exposes a deterministic test command for the isolated rehearsal"
   assert.equal(packageJson.scripts.test, "node --test test/*.test.mjs");
 });
 
-test("first-company self-onboarding requires verified Otya email and a client idempotency key", () => {
-  const createBlock = route.slice(route.indexOf('if (action === "create-company")'), route.indexOf('} else if (action === "accept-invitation")'));
-  assert.match(createBlock, /context\.session\.identity\.emailVerified/);
-  assert.match(createBlock, /request\.headers\.get\("Idempotency-Key"\)/);
-  assert.match(createBlock, /path = "\/v1\/companies"/);
-  assert.match(createBlock, /company_name_required/);
-  assert.doesNotMatch(createBlock, /companyId|requireCompany/);
+test("company creation is no longer forwarded by the workforce dashboard", () => {
+  const block = route.slice(route.indexOf('if (action === "create-company")'), route.indexOf('} else if (action === "accept-invitation")'));
+  assert.match(block, /company_creation_disabled/);
+  assert.match(block, /410/);
+  assert.doesNotMatch(route, /"\/v1\/companies"/);
 });
 
-test("no-membership dashboard offers company creation and keeps invitation acceptance", () => {
-  assert.match(portal, /async function submitCompany/);
-  assert.match(portal, /companyCreateAttempt\.current\.fingerprint !== fingerprint/);
-  assert.match(portal, /postAction<\{ company\?: \{ displayName\?: string; status\?: string \} \}>\(/);
-  assert.match(portal, /Create your company workspace/);
-  assert.match(portal, /Joining an existing company/);
+test("no-membership dashboard offers staff invitation acceptance only", () => {
+  assert.doesNotMatch(portal, /submitCompany|companyCreateAttempt|Create your company workspace|create-company/);
+  assert.match(portal, /Have a staff invitation/);
   assert.match(portal, /Verify your Otya Account email/);
+  assert.match(portal, /Accept invitation/);
 });

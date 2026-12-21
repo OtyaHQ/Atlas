@@ -149,26 +149,7 @@ async function forwardPost(request: Request): Promise<Response> {
   const headers = new Headers({ "Content-Type": "application/json" });
 
   if (action === "create-company") {
-    if (!context.session.identity.emailVerified) {
-      return jsonResponse({ error: "verified_account_email_required" }, 403);
-    }
-    const displayName = clean(body.displayName, 120);
-    const legalName = clean(body.legalName, 180);
-    const branchName = clean(body.branchName, 100) || "Main branch";
-    const ownerName = clean(body.ownerName, 120);
-    const idempotencyKey = request.headers.get("Idempotency-Key")?.trim() ?? "";
-    if (displayName.length < 2) return jsonResponse({ error: "company_name_required" }, 400);
-    if (!/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
-      return jsonResponse({ error: "idempotency_key_required" }, 400);
-    }
-    path = "/v1/companies";
-    headers.set("Idempotency-Key", idempotencyKey);
-    payload = {
-      displayName,
-      ...(legalName ? { legalName } : {}),
-      branchName,
-      ...(ownerName ? { ownerName } : {}),
-    };
+    return jsonResponse({ error: "company_creation_disabled" }, 410);
   } else if (action === "accept-invitation") {
     const token = clean(body.token, 64).toLowerCase();
     if (!/^[a-f0-9]{64}$/.test(token)) return jsonResponse({ error: "invalid_invitation_token" }, 400);

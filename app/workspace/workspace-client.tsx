@@ -20,7 +20,7 @@ type Membership = {
   company_status?: string;
 };
 type ApiObject = Record<string, unknown>;
-type Session = { user: { userId: string; email: string; emailVerified: boolean }; memberships: Membership[]; ownerBootstrapAllowed: boolean };
+type Session = { user: { userId: string; email: string; emailVerified: boolean }; memberships: Membership[];  };
 type Branch = { id: string; name: string; district?: string | null; town_council?: string | null };
 type Staff = { membership_id: string; display_name: string; email: string; role_key: string; membership_status: string; branch_name?: string | null };
 type Invitation = { id: string; email: string; display_name: string; role_key: string; status: string; delivery_status: string; expires_at: string; branch_name?: string | null };
@@ -88,10 +88,6 @@ export default function OtyaWorkspace() {
   const [assignmentDuty, setAssignmentDuty] = useState("OPERATOR");
   const [assignmentReason, setAssignmentReason] = useState("");
   const [assignmentReasons, setAssignmentReasons] = useState<Record<string, string>>({});
-  const [bootstrapCompanyName, setBootstrapCompanyName] = useState("");
-  const [bootstrapLegalName, setBootstrapLegalName] = useState("");
-  const [bootstrapBranchName, setBootstrapBranchName] = useState("Main branch");
-  const [bootstrapOwnerName, setBootstrapOwnerName] = useState("");
   const [activationReadiness, setActivationReadiness] = useState<ActivationReadiness | null>(null);
   const [legalProfile, setLegalProfile] = useState<LegalProfile | null>(null);
   const [legalRegisteredName, setLegalRegisteredName] = useState("");
@@ -103,7 +99,6 @@ export default function OtyaWorkspace() {
   const [pdpoRegistrationStatus, setPdpoRegistrationStatus] = useState("UNVERIFIED");
   const [pdpoDocumentId, setPdpoDocumentId] = useState("");
   const companyLoad = useRef(0);
-  const bootstrapAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
 
   const membership = useMemo(
     () => session?.memberships.find((item) => item.company_id === companyId) ?? null,
@@ -160,13 +155,13 @@ export default function OtyaWorkspace() {
     let cancelled = false;
     (async () => {
       try {
-        const result = await api<{ authenticated: boolean; user?: Session["user"]; memberships?: Membership[]; ownerBootstrapAllowed?: boolean }>("/api/otyapoint/session");
+        const result = await api<{ authenticated: boolean; user?: Session["user"]; memberships?: Membership[];  }>("/api/otyapoint/session");
         if (!result.authenticated || !result.user) {
           window.location.replace("/workspace/sign-in");
           return;
         }
         if (cancelled) return;
-        const nextSession = { user: result.user, memberships: result.memberships || [], ownerBootstrapAllowed: result.ownerBootstrapAllowed === true };
+        const nextSession = { user: result.user, memberships: result.memberships || [] };
         setSession(nextSession);
         const first = nextSession.memberships[0];
         if (first?.company_id) setCompanyId(first.company_id);
@@ -385,46 +380,6 @@ export default function OtyaWorkspace() {
     }
   }
 
-  async function bootstrapCompany(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!session?.user.emailVerified || !session.ownerBootstrapAllowed) {
-      setError("First-owner setup is not available for this account.");
-      return;
-    }
-    const payload = {
-      displayName: bootstrapCompanyName.trim(),
-      legalName: bootstrapLegalName.trim(),
-      branchName: bootstrapBranchName.trim() || "Main branch",
-      ownerName: bootstrapOwnerName.trim(),
-    };
-    if (payload.displayName.length < 2) {
-      setError("Enter the company display name.");
-      return;
-    }
-    const fingerprint = JSON.stringify(payload);
-    if (!bootstrapAttempt.current || bootstrapAttempt.current.fingerprint !== fingerprint) {
-      bootstrapAttempt.current = { fingerprint, key: crypto.randomUUID() };
-    }
-
-    setError("");
-    setNotice("");
-    setCompanyBusy(true);
-    try {
-      await api("/api/otyapoint/company/bootstrap", {
-        method: "POST",
-        headers: { "Idempotency-Key": bootstrapAttempt.current.key },
-        body: JSON.stringify(payload),
-      });
-      bootstrapAttempt.current = null;
-      setNotice("The Opoint company has been created in SETUP. Complete the company governance and operating checks before activating operations.");
-      window.location.assign("/workspace");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "First-owner setup was not authorized or could not be completed.");
-    } finally {
-      setCompanyBusy(false);
-    }
-  }
-
   async function logout() {
     try {
       await api("/api/otyapoint/logout", { method: "POST", body: "{}" });
@@ -489,7 +444,7 @@ export default function OtyaWorkspace() {
             {!pendingMembershipsLoaded ? (
               <>
                 <h2>Checking company invitations</h2>
-                <p style={muted}>Opoint could not confirm whether this Otya Account already has a pending company membership. First-owner setup stays unavailable until that check succeeds.</p>
+                <p style={muted}>Opoint could not confirm whether this Otya Account already has a pending company membership.</p>
                 <button type="button" onClick={() => window.location.reload()} style={secondaryButton}>Retry company access check</button>
               </>
             ) : pendingMemberships.length > 0 ? (
@@ -497,31 +452,6 @@ export default function OtyaWorkspace() {
                 <h2>No active company membership</h2>
                 <p style={muted}>Your accepted invitation is pending approval. An Owner or Administrator must activate it before you can access company operations.</p>
                 <p style={muted}>Already have another invitation code? <a href="/workspace/invitations/accept" style={link}>Accept your invitation</a></p>
-              </>
-            ) : session.user.emailVerified && session.ownerBootstrapAllowed ? (
-              <>
-                <p style={eyebrow}>FIRST-OWNER SETUP</p>
-                <h2>Set up Otya’s company workspace</h2>
-                <p style={muted}>This is the authorized one-time Otya workspace provisioning step, not company registration for staff.</p>
-                <form onSubmit={bootstrapCompany} style={{ display: "grid", gap: 12, marginTop: 16 }}>
-                  <div style={inviteGrid}>
-                    <label style={field}>Company display name
-                      <input required minLength={2} maxLength={120} value={bootstrapCompanyName} onChange={(event) => setBootstrapCompanyName(event.target.value)} style={textInput} placeholder="Otya" />
-                    </label>
-                    <label style={field}>Registered legal name
-                      <input maxLength={180} value={bootstrapLegalName} onChange={(event) => setBootstrapLegalName(event.target.value)} style={textInput} placeholder="Legal entity name" />
-                    </label>
-                    <label style={field}>Main branch name
-                      <input required maxLength={100} value={bootstrapBranchName} onChange={(event) => setBootstrapBranchName(event.target.value)} style={textInput} />
-                    </label>
-                    <label style={field}>Owner display name
-                      <input maxLength={120} value={bootstrapOwnerName} onChange={(event) => setBootstrapOwnerName(event.target.value)} style={textInput} placeholder={session.user.email.split("@")[0]} />
-                    </label>
-                  </div>
-                  <p style={muted}>The company is created in SETUP status with one owner, one primary branch and baseline accounting records. Payments, provider execution and company activation remain disabled until their separate approval gates pass.</p>
-                  <div><button disabled={companyBusy || bootstrapCompanyName.trim().length < 2} style={primaryButton}>{companyBusy ? "Requesting setup…" : "Create the one Otya company"}</button></div>
-                </form>
-                <p style={muted}>Already have an invitation code? <a href="/workspace/invitations/accept" style={link}>Accept your invitation</a></p>
               </>
             ) : (
               <>
@@ -536,7 +466,7 @@ export default function OtyaWorkspace() {
           <>
             <nav className="opoint-workspace-jump" aria-label="Company workspace sections">
               <a href="#workspace-overview">Overview</a>
-              {canManageStaff && membership.company_status === "SETUP" && <a href="#workspace-activation">Company setup</a>}
+              {canManageStaff && membership.company_status === "SETUP" && <a href="#workspace-activation">Operational readiness</a>}
               {membership.status === "ACTIVE" && <a href="#workspace-catalog">Product catalogue</a>}
               {membership.status === "ACTIVE" && ["OWNER", "ADMIN", "ACCOUNTANT", "AUDITOR"].includes(role) && <a href="#workspace-finance">Finance</a>}
               {canManageStaff && <><a href="#workspace-staff">Staff</a><a href="#workspace-duties">Work assignments</a></>}

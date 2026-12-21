@@ -176,11 +176,6 @@ export default function WorkforcePortal() {
   const assignmentAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
 
   const [inviteToken, setInviteToken] = useState("");
-  const [companyName, setCompanyName] = useState("");
-  const [legalName, setLegalName] = useState("");
-  const [branchName, setBranchName] = useState("Main branch");
-  const [ownerName, setOwnerName] = useState("");
-  const companyCreateAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
   const [verificationCode, setVerificationCode] = useState("");
   const [verificationSent, setVerificationSent] = useState(false);
 
@@ -454,45 +449,6 @@ export default function WorkforcePortal() {
     }
   }
 
-  async function submitCompany(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!identity?.emailVerified) {
-      setError("Verify your Otya Account email before creating a company workspace.");
-      return;
-    }
-    const payload = {
-      action: "create-company",
-      displayName: companyName.trim(),
-      legalName: legalName.trim(),
-      branchName: branchName.trim() || "Main branch",
-      ownerName: ownerName.trim(),
-    };
-    if (payload.displayName.length < 2) {
-      setError("Enter a company name with at least two characters.");
-      return;
-    }
-    const fingerprint = JSON.stringify(payload);
-    if (!companyCreateAttempt.current || companyCreateAttempt.current.fingerprint !== fingerprint) {
-      companyCreateAttempt.current = { fingerprint, key: crypto.randomUUID() };
-    }
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      const created = await postAction<{ company?: { displayName?: string; status?: string } }>(
-        payload,
-        companyCreateAttempt.current.key,
-      );
-      companyCreateAttempt.current = null;
-      setNotice(`${created.company?.displayName || payload.displayName} workspace created. Opening your company setup…`);
-      window.location.assign("/workforce");
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "company_creation_failed");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function acceptInvitation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -524,17 +480,17 @@ export default function WorkforcePortal() {
         <section className="login-card onboarding-card">
           <div className="brand">
             <div className="brand-mark"><img src="https://assets.otya.site/brand/otya/v4/otya-master-icon-512.webp" alt="Otya" width={38} height={38} /></div>
-            <div><div className="brand-name">Opoint</div><div className="brand-sub">BY OTYA · WORKFORCE ONBOARDING</div></div>
+            <div><div className="brand-name">Opoint</div><div className="brand-sub">BY OTYA · STAFF ACCESS</div></div>
           </div>
           <p className="eyebrow">ACCOUNT CONNECTED</p>
-          <h1>Complete your company access</h1>
+          <h1>Access Otya’s workforce</h1>
           <p className="login-intro">Signed in as <strong>{identity.email ?? identity.userId}</strong>. Company access appears after an owner or administrator invites and activates your membership.</p>
           {error ? <div className="message error" role="alert">{error}</div> : null}
           {notice ? <div className="message success" role="status">{notice}</div> : null}
           {!identity.emailVerified ? (
             <div className="panel">
               <h2>Verify your Otya Account email</h2>
-              <p className="page-subtitle">Email verification protects company ownership and invitations. Verify the email on your Otya Account before creating a company or accepting an invitation.</p>
+              <p className="page-subtitle">Email verification protects company ownership and invitations. Verify the email on your Otya Account before accepting an invitation.</p>
               <div className="toolbar" style={{ marginTop: 14 }}>
                 <button className="button primary" onClick={sendVerification} disabled={busy}>Send verification code</button>
               </div>
@@ -550,36 +506,9 @@ export default function WorkforcePortal() {
             </div>
           ) : (
             <>
-              <form className="login-form" onSubmit={submitCompany}>
-                <div className="panel">
-                  <h2>Create your company workspace</h2>
-                  <p className="page-subtitle">Start a new Opoint workspace with you as the verified owner. Opoint creates the company, main branch, stock location and default accounting structure. You can finish setup and invite staff after the workspace opens.</p>
-                  <p className="page-subtitle" role="note">Current workspace setup is configured for Uganda (UGX and Africa/Kampala). Other country and currency profiles require regional rollout configuration.</p>
-                  <div className="field" style={{ marginTop: 14 }}>
-                    <label htmlFor="companyName">Company or trading name</label>
-                    <input className="input" id="companyName" required minLength={2} maxLength={120} value={companyName} onChange={event => setCompanyName(event.target.value)} placeholder="Your company name" />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="legalName">Registered legal name (optional)</label>
-                    <input className="input" id="legalName" maxLength={180} value={legalName} onChange={event => setLegalName(event.target.value)} placeholder="Legal entity name" />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="ownerName">Your name (optional)</label>
-                    <input className="input" id="ownerName" maxLength={120} value={ownerName} onChange={event => setOwnerName(event.target.value)} placeholder="Company owner" />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="branchName">First branch name</label>
-                    <input className="input" id="branchName" maxLength={100} value={branchName} onChange={event => setBranchName(event.target.value)} placeholder="Main branch" />
-                  </div>
-                  <button className="button primary login-submit" type="submit" disabled={busy || companyName.trim().length < 2}>
-                    {busy ? <span className="spinner" aria-hidden="true" /> : null}
-                    {busy ? "Creating workspace…" : "Create company workspace"}
-                  </button>
-                </div>
-              </form>
               <div className="panel" style={{ marginTop: 15 }}>
-                <h2>Joining an existing company?</h2>
-                <p className="page-subtitle">Accept the invitation sent by the company owner or administrator. Your membership must then be activated by that company.</p>
+                <h2>Have a staff invitation?</h2>
+                <p className="page-subtitle">Otya is a private company workspace. Accept your invitation from an Otya owner or administrator; access begins once they approve your membership.</p>
                 <form className="login-form" onSubmit={acceptInvitation}>
                   <div className="field">
                     <label htmlFor="inviteToken">One-time invitation code</label>
