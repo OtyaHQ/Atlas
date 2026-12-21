@@ -79,7 +79,7 @@ jobs:
             exit 1
           }
           test -n "$CLOUDFLARE_API_TOKEN" || {
-            echo "::error::Set the narrowly scoped CLOUDFLARE_API_TOKEN secret in the production GitHub Environment."
+            echo "::error::Set the narrowly scoped account-owned CLOUDFLARE_API_TOKEN secret in the production GitHub Environment."
             exit 1
           }
           test -n "$OTYAPOINT_BACKUP_CLOUDFLARE_API_TOKEN" || {
@@ -87,7 +87,10 @@ jobs:
             exit 1
           }
           node --input-type=module - <<'NODE'
-          const response = await fetch("https://api.cloudflare.com/client/v4/user/tokens/verify", {
+          const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+          if (!/^[a-f0-9]{32}$/.test(account)) throw new Error('Invalid Cloudflare account ID');
+          // Account-owned token allows individual Worker resource scopes.
+          const response = await fetch("https://api.cloudflare.com/client/v4/accounts/" + account + "/tokens/verify", {
             headers: { Authorization: "Bearer " + process.env.CLOUDFLARE_API_TOKEN },
             signal: AbortSignal.timeout(15000)
           });
