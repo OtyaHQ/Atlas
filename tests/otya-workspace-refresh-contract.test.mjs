@@ -45,3 +45,14 @@ test("workspace session preserves cookies before returning 503 for transient OID
   assert.ok(accessTokenUse > invalidGuard);
   assert.match(runtime.slice(transientGuard, invalidGuard), /identity_service_unavailable/);
 });
+
+test("workspace section shortcuts follow the same membership and role checks as their targets", () => {
+  const source = readFileSync(new URL("../app/workspace/workspace-client.tsx", import.meta.url), "utf8");
+  for (const id of ["overview", "activation", "catalog", "finance", "staff", "duties", "invitations"]) {
+    assert.ok(source.includes('href="#workspace-' + id + '"'));
+    assert.ok(source.includes('id="workspace-' + id + '"'));
+  }
+  assert.ok(source.includes('membership.status === "ACTIVE" && ["OWNER", "ADMIN", "ACCOUNTANT", "AUDITOR"].includes(role) && <a href="#workspace-finance"'));
+  assert.ok(source.includes('canManageStaff && <><a href="#workspace-staff"'));
+  assert.ok(source.includes('canInvite && <a href="#workspace-invitations"'));
+});
