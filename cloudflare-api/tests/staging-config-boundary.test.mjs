@@ -51,6 +51,9 @@ test("dashboard release is manual, identity-gated, uses Vinext, and remains priv
   assert.match(dashboardDeploy, /CLOUDFLARE_API_TOKEN_STAGING/);
   assert.match(dashboardDeploy, /for worker in oid-staging opoint-api-staging; do/);
   assert.match(dashboardDeploy, /workers\/scripts\/\$worker/);
+  assert.match(dashboardDeploy, /"\$base\/settings"/);
+  assert.doesNotMatch(dashboardDeploy, /"\$base"\s*\|\s*jq/);
+  assert.match(dashboardDeploy, /"\$base\/subdomain"/);
   assert.match(dashboardDeploy, /workers\/scripts\/opoint-api-staging\/settings/);
   assert.match(dashboardDeploy, /npx @vinext\/cloudflare deploy --env staging --dry-run/);
   assert.match(dashboardDeploy, /npx @vinext\/cloudflare deploy --env staging/);
