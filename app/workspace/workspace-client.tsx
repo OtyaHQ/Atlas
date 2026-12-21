@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 
+import ProductCatalog from "./product-catalog";
+import FinanceControlPanel from "../../dashboard/app/workforce/finance-control-panel";
+import "./browser-views.css";
+
 type Membership = {
   membership_id?: string;
   company_id: string;
@@ -19,7 +23,7 @@ type Branch = { id: string; name: string; district?: string | null; town_council
 type Staff = { membership_id: string; display_name: string; email: string; role_key: string; membership_status: string; branch_name?: string | null };
 type Invitation = { id: string; email: string; display_name: string; role_key: string; status: string; delivery_status: string; expires_at: string; branch_name?: string | null };
 type PendingMembership = { membership_id: string; company_id: string; company_name: string; company_slug: string; display_name: string; email: string; role_key: string; status: "PENDING"; created_at: string };
-type Assignment = { id: string; work_area: string; duty_role: string; branch_name?: string; status: string };
+type Assignment = { id: string; company_id?: string; work_area: string; duty_role: string; branch_name?: string; status: string };
 type StaffAssignment = { id: string; staff_membership_id: string; display_name: string; email: string; membership_role: string; branch_id: string; branch_name: string; work_area: string; duty_role: string; status: string };
 
 type ActivationReadiness = { companyStatus: string; readyToActivate: boolean; blockers: Array<{ code: string; message: string }> };
@@ -95,6 +99,7 @@ export default function OtyaWorkspace() {
   const [uraDocumentId, setUraDocumentId] = useState("");
   const [pdpoRegistrationStatus, setPdpoRegistrationStatus] = useState("UNVERIFIED");
   const [pdpoDocumentId, setPdpoDocumentId] = useState("");
+  const companyLoad = useRef(0);
   const bootstrapAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
 
   const membership = useMemo(
@@ -107,24 +112,27 @@ export default function OtyaWorkspace() {
 
   const loadCompany = useCallback(async (selectedCompanyId: string, selectedRole: string) => {
     if (!selectedCompanyId) return;
+    const generation = ++companyLoad.current;
+    const current = () => companyLoad.current === generation;
     setCompanyBusy(true);
     setError("");
     const query = "?companyId=" + encodeURIComponent(selectedCompanyId);
     const requests: Promise<unknown>[] = [
-      api<{ data?: Branch[] }>("/api/otyapoint/workforce/branches" + query).then((r) => setBranches(getData(r) || [])).catch((e) => { setBranches([]); setError(e.message); }),
-      api<{ data?: Assignment[] }>("/api/otyapoint/workforce/my-assignments").then((r) => setAssignments(getData(r) || [])).catch(() => setAssignments([])),
+      api<{ data?: Branch[] }>("/api/otyapoint/workforce/branches" + query).then((r) => { if (current()) setBranches(getData(r) || []); }).catch((e) => { if (current()) { setBranches([]); setError(e.message); } }),
+      api<{ data?: Assignment[] }>("/api/otyapoint/workforce/my-assignments").then((r) => { if (current()) setAssignments((getData(r) || []).filter(item => item.company_id === selectedCompanyId)); }).catch((e) => { if (current()) { setAssignments([]); setError(e.message); } }),
     ];
     if (["OWNER", "ADMIN"].includes(selectedRole)) {
-      requests.push(api<{ data?: Staff[] }>("/api/otyapoint/workforce/staff" + query).then((r) => setStaff(getData(r) || [])).catch((e) => { setStaff([]); setError(e.message); }));
-      requests.push(api<{ data?: StaffAssignment[] }>("/api/otyapoint/workforce/assignments" + query).then((r) => setStaffAssignments(getData(r) || [])).catch((e) => { setStaffAssignments([]); setError(e.message); }));
+      requests.push(api<{ data?: Staff[] }>("/api/otyapoint/workforce/staff" + query).then((r) => { if (current()) setStaff(getData(r) || []); }).catch((e) => { if (current()) { setStaff([]); setError(e.message); } }));
+      requests.push(api<{ data?: StaffAssignment[] }>("/api/otyapoint/workforce/assignments" + query).then((r) => { if (current()) setStaffAssignments(getData(r) || []); }).catch((e) => { if (current()) { setStaffAssignments([]); setError(e.message); } }));
     } else {
       setStaff([]);
       setStaffAssignments([]);
     }
     if (["OWNER", "ADMIN"].includes(selectedRole)) {
-      requests.push(api<{ data?: Invitation[] }>("/api/otyapoint/workforce/invitations" + query).then((r) => setInvitations(getData(r) || [])).catch((e) => { setInvitations([]); setError(e.message); }));
-      requests.push(api<{ data: ActivationReadiness }>("/api/otyapoint/governance/activation-readiness" + query).then((r) => setActivationReadiness(r.data)).catch((e) => { setActivationReadiness(null); setError(e.message); }));
+      requests.push(api<{ data?: Invitation[] }>("/api/otyapoint/workforce/invitations" + query).then((r) => { if (current()) setInvitations(getData(r) || []); }).catch((e) => { if (current()) { setInvitations([]); setError(e.message); } }));
+      requests.push(api<{ data: ActivationReadiness }>("/api/otyapoint/governance/activation-readiness" + query).then((r) => { if (current()) setActivationReadiness(r.data); }).catch((e) => { if (current()) { setActivationReadiness(null); setError(e.message); } }));
       requests.push(api<{ data?: LegalProfile | null }>("/api/otyapoint/governance/legal-profile" + query).then((r) => {
+        if (!current()) return;
         const profile = r.data || null;
         setLegalProfile(profile);
         setLegalRegisteredName(profile?.registered_name || "");
@@ -135,14 +143,14 @@ export default function OtyaWorkspace() {
         setUraDocumentId(profile?.ura_document_id || "");
         setPdpoRegistrationStatus(profile?.pdpo_registration_status || "UNVERIFIED");
         setPdpoDocumentId(profile?.pdpo_document_id || "");
-      }).catch((e) => { setLegalProfile(null); setError(e.message); }));
+      }).catch((e) => { if (current()) { setLegalProfile(null); setError(e.message); } }));
     } else {
       setInvitations([]);
       setActivationReadiness(null);
       setLegalProfile(null);
     }
     await Promise.allSettled(requests);
-    setCompanyBusy(false);
+    if (current()) setCompanyBusy(false);
   }, []);
 
   useEffect(() => {
@@ -428,7 +436,7 @@ export default function OtyaWorkspace() {
   return (
     <main style={page}>
       <header style={topbar}>
-        <div style={brandRow}><div style={mark}>O</div><div><strong>OtyaPoint</strong><div style={smallMuted}>BUSINESS WORKSPACE</div></div></div>
+        <div style={brandRow}><div style={mark}>O</div><div><strong>OPoint</strong><div style={smallMuted}>BUSINESS WORKSPACE</div></div></div>
         <div style={account}>
           <span style={smallMuted}>{session.user.email}</span>
           <button onClick={logout} style={secondaryButton}>Sign out</button>
@@ -438,7 +446,17 @@ export default function OtyaWorkspace() {
         <div style={intro}>
           <div><p style={eyebrow}>COMPANY OPERATIONS</p><h1>Good to see you</h1><p style={muted}>Your access is determined by company membership, branch scope and separate work assignments.</p></div>
           {session.memberships.length > 1 && (
-            <select aria-label="Active company" value={companyId} onChange={(e) => setCompanyId(e.target.value)} style={select}>
+            <select aria-label="Active company" disabled={companyBusy} value={companyId} onChange={(e) => {
+              companyLoad.current++;
+              setCompanyBusy(true);
+              setBranches([]); setStaff([]); setInvitations([]); setAssignments([]); setStaffAssignments([]);
+              setActivationReadiness(null); setLegalProfile(null);
+              setLegalRegisteredName(""); setLegalForm("UNKNOWN"); setIncorporationStatus("UNVERIFIED"); setIncorporationDocumentId("");
+              setUraRegistrationStatus("UNVERIFIED"); setUraDocumentId(""); setPdpoRegistrationStatus("UNVERIFIED"); setPdpoDocumentId("");
+              setAssignmentStaff(""); setAssignmentBranch(""); setAssignmentReason(""); setAssignmentReasons({});
+              setInviteName(""); setInviteEmail(""); setInviteBranch(""); setReasons({});
+              setError(""); setNotice(""); setCompanyId(e.target.value);
+            }} style={select}>
               {session.memberships.map((item) => <option key={item.company_id} value={item.company_id}>{item.company_name || item.company_slug || item.company_id}</option>)}
             </select>
           )}
@@ -575,6 +593,11 @@ export default function OtyaWorkspace() {
               {role !== "OWNER" && <p style={muted}>Administrator can maintain the setup record, but only the company Owner can activate it.</p>}
               <p style={muted}>Do not mark a registration as registered unless a corresponding verified document is on file. Select NOT_APPLICABLE only after confirming the classification is genuinely not applicable.</p>
             </section>}
+
+            {membership.status === "ACTIVE" && <div className="opoint-browser-views">
+              <ProductCatalog key={companyId} companyId={companyId}/>
+              {["OWNER", "ADMIN", "ACCOUNTANT", "AUDITOR"].includes(role) && <FinanceControlPanel key={companyId} companyId={companyId} endpoint="/api/otyapoint/browser-views"/>}
+            </div>}
 
             {canManageStaff && <section style={panel}>
               <div style={sectionHeader}><div><p style={eyebrow}>WORKFORCE</p><h2>Staff directory</h2><p style={muted}>Company membership and access status. Retail and Mobile Money duties are assigned separately.</p></div><span style={counter}>{staff.length} staff</span></div>

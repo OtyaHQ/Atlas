@@ -1,0 +1,109 @@
+import "server-only";
+import { getOtyaSession, getOtyaWorkerBindings, jsonResponse } from "./otya-runtime";
+
+const FINANCE_ROLES = new Set(["OWNER", "ADMIN", "ACCOUNTANT", "AUDITOR"]);
+const FINANCE_KINDS = new Set(["expenses", "purchases", "reconciliations", "journals", "payments", "cash-sessions", "suppliers"]);
+const VALID_ID = /^[A-Za-z0-9._:-]{1,80}$/;
+const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
+
+async function boundedJson(response: Response): Promise<unknown> {
+  if (!/^application\/(?:[a-z0-9.+-]+\+)?json(?:\s*;|$)/i.test(response.headers.get("content-type") || "") || !response.body) throw new Error("invalid_response");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let text = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > MAX_RESPONSE_BYTES) {
+        await reader.cancel();
+        throw new Error("response_too_large");
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    return JSON.parse(text + decoder.decode());
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+export async function readBrowserView(request: Request): Promise<Response> {
+  if (request.method !== "GET") return jsonResponse({ error: "method_not_allowed" }, 405);
+  const url = new URL(request.url);
+  const origin = request.headers.get("origin");
+  const fetchSite = request.headers.get("sec-fetch-site");
+  if ((origin && origin !== url.origin) || (fetchSite && !["same-origin", "none"].includes(fetchSite))) {
+    return jsonResponse({ error: "same_origin_required" }, 403);
+  }
+  const params = url.searchParams;
+  const companyId = params.get("companyId") || "";
+  const view = params.get("view");
+  const kind = params.get("kind") || "";
+  const allowed = new Set(["view", "companyId", ...(view === "finance-records" ? ["kind"] : [])]);
+  if (!VALID_ID.test(companyId) || [...params.keys()].some(key => !allowed.has(key) || params.getAll(key).length !== 1)) {
+    return jsonResponse({ error: "invalid_company_query" }, 400);
+  }
+  let path: string;
+  switch (view) {
+    case "products": path = "/v1/products"; break;
+    case "finance-overview": path = "/v1/finance/overview"; break;
+    case "finance-records":
+      if (!FINANCE_KINDS.has(kind)) return jsonResponse({ error: "invalid_finance_record_type" }, 400);
+      path = "/v1/finance/records"; break;
+    default: return jsonResponse({ error: "unsupported_browser_view" }, 400);
+  }
+
+  const lookup = await getOtyaSession(request);
+  if ("error" in lookup) return jsonResponse({ error: lookup.error }, lookup.status, lookup.cookieHeaders);
+  if (!lookup.authenticated) return jsonResponse({ error: "authentication_required" }, 401, lookup.cookieHeaders);
+  const { session } = lookup;
+  const membership = session.memberships.find(member => member.company_id === companyId && member.status === "ACTIVE");
+  if (!membership) return jsonResponse({ error: "company_access_denied" }, 403, session.cookieHeaders);
+  if (view !== "products" && !FINANCE_ROLES.has(String(membership.role_key))) {
+    return jsonResponse({ error: "finance_access_denied" }, 403, session.cookieHeaders);
+  }
+  const bindings = await getOtyaWorkerBindings();
+  if (!bindings?.OPOINT_API) return jsonResponse({ error: "company_service_unavailable" }, 503, session.cookieHeaders);
+
+  const target = new URL(path, "https://opoint");
+  target.searchParams.set("companyId", companyId);
+  if (view === "finance-records") target.searchParams.set("kind", kind);
+  let upstream: Response;
+  try {
+    upstream = await bindings.OPOINT_API.fetch(new Request(target, {
+      method: "GET",
+      headers: { authorization: `Bearer ${session.accessToken}`, accept: "application/json", "X-Company-ID": companyId },
+      signal: AbortSignal.timeout(8_000),
+    }));
+  } catch {
+    return jsonResponse({ error: "company_service_unavailable" }, 503, session.cookieHeaders);
+  }
+  if (!upstream.ok) {
+    await upstream.body?.cancel().catch(() => {});
+    return jsonResponse({ error: "company_view_unavailable" }, upstream.status >= 500 ? 503 : upstream.status, session.cookieHeaders);
+  }
+  try {
+    const envelope = await boundedJson(upstream) as { data?: unknown } | null;
+    const data = envelope?.data;
+    if (view === "finance-overview") {
+      if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("invalid_data");
+    } else if (!Array.isArray(data) || data.some(row => !row || typeof row !== "object" || Array.isArray(row))) {
+      throw new Error("invalid_data");
+    }
+    // The migrated catalog needs only the columns that OWeb displayed. Costs,
+    // descriptions and other operational metadata remain in the owning API.
+    const visibleData = view === "products" && Array.isArray(data)
+      ? data.map(row => {
+          const { id, name, sku, unit_of_measure, status } = row;
+          if (typeof id !== "string") throw new Error("invalid_product");
+          return { id, name, sku, unit_of_measure, status };
+        })
+      : data;
+    // Never expose unrecognized envelope fields or service response headers.
+    return jsonResponse({ data: visibleData }, 200, session.cookieHeaders);
+  } catch {
+    return jsonResponse({ error: "company_response_invalid" }, 502, session.cookieHeaders);
+  }
+}
