@@ -33,7 +33,7 @@ jobs:
         shell: bash
         env:
           CONFIRM: ${{ inputs.confirm }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN_STAGING: ${{ secrets.CLOUDFLARE_API_TOKEN_STAGING }}
         run: |
           set -euo pipefail
@@ -41,8 +41,14 @@ jobs:
             echo 'ERROR: staging deployment requires DEPLOY-STAGING'
             exit 1
           }
-          test -n "$CLOUDFLARE_ACCOUNT_ID"
-          test -n "$CLOUDFLARE_API_TOKEN_STAGING"
+          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[a-f0-9]{32}$ ]] || {
+            echo "::error::Configure a valid Cloudflare account ID for staging."
+            exit 1
+          }
+          test -n "$CLOUDFLARE_API_TOKEN_STAGING" || {
+            echo "::error::Configure the dedicated CLOUDFLARE_API_TOKEN_STAGING secret; never substitute a production token."
+            exit 1
+          }
 
       - name: Validate backend, work-area migration and schema snapshot
         run: |
@@ -54,7 +60,7 @@ jobs:
 
       - name: Dry-run the authoritative Opoint staging Worker
         env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_STAGING }}
         run: |
           set -euo pipefail
@@ -63,7 +69,7 @@ jobs:
       - name: Require isolated OID staging service before product cutover
         shell: bash
         env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN_STAGING: ${{ secrets.CLOUDFLARE_API_TOKEN_STAGING }}
           SETTINGS_FILE: ${{ runner.temp }}/oid-staging-settings.json
         run: |
@@ -82,7 +88,7 @@ jobs:
 
       - name: Apply forward-only migrations to the isolated Opoint staging D1
         env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_STAGING }}
         run: |
           set -euo pipefail
@@ -91,7 +97,7 @@ jobs:
 
       - name: Deploy Opoint staging Worker from the authoritative backend
         env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_STAGING }}
         run: |
           set -euo pipefail
@@ -100,7 +106,7 @@ jobs:
       - name: Verify isolated identity and disabled financial execution
         shell: bash
         env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN_STAGING: ${{ secrets.CLOUDFLARE_API_TOKEN_STAGING }}
           SETTINGS_FILE: ${{ runner.temp }}/opoint-api-staging-settings.json
         run: |
@@ -132,7 +138,7 @@ jobs:
       - name: Verify Opoint API exposes no public workers.dev or preview hostname
         shell: bash
         env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN_STAGING: ${{ secrets.CLOUDFLARE_API_TOKEN_STAGING }}
         run: |
           set -euo pipefail

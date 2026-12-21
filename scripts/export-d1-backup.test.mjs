@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildBackupObjectKey, exportOtyaPointD1 } from "./export-d1-backup.mjs";
@@ -42,6 +42,7 @@ test("uses official remote Wrangler D1 export and verifies its SQL file", async 
     assert.equal(result.bytes, Buffer.byteLength("CREATE TABLE products (id TEXT);\\n"));
     assert.equal(await readFile(result.filePath, "utf8"), "CREATE TABLE products (id TEXT);\\n");
     assert.match(result.sha256, /^[a-f0-9]{64}$/);
+    assert.equal((await stat(result.filePath)).mode & 0o777, 0o600);
   });
 });
 
@@ -87,4 +88,41 @@ test("object keys are unique per workflow attempt and path-safe", () => {
   );
   assert.throws(() => buildBackupObjectKey("../x", "1", "1"), /YYYY-MM-DD/);
   assert.throws(() => buildBackupObjectKey("2026-11-09", "../1", "1"), /digits only/);
+});
+
+test("rejects a malformed account ID before invoking Wrangler", async () => {
+  await withDir(async backupDir => {
+    await assert.rejects(exportOtyaPointD1({
+      ...base, accountId: "invalid", backupDir,
+      runWrangler: async () => assert.fail("unexpected export"),
+    }), /Invalid CLOUDFLARE_ACCOUNT_ID/);
+  });
+});
+
+test("rejects a symbolic link instead of reading another file", async () => {
+  await withDir(async backupDir => {
+    const fixture = join(backupDir, "fixture.sql");
+    await writeFile(fixture, "CREATE TABLE fixture (id TEXT);");
+    await assert.rejects(exportOtyaPointD1({
+      ...base, backupDir,
+      runWrangler: async (_command, args) => {
+        await symlink(fixture, args[args.indexOf("--output") + 1]);
+      },
+    }), /regular SQL export/);
+    assert.equal(await readFile(fixture, "utf8"), "CREATE TABLE fixture (id TEXT);");
+  });
+});
+
+test("suppresses raw subprocess error details and deletes a partial dump", async () => {
+  await withDir(async backupDir => {
+    const path = join(backupDir, `otyapoint-d1-${base.runId}-${base.attempt}.sql`);
+    await assert.rejects(exportOtyaPointD1({
+      ...base, backupDir,
+      runWrangler: async (_command, args) => {
+        await writeFile(args[args.indexOf("--output") + 1], "partial");
+        throw new Error("signed-url-fixture: confidential");
+      },
+    }), error => error.message.includes("Wrangler D1 export failed") && !error.message.includes("signed-url-fixture"));
+    await assert.rejects(stat(path), /ENOENT/);
+  });
 });
