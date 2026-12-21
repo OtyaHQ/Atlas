@@ -1,5 +1,7 @@
 "use client";
 
+import { WorkspaceAppearanceControl, useWorkspaceAppearance } from "./appearance";
+
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 
 import ProductCatalog from "./product-catalog";
@@ -61,6 +63,7 @@ function getData<T>(reply: { data?: T }): T | undefined {
 }
 
 export default function OtyaWorkspace() {
+  const appearance = useWorkspaceAppearance();
   const [session, setSession] = useState<Session | null>(null);
   const [pendingMemberships, setPendingMemberships] = useState<PendingMembership[]>([]);
   const [pendingMembershipsLoaded, setPendingMembershipsLoaded] = useState(false);
@@ -430,20 +433,21 @@ export default function OtyaWorkspace() {
     }
   }
 
-  if (busy) return <main style={page}><div style={panel}>Checking your Otya session…</div></main>;
-  if (!session) return <main style={page}><div style={panel}>Could not load your Otya session. <a href="/workspace/sign-in" style={link}>Sign in</a></div></main>;
+  if (busy) return <main className="opoint-workspace-theme" data-appearance={appearance} style={page}><div style={panel}>Checking your Otya session…</div></main>;
+  if (!session) return <main className="opoint-workspace-theme" data-appearance={appearance} style={page}><div style={panel}>Could not load your Otya session. <a href="/workspace/sign-in" style={link}>Sign in</a></div></main>;
 
   return (
-    <main style={page}>
-      <header style={topbar}>
+    <main className="opoint-workspace-theme" data-appearance={appearance} style={page}>
+      <header className="opoint-workspace-header" style={topbar}>
         <div style={brandRow}><div style={mark}>O</div><div><strong>OPoint</strong><div style={smallMuted}>BUSINESS WORKSPACE</div></div></div>
-        <div style={account}>
+        <div className="opoint-workspace-account" style={account}>
+          <WorkspaceAppearanceControl/>
           <span style={smallMuted}>{session.user.email}</span>
           <button onClick={logout} style={secondaryButton}>Sign out</button>
         </div>
       </header>
-      <section style={content}>
-        <div style={intro}>
+      <section className="opoint-workspace-content" style={content}>
+        <div className="opoint-workspace-intro" style={intro}>
           <div><p style={eyebrow}>COMPANY OPERATIONS</p><h1>Good to see you</h1><p style={muted}>Your access is determined by company membership, branch scope and separate work assignments.</p></div>
           {session.memberships.length > 1 && (
             <select aria-label="Active company" disabled={companyBusy} value={companyId} onChange={(e) => {
@@ -576,7 +580,7 @@ export default function OtyaWorkspace() {
                   </label>
                 </div>
                 {(incorporationStatus === "REGISTERED" || uraRegistrationStatus === "REGISTERED" || pdpoRegistrationStatus === "REGISTERED") && (
-                  <div style={{ border: "1px solid #33445f", borderRadius: 8, padding: 12 }}>
+                  <div style={{ border: "1px solid var(--workspace-control-border)", borderRadius: 8, padding: 12 }}>
                     <p style={muted}>Registered classifications require a verified private document in Opoint’s governance register. Enter an existing stored document ID only after the document has been uploaded and independently verified. The API and database reject unsupported registration claims.</p>
                     <div style={inviteGrid}>
                       {incorporationStatus === "REGISTERED" && <label style={field}>Verified incorporation document ID<input required value={incorporationDocumentId} onChange={(e) => setIncorporationDocumentId(e.target.value)} style={textInput}/></label>}
@@ -674,35 +678,35 @@ export default function OtyaWorkspace() {
   );
 }
 
-const page: CSSProperties = { minHeight: "100vh", background: "#0c1422", color: "#f0f4fa" };
-const topbar: CSSProperties = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, minHeight: 72, padding: "12px 28px", background: "#0e1929", borderBottom: "1px solid #243249" };
+const page: CSSProperties = { minHeight: "100vh", background: "var(--workspace-bg)", color: "var(--workspace-text)" };
+const topbar: CSSProperties = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, minHeight: 72, padding: "12px 28px", background: "var(--workspace-bar)", borderBottom: "1px solid var(--workspace-border)" };
 const brandRow: CSSProperties = { display: "flex", alignItems: "center", gap: 10, fontSize: 16 };
-const mark: CSSProperties = { width: 36, height: 36, display: "grid", placeItems: "center", borderRadius: 11, background: "linear-gradient(145deg,#9c9aff,#6f75e9)", color: "white", fontWeight: 900, fontSize: 18 };
-const smallMuted: CSSProperties = { display: "block", fontSize: 10, color: "#8d9bb0", marginTop: 4 };
+const mark: CSSProperties = { width: 36, height: 36, display: "grid", placeItems: "center", borderRadius: 11, background: "linear-gradient(145deg,#1677FF,#08265C)", color: "white", fontWeight: 900, fontSize: 18 };
+const smallMuted: CSSProperties = { display: "block", fontSize: 10, color: "var(--workspace-muted)", marginTop: 4 };
 const account: CSSProperties = { display: "flex", alignItems: "center", gap: 14 };
 const content: CSSProperties = { maxWidth: 1300, margin: "0 auto", padding: "32px 24px" };
 const intro: CSSProperties = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 18, marginBottom: 22 };
-const eyebrow: CSSProperties = { color: "#a8b8ff", fontSize: 9, letterSpacing: 1.4, fontWeight: 800, marginBottom: 8 };
-const muted: CSSProperties = { color: "#8d9bb0", fontSize: 12, lineHeight: 1.65, marginTop: 7 };
-const grid: CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(250px,1fr))", gap: 14, marginBottom: 16 };
-const panel: CSSProperties = { border: "1px solid #243249", borderRadius: 13, background: "#111e30", padding: 19, marginBottom: 16, minWidth: 0 };
-const assignmentRow: CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, borderTop: "1px solid #243249", padding: "10px 0" };
-const select: CSSProperties = { background: "#111e30", color: "#f0f4fa", border: "1px solid #33445f", borderRadius: 8, padding: 10, minWidth: 210 };
+const eyebrow: CSSProperties = { color: "var(--workspace-accent)", fontSize: 9, letterSpacing: 1.4, fontWeight: 800, marginBottom: 8 };
+const muted: CSSProperties = { color: "var(--workspace-muted)", fontSize: 12, lineHeight: 1.65, marginTop: 7 };
+const grid: CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,250px),1fr))", gap: 14, marginBottom: 16 };
+const panel: CSSProperties = { border: "1px solid var(--workspace-border)", borderRadius: 13, background: "var(--workspace-panel)", padding: 19, marginBottom: 16, minWidth: 0 };
+const assignmentRow: CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, borderTop: "1px solid var(--workspace-border)", padding: "10px 0" };
+const select: CSSProperties = { background: "var(--workspace-panel)", color: "var(--workspace-text)", border: "1px solid var(--workspace-control-border)", borderRadius: 8, padding: 10, minWidth: 210 };
 const sectionHeader: CSSProperties = { display: "flex", justifyContent: "space-between", gap: 14, alignItems: "center", marginBottom: 15 };
-const counter: CSSProperties = { color: "#a8b8ff", background: "#7777ff20", borderRadius: 7, padding: "6px 9px", fontSize: 10, fontWeight: 800, whiteSpace: "nowrap" };
+const counter: CSSProperties = { color: "var(--workspace-accent)", background: "var(--workspace-soft)", borderRadius: 7, padding: "6px 9px", fontSize: 10, fontWeight: 800, whiteSpace: "nowrap" };
 const tableWrap: CSSProperties = { width: "100%", overflowX: "auto" };
 const table: CSSProperties = { width: "100%", borderCollapse: "collapse", textAlign: "left", minWidth: 760 };
 const statusControls: CSSProperties = { display: "flex", flexWrap: "wrap", gap: 6, minWidth: 260 };
-const reasonInput: CSSProperties = { maxWidth: 150, minWidth: 110, border: "1px solid #33445f", borderRadius: 6, background: "#0c1422", color: "#f0f4fa", padding: 7, fontSize: 10 };
-const smallButton: CSSProperties = { border: "1px solid #40516e", borderRadius: 6, background: "#1c2b42", color: "#dce5f4", padding: "7px 9px", fontSize: 10, fontWeight: 700 };
-const dangerButton: CSSProperties = { border: "1px solid #7f343d", borderRadius: 6, background: "#7f1d1d33", color: "#fecaca", padding: "7px 9px", fontSize: 10, fontWeight: 700 };
+const reasonInput: CSSProperties = { maxWidth: 150, minWidth: 110, border: "1px solid var(--workspace-control-border)", borderRadius: 6, background: "var(--workspace-bg)", color: "var(--workspace-text)", padding: 7, fontSize: 10 };
+const smallButton: CSSProperties = { border: "1px solid var(--workspace-control-border)", borderRadius: 6, background: "var(--workspace-soft)", color: "var(--workspace-ink)", padding: "7px 9px", fontSize: 10, fontWeight: 700 };
+const dangerButton: CSSProperties = { border: "1px solid var(--workspace-danger-line)", borderRadius: 6, background: "var(--workspace-danger-bg)", color: "var(--workspace-danger)", padding: "7px 9px", fontSize: 10, fontWeight: 700 };
 const inviteGrid: CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", alignItems: "end", gap: 12 };
-const field: CSSProperties = { display: "grid", gap: 6, color: "#b6c2d4", fontSize: 11, fontWeight: 700 };
-const textInput: CSSProperties = { height: 39, background: "#0c1422", border: "1px solid #33445f", borderRadius: 7, color: "#f0f4fa", padding: "0 10px", minWidth: 0 };
-const primaryButton: CSSProperties = { border: 0, borderRadius: 8, background: "#8585fa", color: "#fff", padding: "11px 13px", fontWeight: 800, fontSize: 11 };
-const secondaryButton: CSSProperties = { border: "1px solid #33445f", background: "transparent", color: "#c5d0e1", borderRadius: 7, padding: "8px 10px", fontSize: 10, fontWeight: 700 };
-const link: CSSProperties = { color: "#a8b8ff" };
+const field: CSSProperties = { display: "grid", gap: 6, color: "var(--workspace-ink)", fontSize: 11, fontWeight: 700 };
+const textInput: CSSProperties = { height: 39, background: "var(--workspace-bg)", border: "1px solid var(--workspace-control-border)", borderRadius: 7, color: "var(--workspace-text)", padding: "0 10px", minWidth: 0 };
+const primaryButton: CSSProperties = { border: 0, borderRadius: 8, background: "var(--workspace-action)", color: "#fff", padding: "11px 13px", fontWeight: 800, fontSize: 11 };
+const secondaryButton: CSSProperties = { border: "1px solid var(--workspace-control-border)", background: "transparent", color: "var(--workspace-ink)", borderRadius: 7, padding: "8px 10px", fontSize: 10, fontWeight: 700 };
+const link: CSSProperties = { color: "var(--workspace-accent)" };
 const subheading: CSSProperties = { fontSize: 12, marginBottom: 10 };
-const bottomNote: CSSProperties = { color: "#62728a", fontSize: 10, textAlign: "center", padding: "10px 0 25px" };
-const errorBox: CSSProperties = { color: "#fecaca", background: "#7f1d1d33", border: "1px solid #991b1b66", borderRadius: 8, padding: 11, fontSize: 12, marginBottom: 12 };
-const noticeBox: CSSProperties = { color: "#c7d2fe", background: "#6366f11c", border: "1px solid #6366f155", borderRadius: 8, padding: 11, fontSize: 12, lineHeight: 1.5, marginBottom: 12 };
+const bottomNote: CSSProperties = { color: "var(--workspace-subtle)", fontSize: 10, textAlign: "center", padding: "10px 0 25px" };
+const errorBox: CSSProperties = { color: "var(--workspace-danger)", background: "var(--workspace-danger-bg)", border: "1px solid var(--workspace-danger-line)", borderRadius: 8, padding: 11, fontSize: 12, marginBottom: 12 };
+const noticeBox: CSSProperties = { color: "var(--workspace-notice)", background: "var(--workspace-notice-bg)", border: "1px solid var(--workspace-notice-line)", borderRadius: 8, padding: 11, fontSize: 12, lineHeight: 1.5, marginBottom: 12 };
