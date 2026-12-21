@@ -2,7 +2,7 @@
 
 ## 1. Product boundary
 
-Opoint is a standalone business application. It does not share its financial database, notification history, storage buckets or release pipeline with Omy Play. The Otya ecosystem may share identity and controlled service-to-service contracts.
+Opoint is private business software for Otya's own company. It does not share its financial database, notification history, storage buckets or release pipeline with Omy Play. The Otya ecosystem may share identity and controlled service-to-service contracts.
 
 ## 2. Runtime
 
@@ -71,14 +71,10 @@ Omy Play is a separate product with its own app, Firebase project, database and 
 Use separate development, staging and production resources. Staging may use synthetic company records and provider sandboxes only. Production secrets and money movement stay disabled until approval and reconciliation test evidence exists.
 
 
-## 10. Customer-owned distribution profile
+## 10. Company-only deployment and clients
 
-The deployment details above describe the **current Otya ecosystem profile**. They must not be interpreted as a requirement that every standalone Opoint customer uses Otya's Cloudflare account, D1 database, OEnd or Otya ID.
+The Otya ecosystem profile is the only active deployment target. OEnd provides the versioned API gateway; OID supplies verified identity; Opoint independently authorizes membership, branch, role and financial actions and owns its D1 business schema. OWeb and Android are channels for the same Opoint system. Neither client has direct database or provider access.
 
-For the customer-owned distribution, each customer company installs Opoint into infrastructure and a database it controls. The database is configured through an explicit adapter and becomes that installation's system of record. Cloudflare D1 remains one optional host/database adapter; customer-managed PostgreSQL is the first planned server-database adapter, followed by MySQL/MariaDB as needed. Unsupported engines must be rejected with a clear diagnostic rather than silently replaced.
+No customer-hosted distribution, multi-company onboarding, new database engine or standalone identity provider is in scope. Staff join through authorized invitations. The existing one-company provisioning and legal/operating activation gates remain intact. Preserve all current production and staging resources, backups, app IDs, signed artifacts and route compatibility.
 
-A customer-owned Opoint install must use its own configuration, identity issuer, keys, provider accounts, database, files and domain. OIDC federation can be enabled by customer choice, but Otya ID is not a mandatory dependency. Company membership, branch scope, roles and business authorization remain Opoint responsibilities regardless of the identity provider.
-
-OWeb is a companion browser application that targets the matching Opoint API version. It must not connect directly to the private business database or duplicate Opoint financial rules. A native desktop client is separate from OWeb and requires its own verified build, installer and release process.
-
-See [Opoint customer-owned distribution model](DISTRIBUTION_MODEL.md) for the installer, database migration, isolation, secrets and acceptance requirements. No current production resource, schema, API gateway or identity binding is changed by that target architecture.
+The earlier [distribution proposal](DISTRIBUTION_MODEL.md), [adapter proposal](architecture/CUSTOMER_DATABASE_ADAPTERS.md) and [offline topology](LOCAL_OFFLINE_RETAIL_ARCHITECTURE.md) are retained as historical records, not active implementation commitments. Offline drafts and resilience work for Otya's own operations must retain authoritative server reconciliation, access control and ledger integrity. No provider or payment execution is activated by this architecture decision.
