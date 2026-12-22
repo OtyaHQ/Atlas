@@ -33,7 +33,22 @@ export async function handleFinanceRoutes(request, env, identity, membership, ur
     return json({ error: "finance_read_access_denied", requestId }, 403, requestId);
   }
   const companyId = membership.company_id;
-  const branchId = clean(url.searchParams.get("branchId"), 80) || null;
+  const requestedBranch = url.searchParams.get("branchId");
+  const headerBranch = request.headers.get("x-branch-id");
+  if ((requestedBranch !== null && !safeId(requestedBranch))
+    || (headerBranch !== null && !safeId(headerBranch))) {
+    return json({ error: "invalid_branch_id", requestId }, 400, requestId);
+  }
+  if (requestedBranch && headerBranch && requestedBranch !== headerBranch) {
+    return json({ error: "branch_scope_conflict", requestId }, 400, requestId);
+  }
+  const selectedBranch = requestedBranch || headerBranch || null;
+  const companyWide = ["OWNER", "ADMIN"].includes(membership.role_key);
+  const assignedBranch = companyWide ? null : (membership.branch_id || null);
+  if (assignedBranch && selectedBranch && assignedBranch !== selectedBranch) {
+    return json({ error: "branch_access_denied", requestId }, 403, requestId);
+  }
+  const branchId = assignedBranch || selectedBranch;
   if (branchId) {
     if (!safeId(branchId)) return json({ error: "invalid_branch_id", requestId }, 400, requestId);
     const branch = await env.DB.prepare(
