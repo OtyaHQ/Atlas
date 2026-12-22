@@ -2,7 +2,7 @@
 
 ## 1. Product boundary
 
-Opoint is private business software for Otya's own company. It does not share its financial database, notification history, storage buckets or release pipeline with Omy Play. The Otya ecosystem may share identity and controlled service-to-service contracts.
+Atlas is a web-only private workspace. Opoint is private business software for Otya's own company. It does not share its financial database, notification history, storage buckets or release pipeline with Omy Play. The Otya ecosystem may share identity and controlled service-to-service contracts.
 
 ## 2. Runtime
 
@@ -11,7 +11,7 @@ Opoint is private business software for Otya's own company. It does not share it
 - **Queues:** durable asynchronous processing for outbox events, notifications, provider callbacks, reconciliation jobs and reports.
 - **Durable Objects:** authenticated real-time sessions and per-business/branch connection coordination. Do not make a single global object a bottleneck.
 - **R2:** private receipts, uploaded documents and evidence with short-lived authorised download URLs.
-- **Firebase:** FCM delivery, App Check, Crashlytics and mobile diagnostics for the Opoint Android app.
+- **Firebase:** retained historical Android integration; not a new Atlas deployment requirement.
 - **Resend:** transactional email through approved Otya email services.
 - **Otya ID:** global authentication only. Opoint evaluates its own business membership, branch, role and permissions.
 
@@ -26,7 +26,7 @@ Opoint is private business software for Otya's own company. It does not share it
 7. A Queue consumer performs provider calls or notification delivery.
 8. Verify provider signatures and reconcile asynchronous status events.
 9. Update authoritative transaction status and journal/reversal records atomically.
-10. Publish WebSocket and FCM notices; clients then fetch authoritative state from the API.
+10. Publish authorized browser and communication notices; clients then fetch authoritative state from the API.
 
 External payment calls cannot be part of a D1 transaction. Use an explicit payment state machine and an outbox/inbox approach to make retries safe and uncertain outcomes visible.
 
@@ -73,7 +73,7 @@ Use separate development, staging and production resources. Staging may use synt
 
 ## 10. Company-only deployment and clients
 
-The Otya ecosystem profile is the only active deployment target. OEnd provides the versioned API gateway; OID supplies verified identity; Opoint independently authorizes membership, branch, role and financial actions and owns its D1 business schema. OWeb and Android are channels for the same Opoint system. Neither client has direct database or provider access.
+The Otya ecosystem profile is the only active deployment target. OEnd provides the versioned API gateway; OID supplies verified identity; Opoint independently authorizes membership, branch, role and financial actions and owns its D1 business schema. Atlas browser is the active channel for the Opoint system. Client code has no direct database or provider access. Legacy Android source and artifacts remain recovery evidence only.
 
 No customer-hosted distribution, multi-company onboarding, new database engine or standalone identity provider is in scope. Staff join through authorized invitations. The existing one-company provisioning and legal/operating activation gates remain intact. Preserve all current production and staging resources, backups, app IDs, signed artifacts and route compatibility.
 

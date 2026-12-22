@@ -4,14 +4,14 @@ import { readFileSync } from "node:fs";
 import { parseRefreshResponse } from "../lib/server/refresh-response.mjs";
 
 test("temporary OID failures are retryable and do not invalidate a refresh credential", async () => {
-  for (const status of [408, 425, 429, 500, 502, 503, 504]) {
+  for (const status of [400, 403, 404, 408, 425, 429, 500, 502, 503, 504]) {
     const result = await parseRefreshResponse(new Response("unavailable", { status }));
     assert.deepEqual(result, { kind: "transient" }, `status ${status}`);
   }
 });
 
 test("invalid or expired refresh credentials are distinguishable from service failures", async () => {
-  for (const status of [400, 401, 403, 404]) {
+  for (const status of [401]) {
     const result = await parseRefreshResponse(new Response("invalid", { status }));
     assert.deepEqual(result, { kind: "invalid" }, `status ${status}`);
   }
@@ -23,6 +23,11 @@ test("a valid refresh response returns only the new access token", async () => {
     headers: { "content-type": "application/json" },
   }));
   assert.deepEqual(result, { kind: "success", accessToken: "new-access" });
+});
+
+test("a rotated refresh credential is preserved", async () => {
+  const result = await parseRefreshResponse(Response.json({ access_token: "new-access", refresh_token: "new-refresh" }));
+  assert.deepEqual(result, { kind: "success", accessToken: "new-access", refreshToken: "new-refresh" });
 });
 
 test("a malformed successful response is retryable rather than clearing the session", async () => {
