@@ -136,6 +136,8 @@ jobs:
 
       - name: Test production D1 backup safeguards
         run: node --test scripts/export-d1-backup.test.mjs
+      - name: Test isolated SQLite backup restore rehearsal
+        run: python3 -m unittest discover -s scripts -p 'test_verify_backup_restore.py' -v
       - name: Test production backup workflow contract
         run: node --test scripts/backup-workflow-contract.test.mjs
       - name: Test checksum-gated Opoint production migrations and deployment order
