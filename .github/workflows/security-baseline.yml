@@ -51,8 +51,8 @@ jobs:
             '\bsk-[A-Za-z0-9_-]{20,}\b'
           )
           for pattern in "${checks[@]}"; do
-            if git grep -q -I -E -- "$pattern" -- ':!docs/**' ':!README.md' ':!.github/**'; then
-              echo "::error::Possible committed secret matched a high-confidence pattern: $pattern"
+            if git grep -q -I -E -- "$pattern"; then
+              echo "::error::Possible committed secret matched a high-confidence pattern. Review privately."
               exit 1
             fi
           done
