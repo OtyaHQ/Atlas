@@ -13,14 +13,20 @@ export default function OtyaOtpSignIn() {
   const [recoveryCode, setRecoveryCode] = useState("");
   const [step, setStep] = useState<"email" | "code">("email");
   const [busy, setBusy] = useState(false);
+  const [twoFactorRequired, setTwoFactorRequired] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const inFlight = useRef(false);
   const codeInput = useRef<HTMLInputElement>(null);
+  const totpInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (step === "code") codeInput.current?.focus();
   }, [step]);
+
+  useEffect(() => {
+    if (twoFactorRequired) totpInput.current?.focus();
+  }, [twoFactorRequired]);
 
   async function requestCode(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
@@ -43,6 +49,7 @@ export default function OtyaOtpSignIn() {
         return;
       }
       setStep("code");
+      setTwoFactorRequired(false);
       setCode("");
       setTotpCode("");
       setRecoveryCode("");
@@ -78,7 +85,11 @@ export default function OtyaOtpSignIn() {
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
         setError(signInFeedback("verify", response.status, result?.code));
-        if (result?.code === "TWO_FACTOR_REQUIRED" || result?.code === "TWO_FACTOR_INVALID") setCode("");
+        if (result?.code === "TWO_FACTOR_REQUIRED" || result?.code === "TWO_FACTOR_INVALID") {
+          setTwoFactorRequired(true);
+          setTotpCode("");
+          setRecoveryCode("");
+        }
         return;
       }
       window.location.assign("/workspace");
@@ -103,7 +114,7 @@ export default function OtyaOtpSignIn() {
         </div>
         <p style={eyebrow}>SECURE STAFF ACCESS</p>
         <h1 style={heading}>Sign in to your workspace</h1>
-        <p style={muted}>Use your verified Otya Account email. We will send a one-time sign-in code. Accounts with two-step verification also need an authenticator or recovery code.</p>
+        <p style={muted}>Use your verified Otya Account email. We will send a one-time sign-in code. If two-step verification is enabled, we will ask for your authenticator or recovery code next.</p>
 
         {error && <p role="alert" style={errorBox}>{error}</p>}
         {notice && <p role="status" style={noticeBox}>{notice}</p>}
@@ -147,9 +158,11 @@ export default function OtyaOtpSignIn() {
               placeholder="A1234"
               style={{ ...input, letterSpacing: 5, fontSize: 20, textAlign: "center", fontWeight: 800 }}
             />
-            <label style={label} htmlFor="otya-totp">Authenticator code (if two-step verification is enabled)</label>
+            {twoFactorRequired && <>
+            <label style={label} htmlFor="otya-totp">Authenticator code</label>
             <input
               id="otya-totp"
+              ref={totpInput}
               disabled={busy}
               type="text"
               inputMode="numeric"
@@ -173,18 +186,19 @@ export default function OtyaOtpSignIn() {
               placeholder="Recovery code"
               style={input}
             />
+            </>}
             <button type="submit" disabled={busy} style={primaryButton}>
               {busy ? "Verifying…" : "Verify and continue"}
             </button>
             <button type="button" disabled={busy} style={secondaryButton} onClick={() => void requestCode()}>
               Send a new email code
             </button>
-            <button type="button" disabled={busy} style={secondaryButton} onClick={() => { setStep("email"); setCode(""); setTotpCode(""); setRecoveryCode(""); setNotice(""); setError(""); }}>
+            <button type="button" disabled={busy} style={secondaryButton} onClick={() => { setStep("email"); setTwoFactorRequired(false); setCode(""); setTotpCode(""); setRecoveryCode(""); setNotice(""); setError(""); }}>
               Use a different email
             </button>
           </form>
         )}
-        <div style={footnote}>Email codes expire after 10 minutes. If your account has two-step verification enabled, provide one authenticator or recovery code with the email code. Never share either code with anyone.</div>
+        <div style={footnote}>Email codes expire after 10 minutes. If asked, provide an authenticator or recovery code with your current email code. Never share either code with anyone.</div>
       </section>
     </main>
   );

@@ -32,8 +32,8 @@ test("light default, explicit dark and device mode share semantic colors and red
 
 test("OTP feedback is friendly and never exposes a backend error or exception", async () => {
   const { signInFeedback } = await import("../app/workspace/sign-in-feedback.ts");
-  assert.match(signInFeedback("verify", 401, "TWO_FACTOR_REQUIRED"), /new email code.*authenticator/);
-  assert.match(signInFeedback("verify", 401, "TWO_FACTOR_INVALID"), /new email code/);
+  assert.match(signInFeedback("verify", 401, "TWO_FACTOR_REQUIRED"), /current email code.*authenticator/);
+  assert.match(signInFeedback("verify", 401, "TWO_FACTOR_INVALID"), /only if the current one expires/);
   assert.match(signInFeedback("request", 429), /wait/);
   assert.match(signInFeedback("verify", 503), /temporarily unavailable/);
   assert.match(signInFeedback("request", 0), /connection/);
@@ -50,4 +50,8 @@ test("OTP form serializes submissions and retains required security factors", ()
   assert.match(source, /totp_code: totpCode\.trim\(\)/);
   assert.match(source, /recovery_code: recoveryCode\.trim\(\)/);
   assert.doesNotMatch(source, /result\.error|reason\.message/);
+  assert.match(source, /\{twoFactorRequired && <>/);
+  assert.match(source, /setTwoFactorRequired\(true\)/);
+  const verify = source.split("async function verifyCode")[1].split("return (")[0];
+  assert.doesNotMatch(verify, /setCode\(""/);
 });
