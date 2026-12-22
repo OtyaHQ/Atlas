@@ -1,5 +1,5 @@
 name: opoint_client
-description: Opoint Android application for the shared Opoint business system.
+description: Atlas private company application, using the existing Opoint business system.
 publish_to: none
 version: 0.1.0+1
 
