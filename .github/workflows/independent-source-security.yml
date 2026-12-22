@@ -1,0 +1,86 @@
+name: Independent source security scan
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '37 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: independent-source-security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Community static security gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source without persistent credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Install pinned Semgrep Community Edition
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/otya-semgrep"
+          "$RUNNER_TEMP/otya-semgrep/bin/python" -m pip install --disable-pip-version-check 'semgrep==1.190.0'
+
+      - name: Scan tracked source without account or telemetry
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset SEMGREP_APP_TOKEN
+          report_dir="$(mktemp -d "$RUNNER_TEMP/otya-semgrep-report.XXXXXX")"
+          trap 'rm -rf -- "$report_dir"' EXIT
+          status=0
+          "$RUNNER_TEMP/otya-semgrep/bin/semgrep" scan \
+            --config p/default --config p/owasp-top-ten \
+            --metrics=off --disable-version-check --no-secrets-validation \
+            --disable-nosem --strict --error --severity ERROR \
+            --json --output "$report_dir/report.json" . \
+            > "$report_dir/stdout.log" 2> "$report_dir/stderr.log" || status=$?
+          # Do not publish vulnerable paths, code snippets, credentials or raw
+          # scanner output in public Actions logs or downloadable artifacts.
+          python3 - "$report_dir/report.json" "$status" <<'PY'
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          try:
+              report = json.loads(Path(sys.argv[1]).read_text())
+              status = int(sys.argv[2])
+              findings = report["results"]
+              errors = report["errors"]
+              scanned = report["paths"]["scanned"]
+              if not all(isinstance(value, list) for value in (findings, errors, scanned)):
+                  raise ValueError("invalid scan report")
+          except (OSError, ValueError, KeyError, TypeError):
+              print("::error::Static scanner did not produce a valid report; investigate privately.")
+              sys.exit(1)
+
+          summary = (
+              "## Independent source security scan\n"
+              f"- Files scanned: {len(scanned)}\n"
+              f"- ERROR-level findings: {len(findings)}\n"
+              f"- Scanner errors: {len(errors)}\n"
+              f"- Scanner exit status: {status}\n"
+          )
+          print(summary)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
+              out.write(summary)
+
+          if status != 0 or not scanned or findings or errors:
+              print("::error::Static security gate failed; reproduce the scan privately and resolve findings or scanner failures.")
+              sys.exit(1)
+          PY
