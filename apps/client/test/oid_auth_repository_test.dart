@@ -40,6 +40,52 @@ http.Response jsonResponse(Map<String, dynamic> body, int status) {
 }
 
 void main() {
+  test('agency history uses a scoped read-only gateway request', () async {
+    final repository = OidAuthRepository(
+      tokenStore: MemoryTokenStore()..accessToken = 'saved-access',
+      client: MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(request.url.path, '/v1/opoint/agency/operations');
+        expect(request.headers['authorization'], 'Bearer saved-access');
+        expect(request.headers['x-company-id'], 'company-otya');
+        return jsonResponse({
+          'data': [
+            {
+              'operation_type': 'CASH_IN',
+              'provider_code': 'MTN_MOMO',
+              'amount': 12000,
+              'status': 'UNKNOWN',
+              'recording_mode': 'MANUAL',
+            }
+          ],
+        }, 200);
+      }),
+    );
+    final records = await repository.loadAgencyHistory(companyId: 'company-otya');
+    expect(records.single.amount, 12000);
+    expect(records.single.operationType, 'CASH_IN');
+    expect(records.single.status, 'UNKNOWN');
+  });
+
+  test('agency history fails closed on denial or malformed money', () async {
+    for (final status in [403, 200]) {
+      final repository = OidAuthRepository(
+        tokenStore: MemoryTokenStore()..accessToken = 'saved-access',
+        client: MockClient((request) async => jsonResponse({
+          'data': [
+            {'operation_type': 'CASH_OUT', 'provider_code': 'MTN_MOMO',
+             'amount': '1000', 'status': 'UNKNOWN'}
+          ],
+        }, status)),
+      );
+      await expectLater(
+        repository.loadAgencyHistory(companyId: 'company-otya'),
+        throwsA(isA<OpointAuthException>()),
+      );
+    }
+  });
+
+
   test('phone verification capability is read from the Opoint API', () async {
     final seen = <http.Request>[];
     final repository = OidAuthRepository(

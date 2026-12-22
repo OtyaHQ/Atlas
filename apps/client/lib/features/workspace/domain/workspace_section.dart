@@ -25,6 +25,12 @@ enum WorkspaceSection {
     description: 'Company members, invitations, roles and branch access.',
     icon: Icons.groups_outlined,
   ),
+  mobileMoney(
+    label: 'Mobile Money',
+    title: 'Mobile Money',
+    description: 'Agency cash-in and cash-out history, separate from retail sales.',
+    icon: Icons.account_balance_wallet_outlined,
+  ),
   finance(
     label: 'Finance',
     title: 'Finance workspace',

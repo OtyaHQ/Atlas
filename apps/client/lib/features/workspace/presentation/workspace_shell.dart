@@ -378,6 +378,12 @@ class _WorkspaceContent extends StatelessWidget {
               const SizedBox(height: 18),
               if (section == WorkspaceSection.overview)
                 const _WorkspacePrinciples()
+              else if (section == WorkspaceSection.mobileMoney)
+                _AgencyHistoryCard(
+                  key: ValueKey(companyId),
+                  companyId: companyId,
+                  repository: authRepository,
+                )
               else
                 _SectionPlaceholder(section: section),
               if (section == WorkspaceSection.settings) ...[
@@ -558,6 +564,106 @@ class _PrincipleCard extends StatelessWidget {
                 color: colors.onSurfaceVariant,
                 height: 1.45,
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AgencyHistoryCard extends StatefulWidget {
+  const _AgencyHistoryCard({
+    required this.companyId,
+    required this.repository,
+    super.key,
+  });
+
+  final String companyId;
+  final OpointSessionRepository repository;
+
+  @override
+  State<_AgencyHistoryCard> createState() => _AgencyHistoryCardState();
+}
+
+class _AgencyHistoryCardState extends State<_AgencyHistoryCard> {
+  late Future<List<AgencyHistoryRecord>> _records;
+
+  Future<List<AgencyHistoryRecord>> _load() {
+    final repository = widget.repository;
+    if (repository is AgencyHistoryRepository) {
+      return repository.loadAgencyHistory(companyId: widget.companyId);
+    }
+    return Future.error(const OpointAuthException(
+      'Agency history is unavailable for this client.',
+    ));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _records = _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AgencyHistoryCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.companyId != widget.companyId ||
+        oldWidget.repository != widget.repository) {
+      _records = _load();
+    }
+  }
+
+  String _label(String code) => code.replaceAll('_', ' ');
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Agency history', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 8),
+            const Text(
+              'Read-only company records. Atlas cannot send money, issue cash payouts or verify provider balances from this screen.',
+            ),
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: () => setState(() => _records = _load()),
+              child: const Text('Refresh records'),
+            ),
+            FutureBuilder<List<AgencyHistoryRecord>>(
+              future: _records,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const LinearProgressIndicator();
+                }
+                if (snapshot.hasError) {
+                  return Text(snapshot.error is OpointAuthException
+                      ? (snapshot.error as OpointAuthException).message
+                      : 'Agency records are temporarily unavailable.');
+                }
+                final records = snapshot.data ?? const <AgencyHistoryRecord>[];
+                if (records.isEmpty) {
+                  return const Text('No agency records are available for this company and access scope.');
+                }
+                return Column(
+                  children: [
+                    for (final record in records)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text('${_label(record.operationType)} • UGX ${record.amount}'),
+                        subtitle: Text(
+                          '${_label(record.provider)}\nRecorded status: ${_label(record.status)}${record.recordingMode.isEmpty ? '' : ' · ${_label(record.recordingMode)}'}',
+                        ),
+                        isThreeLine: true,
+                      ),
+                  ],
+                );
+              },
             ),
           ],
         ),
