@@ -55,3 +55,20 @@ test("OTP form serializes submissions and retains required security factors", ()
   const verify = source.split("async function verifyCode")[1].split("return (")[0];
   assert.doesNotMatch(verify, /setCode\(""/);
 });
+
+test("catalog validates product identity and renders only safe text fields", async () => {
+  const { normalizedProducts, searchLoadedProducts } = await import("../app/workspace/catalog-data.ts");
+  const products = normalizedProducts([{id:"1",name:"USB cable",sku:"CAB-12",status:{private:"not rendered"}}, {id:"2",name:"Adapter",sku:"ADP-20"}]);
+  assert.equal(products[0].status, undefined);
+  assert.deepEqual(searchLoadedProducts(products, " cab-12 ").map(p=>p.id), ["1"]);
+  assert.deepEqual(searchLoadedProducts(products, "UNMATCHED"), []);
+  assert.equal(searchLoadedProducts(products, "").length, 2);
+  for (const input of [null, [{}], [{id:""}], [{id:"1"},{id:"1"}], [null]]) assert.throws(()=>normalizedProducts(input));
+});
+test("catalog visibly limits loaded-only results and bounds request time", () => {
+  const source = read("app/workspace/product-catalog.tsx");
+  assert.match(source, /Search loaded products/);
+  assert.match(source, /More products may exist outside this view/);
+  assert.match(source, /window.clearTimeout/);
+  assert.match(source, /scope="col"/);
+});
