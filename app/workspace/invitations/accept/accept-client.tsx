@@ -58,7 +58,7 @@ export default function AcceptStaffInvitation() {
     <main className="opoint-workspace-theme" data-appearance={appearance} style={page}>
       <section className="opoint-auth-card" style={card}>
         <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 18 }}><WorkspaceAppearanceControl/></div>
-        <div style={brandRow}><div style={mark}>O</div><div><div style={brand}>OPoint</div><div style={subtitle}>STAFF INVITATION</div></div></div>
+        <div style={brandRow}><img src="https://assets.otya.site/brand/otya/v4/icons/opoint.webp" alt="" width={42} height={42} className="opoint-workspace-brand-mark"/><div><div style={brand}>OPoint</div><div style={subtitle}>STAFF INVITATION</div></div></div>
         <p style={eyebrow}>COMPANY WORKSPACE ACCESS</p>
         {accepted ? (
           <>
@@ -104,7 +104,6 @@ export default function AcceptStaffInvitation() {
 const page: CSSProperties = { minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "var(--workspace-bg)", color: "var(--workspace-text)" };
 const card: CSSProperties = { width: "100%", maxWidth: 480, border: "1px solid var(--workspace-border)", borderRadius: 20, padding: 30, background: "var(--workspace-panel)", boxShadow: "var(--workspace-shadow)" };
 const brandRow: CSSProperties = { display: "flex", alignItems: "center", gap: 12, marginBottom: 34 };
-const mark: CSSProperties = { width: 42, height: 42, display: "grid", placeItems: "center", borderRadius: 13, background: "linear-gradient(145deg,#1677FF,#08265C)", color: "white", fontSize: 22, fontWeight: 900 };
 const brand: CSSProperties = { fontSize: 18, fontWeight: 900, letterSpacing: -0.5 };
 const subtitle: CSSProperties = { fontSize: 9, letterSpacing: 1.4, color: "var(--workspace-muted)", marginTop: 3 };
 const eyebrow: CSSProperties = { fontSize: 10, letterSpacing: 1.5, color: "var(--workspace-accent)", fontWeight: 800, marginBottom: 10 };
