@@ -4,11 +4,11 @@
 
 Atlas is the private business workspace in the Otya ecosystem. It uses the existing OPoint runtime. It brings retail operations, inventory, cash management, mobile-money agency workflows, bill payments, staff operations and financial reporting into one secure application.
 
-Opoint is a product within the Otya ecosystem. Otya Holdings Limited is the intended parent entity; do not present it as incorporated until registration is complete. Otya is the ecosystem brand; Opoint is the business application.
+Atlas is a private workspace within the single Otya brand. Otya Holdings Limited is the intended parent entity; do not present it as incorporated until registration is complete. OPoint remains the existing runtime identity.
 
 ## Brand identity
 
-See [Opoint brand usage](docs/BRANDING.md) for the approved Otya master artwork, Opoint product icon, palette and naming rules.
+See [Otya brand usage](docs/BRANDING.md) for the approved shared master artwork, palette and naming rules.
 
 ## Company-only deployment
 

@@ -2,9 +2,9 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Opoint — Business Operations",
-  description: "Shop. Pay. More. Retail and mobile-money agency operations, with clear financial separation.",
-  applicationName: "Opoint",
+  title: "Atlas — Business Operations",
+  description: "Private Otya workspace. Retail and mobile-money agency operations, with clear financial separation.",
+  applicationName: "Atlas",
 };
 
 export const viewport: Viewport = {

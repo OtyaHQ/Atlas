@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/otya_brand.dart';
 import '../data/oid_auth_repository.dart';
 
 typedef OpointSignInCallback = Future<OpointSession> Function(
@@ -135,20 +136,9 @@ class _SignInScreenState extends State<SignInScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Align(
+                        const Align(
                           alignment: Alignment.centerLeft,
-                          child: Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: colors.primary,
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Icon(
-                              Icons.storefront_outlined,
-                              color: colors.onPrimary,
-                            ),
-                          ),
+                          child: OtyaBrandMark(size: 48),
                         ),
                         const SizedBox(height: 24),
                         Text(
