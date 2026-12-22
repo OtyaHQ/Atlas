@@ -4,7 +4,7 @@
 
 Atlas is the private business workspace in the Otya ecosystem. It uses the existing OPoint runtime. It brings retail operations, inventory, cash management, mobile-money agency workflows, bill payments, staff operations and financial reporting into one secure application.
 
-Atlas is a private workspace within the single Otya brand. Otya Holdings Limited is the intended parent entity; do not present it as incorporated until registration is complete. OPoint remains the existing runtime identity.
+Atlas is a private web-only workspace within the single Otya brand. Otya Client is the sole new APK product. Otya Holdings Limited is the intended parent entity; do not present it as incorporated until registration is complete. OPoint remains the existing runtime identity.
 
 ## Brand identity
 
@@ -24,8 +24,8 @@ Opoint owns company membership, branch permissions, retail, inventory and financ
 - Provider timeouts remain unresolved until a trusted status check or callback resolves them.
 - Shop cash, customer collections and provider float are separate records.
 - Business data is company-scoped and never shared with Omy Play.
-- The Android and browser clients remain useful on unstable networks, but offline drafts are not treated as settled financial transactions.
-- Configuration is managed by secure backend controls; native capabilities and security fixes still require an app update.
+- The browser workspace must remain useful on unstable networks, but offline drafts are not treated as settled financial transactions.
+- Configuration is managed by secure backend controls; browser and backend releases must be reviewed and rollback-ready.
 
 ## Product scope
 
@@ -63,11 +63,11 @@ Omy Play remains a separate legacy product during retirement and uses the same O
 | Private documents and receipts | Opoint Cloudflare R2 |
 | Background event delivery | Cloudflare Queues |
 | Authenticated live sessions | Cloudflare Durable Objects / WebSockets |
-| Push delivery and mobile integrity | Opoint's dedicated Firebase project |
+| Browser notifications and delivery | Approved Otya communications; legacy Firebase retained for recovery |
 | Transactional email | Resend through Otya ID / approved Opoint services |
 | Source control and release gates | OtyaHQ GitHub organization |
 
-Firebase is a supporting mobile platform, not the financial ledger. Firestore and Firebase Storage are not required for the initial Opoint financial backend.
+Firebase legacy mobile configuration is retained for recovery evidence, not a new Atlas release dependency or the financial ledger. Firestore and Firebase Storage are not required for the initial Opoint financial backend.
 
 ## Identity and security
 
@@ -106,17 +106,17 @@ No live customer money movement is authorised by this repository. Use synthetic 
 ## Repository layout
 
 - `cloudflare-api/` — existing API code under audit and rebuild.
-- `apps/client/` — one Flutter project for Android and Web.
+- `apps/client/` — retained legacy Flutter source; test-only, not a release target.
 - `docs/` — architecture, provider contracts, security and operational runbooks.
 - `foundation/` — clean schema and migration baseline, developed separately from legacy migrations.
 
 ## Engineering release gates
 
-A release must pass schema/migration validation, API and authorization tests, financial invariant tests, provider sandbox scenarios, webhook replay and signature tests, failure/retry tests, Flutter Android/Web analysis and build checks, dependency/security scans, backup/restore evidence and a reviewed deployment plan.
+A release must pass schema/migration validation, API and authorization tests, financial invariant tests, provider sandbox scenarios, webhook replay and signature tests, failure/retry tests, responsive browser validation and retained-source checks, dependency/security scans, backup/restore evidence and a reviewed deployment plan.
 
 See [Architecture](docs/ARCHITECTURE.md), [Firebase setup](docs/FIREBASE_SETUP.md) and [Security](SECURITY.md).
 
 
 ## Offline operation
 
-OPoint is for Otya's own company only. Android and OWeb use the existing OPoint API, OID and company membership boundary. On unreliable networks, encrypted, expiring retail drafts may be queued for authorised server reconciliation; a draft is not a finished sale, journal entry, payment, or provider-confirmed operation. Never execute provider transactions offline. Customer-hosted distributions, alternative local identity systems and public company signup are outside the current scope.
+OPoint is for Otya's own company only. The Atlas browser workspace uses the existing OPoint API, OID and company membership boundary. On unreliable networks, encrypted, expiring retail drafts may be queued for authorised server reconciliation; a draft is not a finished sale, journal entry, payment, or provider-confirmed operation. Never execute provider transactions offline. Customer-hosted distributions, alternative local identity systems and public company signup are outside the current scope.

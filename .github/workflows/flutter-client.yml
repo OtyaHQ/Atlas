@@ -1,4 +1,4 @@
-name: Atlas Android client CI
+name: Atlas legacy client source checks
 
 on:
   pull_request:
@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   validate:
-    name: Analyze, test and build Android client
+    name: Analyze and test retained legacy client
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -36,28 +36,6 @@ jobs:
           flutter-version: "3.50.0"
           channel: stable
           cache: true
-
-      - name: Generate Android platform runner
-        working-directory: apps/client
-        shell: bash
-        run: |
-          set -euo pipefail
-          # The Flutter generator rewrites root files even with --no-pub.
-          # Generate outside the checked-out app and copy only Android files.
-          test ! -e android || { echo 'ERROR: Android runner already exists; review generation policy'; exit 1; }
-          runner="$(mktemp -d)"
-          trap 'rm -rf "$runner"' EXIT
-          flutter create --no-pub --project-name=opoint --org=com.otya --platforms=android "$runner/project"
-          cp -a "$runner/project/android" ./android
-          # Brand the generated launcher without changing the application ID.
-          manifest=android/app/src/main/AndroidManifest.xml
-          grep -Fq 'android:label="opoint"' "$manifest"
-          grep -Fq 'android:icon="@mipmap/ic_launcher"' "$manifest"
-          mkdir -p android/app/src/main/res/drawable-nodpi
-          cp assets/brand/otya-master-icon.png android/app/src/main/res/drawable-nodpi/otya_launcher.png
-          sed -i 's/android:label="opoint"/android:label="Atlas"/; s|android:icon="@mipmap/ic_launcher"|android:icon="@drawable/otya_launcher"|' "$manifest"
-          grep -Fq 'android:label="Atlas"' "$manifest"
-          git -C "$GITHUB_WORKSPACE" diff --exit-code -- apps/client/pubspec.yaml apps/client/pubspec.lock
 
       - name: Install locked Dart dependencies
         id: locked_dependencies
@@ -103,6 +81,3 @@ jobs:
         working-directory: apps/client
         run: flutter test --reporter expanded
 
-      - name: Build Android debug APK
-        working-directory: apps/client
-        run: flutter build apk --debug --no-pub

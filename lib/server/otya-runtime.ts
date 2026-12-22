@@ -148,6 +148,7 @@ async function verifyAccessToken(
     method: "GET",
     headers: { authorization: `Bearer ${accessToken}`, accept: "application/json" },
     signal: AbortSignal.timeout(IDENTITY_TIMEOUT_MS),
+    redirect: "manual",
   }));
   return { response, body: await readJson(response) };
 }
@@ -161,6 +162,7 @@ async function refreshAccessToken(
     headers: { "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({ refresh_token: refreshToken }),
     signal: AbortSignal.timeout(IDENTITY_TIMEOUT_MS),
+    redirect: "manual",
   }));
   return parseRefreshResponse(response);
 }
@@ -172,7 +174,7 @@ export async function getOtyaSession(request: Request): Promise<SessionLookup> {
     return { error: "cloudflare_service_bindings_unavailable", status: 503, cookieHeaders };
   }
 
-  const refreshToken = readCookie(request, REFRESH_COOKIE);
+  let refreshToken = readCookie(request, REFRESH_COOKIE);
   let accessToken = readCookie(request, ACCESS_COOKIE);
   let verified: { response: Response; body: JsonRecord } | null = null;
   let refreshed = false;
@@ -203,16 +205,19 @@ export async function getOtyaSession(request: Request): Promise<SessionLookup> {
         return { authenticated: false, cookieHeaders };
       }
       accessToken = refreshResult.accessToken;
+      refreshToken = refreshResult.refreshToken ?? refreshToken;
+      refreshed = true;
       verified = await verifyAccessToken(bindings.OTYA_ID!, accessToken);
       if (!verified.response.ok) {
         if (![401, 403].includes(verified.response.status)) {
+          appendSessionCookies(cookieHeaders, accessToken, refreshToken);
           return { error: "identity_service_unavailable", status: 503, cookieHeaders };
         }
         appendClearedSessionCookies(cookieHeaders);
         return { authenticated: false, cookieHeaders };
       }
-      refreshed = true;
     } catch {
+      if (refreshed) appendSessionCookies(cookieHeaders, accessToken, refreshToken);
       return { error: "identity_service_unavailable", status: 503, cookieHeaders };
     }
   }
@@ -220,6 +225,7 @@ export async function getOtyaSession(request: Request): Promise<SessionLookup> {
   const userId = typeof verified.body.user_id === "string" ? verified.body.user_id : "";
   const email = typeof verified.body.email === "string" ? verified.body.email : "";
   if (verified.body.ok !== true || !userId || !email || typeof verified.body.email_verified !== "boolean") {
+    if (refreshed) appendSessionCookies(cookieHeaders, accessToken, refreshToken);
     return { error: "identity_response_invalid", status: 503, cookieHeaders };
   }
   if (verified.body.email_verified !== true) {
@@ -236,6 +242,7 @@ export async function getOtyaSession(request: Request): Promise<SessionLookup> {
         method: "GET",
         headers: { authorization: `Bearer ${accessToken}`, accept: "application/json" },
         signal: AbortSignal.timeout(IDENTITY_TIMEOUT_MS),
+        redirect: "manual",
       },
     ));
     if (!membershipResponse.ok) {
@@ -327,12 +334,17 @@ export async function proxyOpointRequest(
       headers,
       body,
       signal: AbortSignal.timeout(IDENTITY_TIMEOUT_MS),
+      redirect: "manual",
     }));
     const responseHeaders = new Headers(sessionResult.session.cookieHeaders);
     responseHeaders.set("cache-control", "private, no-store, max-age=0");
     responseHeaders.set("content-type", upstream.headers.get("content-type") || "application/json; charset=utf-8");
     responseHeaders.set("x-content-type-options", "nosniff");
     responseHeaders.set("referrer-policy", "same-origin");
+    for (const name of ["retry-after", "x-request-id"]) {
+      const value = upstream.headers.get(name);
+      if (value) responseHeaders.set(name, value);
+    }
     return new Response(await upstream.text(), { status: upstream.status, headers: responseHeaders });
   } catch {
     return jsonResponse({ error: "company_service_unavailable" }, 503, sessionResult.session.cookieHeaders);

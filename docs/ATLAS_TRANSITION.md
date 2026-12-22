@@ -1,7 +1,9 @@
-# Atlas transition
+# Atlas web-only transition
 
-Atlas is the private Otya company operations workspace, not a public customer app. OtyaHQ is the developer identity and Otya is the customer experience.
+**Decision: 2026-12-22.** Atlas is the private browser workspace for Otya's own company. Otya Client is the only new APK product. No Atlas APK build, signing, publication or new mobile release is in scope.
 
-This first stage updates the Flutter client name and staff-facing text only. Keep the current package, storage, API routes, service names, credentials, membership checks, branch and financial permissions, and immutable data identifiers. Existing signed installations remain compatible; do not mint a second internal database or copy financial ledgers. Do not expose the company workspace through the customer surface.
+The existing OPoint API, company membership, permissions, routes, service names, schema, immutable identifiers and historical records stay intact. Retain legacy Flutter source and verified signed installations solely for recovery during migration; routine CI validates retained source without producing APKs. Do not build a competing Flutter Web product. No new company setup is introduced.
 
-Atlas now uses the shared approved Otya master artwork, not a separate Atlas logo. The native and browser source surfaces use the same mark, and generated Android builds use the Atlas display label while retaining the existing application ID. A signed production release and verified browser deployment are still required. Before production release, validate existing staff login, all branch roles, offline drafts, session revocation and reconciliation against the current service. Retain the last verified signed build for rollback.
+The browser workspace uses OID-backed host-only HttpOnly sessions and server-side authorization, with private service bindings to OPoint. Confirm responsive operation, staff invitations and roles, finance/reconciliation, offline or uncertain drafts, session revocation, accessibility and authenticated browser deployment before retiring recovery access. Move owner O capabilities to an independently authorized owner-only Atlas workspace; no owner permissions flow to regular Atlas members or public customers.
+
+Otya Client must communicate through the shared OEnd versioned gateway, receiving only customer-authorized records, and must not reuse the former media or Atlas package IDs. See the [canonical architecture](https://github.com/OtyaHQ/OEnd/blob/main/docs/architecture/OTYA_SINGLE_BRAND_AND_CONSOLIDATION.md).
