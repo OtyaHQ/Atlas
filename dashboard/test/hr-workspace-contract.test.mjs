@@ -38,7 +38,7 @@ test("people operations UI is visible only inside the Owner/Admin workforce work
 
 test("preboarding and employment activation are presented as separate steps", () => {
   assert.ok(panel.includes("Create preboarding record"));
-  assert.ok(panel.includes("Activation requires a hire date and active Opoint membership."));
+  assert.ok(panel.includes("Activation requires a hire date and active Atlas membership."));
   assert.ok(panel.includes("Enter a hire date before activating employment."));
 });
 
@@ -47,7 +47,7 @@ test("leave, suspension and termination clearly communicate separate access cons
   assert.ok(panel.includes("Suspend"));
   assert.ok(panel.includes("Terminate"));
   assert.ok(panel.includes("Restore account"));
-  assert.ok(panel.includes("Opoint membership and assignments"));
+  assert.ok(panel.includes("Atlas membership and assignments"));
   assert.ok(panel.includes("assignments are suspended and account access remains separate"));
 });
 

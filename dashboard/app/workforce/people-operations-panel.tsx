@@ -107,7 +107,7 @@ export default function PeopleOperationsPanel({companyId,reason,onReasonChange}:
     try{
       await post(companyId,"create-employee",{staffMembershipId,employeeNumber,employmentType,hireDate:hireDate||null,workEmail:workEmail||null,workPhone:workPhone||null,reason});
       setStaffMembershipId("");setEmployeeNumber("");setEmploymentType("PERMANENT");setHireDate("");setWorkEmail("");setWorkPhone("");
-      setNotice("Preboarding record created. Activation requires a hire date and active Opoint membership.");
+      setNotice("Preboarding record created. Activation requires a hire date and active Atlas membership.");
       await load();
     }catch(err){setError(err instanceof Error?err.message:"employee_profile_creation_failed");}
     finally{setBusy(false);}
@@ -116,11 +116,11 @@ export default function PeopleOperationsPanel({companyId,reason,onReasonChange}:
     if(reason.trim().length<4)return;
     const effectiveHireDate=nextStatus==="ACTIVE"?(employee.hire_date||hireDateInputs[employee.id]||""):employee.hire_date;
     if(nextStatus==="ACTIVE"&&!effectiveHireDate){setError("Enter a hire date before activating employment.");return;}
-    if(nextStatus==="TERMINATED"&&!window.confirm("Terminate this employment and revoke Opoint membership and active assignments?"))return;
+    if(nextStatus==="TERMINATED"&&!window.confirm("Terminate this employment and revoke Atlas membership and active assignments?"))return;
     setBusy(true);setError("");setNotice("");
     try{
       await post(companyId,"update-employee",{employeeId:employee.id,employmentStatus:nextStatus,...(nextStatus==="ACTIVE"?{hireDate:effectiveHireDate}:{}),...(nextStatus==="TERMINATED"?{endDate:new Date().toISOString().slice(0,10)}:{}),reason});
-      setNotice(nextStatus==="TERMINATED"?"Employment terminated; Opoint membership and assignments were revoked.":nextStatus==="ON_LEAVE"?"Leave recorded; HR assignments are suspended and account access remains separate.":nextStatus==="SUSPENDED"?"Employment and Opoint membership suspended.":"Employment status updated. Review membership access and assignments separately.");
+      setNotice(nextStatus==="TERMINATED"?"Employment terminated; Atlas membership and assignments were revoked.":nextStatus==="ON_LEAVE"?"Leave recorded; HR assignments are suspended and account access remains separate.":nextStatus==="SUSPENDED"?"Employment and Atlas membership suspended.":"Employment status updated. Review membership access and assignments separately.");
       await load();await loadSelected(employee.id);
     }catch(err){setError(err instanceof Error?err.message:"employment_status_update_failed");}
     finally{setBusy(false);}
@@ -130,7 +130,7 @@ export default function PeopleOperationsPanel({companyId,reason,onReasonChange}:
     setBusy(true);setError("");setNotice("");
     try{
       await post(companyId,"membership-status",{membershipId:employee.staff_membership_id,status:"ACTIVE",reason});
-      setNotice("Opoint membership reactivated after a separate employment review.");await load();
+      setNotice("Atlas membership reactivated after a separate employment review.");await load();
     }catch(err){setError(err instanceof Error?err.message:"membership_reactivation_failed");}
     finally{setBusy(false);}
   }
@@ -174,9 +174,9 @@ export default function PeopleOperationsPanel({companyId,reason,onReasonChange}:
     {error?<div className="message error" role="alert">{error}</div>:null}
     {notice?<div className="message success" role="status">{notice}</div>:null}
     <section className="panel">
-      <div className="panel-head"><div><h2>Create employment record</h2><p>Only an existing Opoint membership can be linked. An invitation alone does not create employment.</p></div><UserPlus size={18}/></div>
+      <div className="panel-head"><div><h2>Create employment record</h2><p>Only an existing Atlas membership can be linked. An invitation alone does not create employment.</p></div><UserPlus size={18}/></div>
       <form className="form-grid" onSubmit={createProfile}>
-        <div className="field"><label htmlFor="hrStaffMembership">Existing staff membership</label><select className="input" id="hrStaffMembership" value={staffMembershipId} onChange={e=>setStaffMembershipId(e.target.value)} required><option value="">Choose an Opoint member</option>{reference.eligibleStaff.map(x=><option key={x.staff_membership_id} value={x.staff_membership_id}>{x.display_name} · {x.role_key} · {x.status}</option>)}</select></div>
+        <div className="field"><label htmlFor="hrStaffMembership">Existing staff membership</label><select className="input" id="hrStaffMembership" value={staffMembershipId} onChange={e=>setStaffMembershipId(e.target.value)} required><option value="">Choose an Atlas member</option>{reference.eligibleStaff.map(x=><option key={x.staff_membership_id} value={x.staff_membership_id}>{x.display_name} · {x.role_key} · {x.status}</option>)}</select></div>
         <div className="field"><label htmlFor="hrEmployeeNumber">Employee number</label><input className="input" id="hrEmployeeNumber" value={employeeNumber} onChange={e=>setEmployeeNumber(e.target.value.toUpperCase())} maxLength={32} required/></div>
         <div className="field"><label htmlFor="hrEmploymentType">Employment type</label><select className="input" id="hrEmploymentType" value={employmentType} onChange={e=>setEmploymentType(e.target.value)}>{EMPLOYMENT_TYPES.map(x=><option key={x}>{x}</option>)}</select></div>
         <div className="field"><label htmlFor="hrHireDate">Hire date (optional at preboarding)</label><input className="input" id="hrHireDate" type="date" value={hireDate} onChange={e=>setHireDate(e.target.value)}/></div>
@@ -187,7 +187,7 @@ export default function PeopleOperationsPanel({companyId,reason,onReasonChange}:
       </form>
     </section>
     <section className="panel">
-      <div className="panel-head"><div><h2>Employee lifecycle</h2><p>Termination revokes Opoint membership and operational assignments. Ownership transfer is a separate controlled process.</p></div><Users size={18}/></div>
+      <div className="panel-head"><div><h2>Employee lifecycle</h2><p>Termination revokes Atlas membership and operational assignments. Ownership transfer is a separate controlled process.</p></div><Users size={18}/></div>
       <div className="table-wrap"><table><thead><tr><th>Employee</th><th>Employment</th><th>Account</th><th>Type / hire date</th><th>Department / position</th><th>Actions</th></tr></thead><tbody>
         {employees.map(employee=><tr key={employee.id}>
           <td><strong>{employee.display_name}</strong><br/><small>{employee.employee_number} · {employee.work_email||employee.account_email||"No email"}</small></td>
@@ -208,7 +208,7 @@ export default function PeopleOperationsPanel({companyId,reason,onReasonChange}:
           {employee.employment_status==="PREBOARDING"&&!employee.hire_date?<div className="action-row"><input className="input compact-input" aria-label={"Hire date for "+employee.display_name} type="date" value={hireDateInputs[employee.id]??""} onChange={e=>setHireDateInputs(old=>({...old,[employee.id]:e.target.value}))}/></div>:null}
           </td>
         </tr>)}
-        {!employees.length?<tr><td colSpan={6}><div className="empty">No employee profiles yet. Opoint memberships remain separate until an authorised Owner/Admin creates an employment record.</div></td></tr>:null}
+        {!employees.length?<tr><td colSpan={6}><div className="empty">No employee profiles yet. Atlas memberships remain separate until an authorised Owner/Admin creates an employment record.</div></td></tr>:null}
       </tbody></table></div>
     </section>
     {selected?<>
@@ -221,7 +221,7 @@ export default function PeopleOperationsPanel({companyId,reason,onReasonChange}:
           <div className="field"><label htmlFor="hrAssignmentDepartment">Department</label><select className="input" id="hrAssignmentDepartment" value={assignmentDepartment} onChange={e=>{setAssignmentDepartment(e.target.value);setAssignmentPosition("");}}><option value="">No department</option>{activeDepartments.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
           <div className="field"><label htmlFor="hrAssignmentPosition">Position</label><select className="input" id="hrAssignmentPosition" value={assignmentPosition} onChange={e=>setAssignmentPosition(e.target.value)}><option value="">No position</option>{activePositions.map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select></div>
           <div className="form-action"><button className="button primary" type="submit" disabled={busy||selected.employment_status!=="ACTIVE"||selected.membership_status!=="ACTIVE"||!assignmentBranch}><Plus size={14}/> Add assignment</button></div>
-          {selected.employment_status!=="ACTIVE"||selected.membership_status!=="ACTIVE"?<p className="form-hint full-width">Create assignments only when employment and Opoint membership are both active.</p>:null}
+          {selected.employment_status!=="ACTIVE"||selected.membership_status!=="ACTIVE"?<p className="form-hint full-width">Create assignments only when employment and Atlas membership are both active.</p>:null}
         </form>
         <div className="table-wrap"><table><thead><tr><th>Branch</th><th>Department</th><th>Position</th><th>Type</th><th>Dates</th><th>Status</th><th>Actions</th></tr></thead><tbody>
           {assignments.map(row=><tr key={row.id}><td>{row.branch_name||"—"}</td><td>{row.department_name||"—"}</td><td>{row.position_title||"—"}</td><td>{row.assignment_type}</td><td>{dateLabel(row.starts_at)} – {dateLabel(row.ends_at)}</td><td><span className={badge(row.status)}>{row.status}</span></td><td><div className="action-row">
@@ -251,7 +251,7 @@ export default function PeopleOperationsPanel({companyId,reason,onReasonChange}:
       <label htmlFor="hrChangeReason">Reason for HR changes</label>
       <input className="input" id="hrChangeReason" value={reason} onChange={event=>onReasonChange(event.target.value)} maxLength={300} minLength={4} required/>
     </div>
-    <div className="toolbar"><p className="form-hint">HR records are confidential and separate from Opoint account memberships. This is not payroll, tax or legal advice; confirm employment obligations with a qualified adviser.</p><button className="button" onClick={()=>void load()} disabled={loading||busy}><RefreshCw size={13}/> Refresh HR records</button></div>
+    <div className="toolbar"><p className="form-hint">HR records are confidential and separate from Atlas account memberships. This is not payroll, tax or legal advice; confirm employment obligations with a qualified adviser.</p><button className="button" onClick={()=>void load()} disabled={loading||busy}><RefreshCw size={13}/> Refresh HR records</button></div>
     {loading?<div className="empty"><span className="spinner"/> Loading people operations…</div>:null}
   </div>;
 }

@@ -18,7 +18,7 @@ export default function AcceptStaffInvitation() {
     if (inFlight.current || accepted) return;
     const normalized = token.trim().toLowerCase();
     if (!/^[a-f0-9]{64}$/.test(normalized)) {
-      setError("Enter the complete 64-character invitation code from your OtyaPoint email.");
+      setError("Enter the complete 64-character invitation code from your invitation email.");
       return;
     }
 
@@ -69,7 +69,7 @@ export default function AcceptStaffInvitation() {
         ) : (
           <>
             <h1 style={heading}>Accept your invitation</h1>
-            <p style={muted}>Sign in with the verified Otya Account email address that received the invitation. Paste the one-time code from the OtyaPoint invitation email below.</p>
+            <p style={muted}>Sign in with the verified Otya Account email address that received the invitation. Paste the one-time code from the invitation email below.</p>
             {error && <div role="alert" style={errorBox}>{error}</div>}
             <form onSubmit={submit} style={form} aria-busy={busy}>
               <label htmlFor="invitation-token" style={label}>Invitation code</label>
