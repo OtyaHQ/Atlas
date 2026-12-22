@@ -208,7 +208,7 @@ void main() {
       find.text('No company access is linked to this Otya ID'),
       findsOneWidget,
     );
-    expect(find.text('Welcome to Opoint'), findsNothing);
+    expect(find.text('Welcome to Atlas'), findsNothing);
     expect(find.text('Inventory'), findsNothing);
   });
 
@@ -368,7 +368,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome to Opoint'), findsOneWidget);
+    expect(find.text('Welcome to Atlas'), findsOneWidget);
     expect(
       find.text('Otya Holdings · OWNER · staff@example.com'),
       findsOneWidget,

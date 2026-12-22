@@ -152,7 +152,7 @@ class _SignInScreenState extends State<SignInScreen> {
                         ),
                         const SizedBox(height: 24),
                         Text(
-                          'Sign in to Opoint',
+                          'Sign in to Atlas',
                           style: theme.textTheme.headlineMedium?.copyWith(
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.7,
@@ -333,7 +333,7 @@ class _SignInScreenState extends State<SignInScreen> {
                         Text(
                           'Create an Otya ID through Space or Omy Play, '
                           'verify your email, then ask your company Owner '
-                          'or Admin for an Opoint invitation.',
+                          'or Admin for an Atlas invitation.',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: colors.onSurfaceVariant,
                             height: 1.5,

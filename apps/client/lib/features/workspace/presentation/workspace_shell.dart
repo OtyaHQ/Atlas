@@ -183,7 +183,7 @@ class _OpointWordmark extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'Opoint',
+                'Atlas',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -369,7 +369,7 @@ class _WorkspaceContent extends StatelessWidget {
             children: [
               Text(
                 section == WorkspaceSection.overview
-                    ? 'Welcome to Opoint'
+                    ? 'Welcome to Atlas'
                     : section.title,
                 style: theme.textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.w800,
@@ -458,9 +458,9 @@ class _AccessBoundaryCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Your Otya ID is signed in and Opoint has confirmed your company membership. '
+                    'Your Otya ID is signed in and Atlas has confirmed your company membership. '
                     'The $companyName business-data screens are being connected '
-                    'to the existing Opoint API. No sample balances, staff '
+                    'to the company service. No sample balances, staff '
                     'records or transactions are shown.',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: colors.onSurfaceVariant,
@@ -701,7 +701,7 @@ class _OpointPhoneVerificationCardState
         _codeRequested = status != 'already_verified';
         _notice = switch (status) {
           'already_verified' =>
-            'This phone number is already verified for your Opoint account.',
+            'This phone number is already verified for your Atlas account.',
           'accepted' => 'Your verification message was accepted for delivery. Enter the code when it arrives.',
           _ => 'We could not confirm whether a verification message was sent. Check your phone before requesting another code.',
         };
@@ -732,7 +732,7 @@ class _OpointPhoneVerificationCardState
       setState(() {
         _codeRequested = false;
         _codeController.clear();
-        _notice = 'Your Opoint phone number has been verified.';
+        _notice = 'Your Atlas phone number has been verified.';
       });
     } on OpointAuthException catch (error) {
       if (!mounted) return;
@@ -779,7 +779,7 @@ class _OpointPhoneVerificationCardState
             ),
             const SizedBox(height: 8),
             Text(
-              'For Opoint company operations only. This does not enable phone sign-in or password recovery. Codes expire after 10 minutes; only the newest code works. Never share a code with anyone.',
+              'For Atlas company operations only. This does not enable phone sign-in or password recovery. Codes expire after 10 minutes; only the newest code works. Never share a code with anyone.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colors.onSurfaceVariant,
                 height: 1.5,

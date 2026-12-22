@@ -131,7 +131,7 @@ class _OpointAppState extends State<OpointApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Opoint Workspace',
+      title: 'Atlas',
       debugShowCheckedModeBanner: false,
       theme: OpointTheme.light(),
       darkTheme: OpointTheme.dark(),
