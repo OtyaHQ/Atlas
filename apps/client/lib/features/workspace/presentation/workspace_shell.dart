@@ -592,7 +592,8 @@ class _AgencyHistoryCardState extends State<_AgencyHistoryCard> {
   Future<List<AgencyHistoryRecord>> _load() {
     final repository = widget.repository;
     if (repository is AgencyHistoryRepository) {
-      return repository.loadAgencyHistory(companyId: widget.companyId);
+      final agency = repository as AgencyHistoryRepository;
+      return agency.loadAgencyHistory(companyId: widget.companyId);
     }
     return Future.error(
       const OpointAuthException(
