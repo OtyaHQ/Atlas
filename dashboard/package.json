@@ -32,5 +32,9 @@
     "typescript": "^5.7.2",
     "vite": "^8.3.0"
   },
-  "type": "module"
+  "type": "module",
+  "overrides": {
+    "postcss": "8.5.32",
+    "fflate": "0.8.3"
+  }
 }

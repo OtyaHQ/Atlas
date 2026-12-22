@@ -32,8 +32,16 @@ jobs:
           node-version: "22.23.4"
           package-manager-cache: false
 
-      - name: Resolve dependencies without running package lifecycle scripts
-        run: npm install --no-audit --no-fund --ignore-scripts
+      - name: Install locked dependencies without running package lifecycle scripts
+        run: npm ci --no-audit --no-fund --ignore-scripts
 
       - name: Fail on high or critical dependency advisories
+        run: npm audit --audit-level=high
+
+      - name: Install locked dashboard dependencies without running lifecycle scripts
+        working-directory: dashboard
+        run: npm ci --no-audit --no-fund --ignore-scripts
+
+      - name: Audit dashboard dependencies
+        working-directory: dashboard
         run: npm audit --audit-level=high
