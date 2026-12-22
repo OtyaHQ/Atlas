@@ -564,7 +564,7 @@ export default function WorkforcePortal() {
         {canViewFinance ? <button className={"side-link " + (tab === "finance" ? "active" : "")} onClick={() => setTab("finance")}><Wallet size={15} /> Finance & accounting</button> : null}
         <div className="side-note">
           <strong><ShieldCheck size={13} style={{ display: "inline", verticalAlign: "middle", marginRight: 5 }} /> Access controls active</strong>
-          Roles and branch permissions are validated by the Opoint API, not by this interface.
+          Roles and branch permissions are validated by the Atlas API, not by this interface.
         </div>
         <button className="side-link signout-link" onClick={signOut} disabled={busy}><LogOut size={15} /> Sign out</button>
       </aside>

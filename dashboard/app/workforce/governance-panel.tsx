@@ -485,7 +485,7 @@ export default function CompanyGovernancePanel({
             <div className="field"><label htmlFor="documentIssued">Issued on</label><input className="input" id="documentIssued" type="date" value={issuedOn} onChange={e => setIssuedOn(e.target.value)} /></div>
             <div className="field"><label htmlFor="documentExpires">Expires on</label><input className="input" id="documentExpires" type="date" value={expiresOn} onChange={e => setExpiresOn(e.target.value)} /></div>
             <div className="form-action"><button className="button primary" type="submit" disabled={busy}><Plus size={14} /> Register private file</button></div>
-            <p className="form-hint full-width">File upload is not enabled on this screen. Upload the document to approved private Opoint company storage first, then link its stored file ID here. Do not paste the document contents or a public link.</p>
+            <p className="form-hint full-width">File upload is not enabled on this screen. Upload the document to approved private Atlas company storage first, then link its stored file ID here. Do not paste the document contents or a public link.</p>
           </form>
         ) : null}
         <div className="table-wrap">
@@ -519,7 +519,7 @@ export default function CompanyGovernancePanel({
           <div className="stat"><div className="stat-label">Documents</div><div className="stat-value">{summary?.documents.total ?? 0}</div><div className="stat-foot">{summary?.documents.verified ?? 0} verified · {summary?.documents.unverified ?? 0} awaiting review</div></div>
           <div className="stat"><div className="stat-label">Obligations</div><div className="stat-value">{summary?.obligations.total ?? 0}</div><div className="stat-foot">{summary?.obligations.applicabilityUnverified ?? 0} need applicability review</div></div>
           <div className="stat"><div className="stat-label">Workforce profiles</div><div className="stat-value">{summary?.workforce.employeeProfiles ?? 0}</div><div className="stat-foot">Employment records, separate from memberships</div></div>
-          <div className="stat"><div className="stat-label">Access</div><div className="stat-value">Scoped</div><div className="stat-foot">OID identity · Opoint membership</div></div>
+          <div className="stat"><div className="stat-label">Access</div><div className="stat-value">Scoped</div><div className="stat-foot">OID identity · Atlas membership</div></div>
         </div>
       </section>
       <div className="toolbar"><button className="button" onClick={() => void load()} disabled={loading || busy}><RefreshCw size={13} /> Refresh governance data</button></div>

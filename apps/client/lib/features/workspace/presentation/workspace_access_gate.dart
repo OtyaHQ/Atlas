@@ -126,7 +126,7 @@ class _NoCompanyAccessState extends State<_NoCompanyAccess> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Opoint access'),
+        title: const Text('Atlas access'),
         actions: [
           TextButton.icon(
             onPressed: widget.onSignOut,
@@ -172,7 +172,7 @@ class _NoCompanyAccessState extends State<_NoCompanyAccess> {
                     const SizedBox(height: 10),
                     Text(
                       session.emailVerified
-                          ? 'Signed in as ${session.email}. Opoint only shows company records after an Owner or Admin invites this verified email and activates the membership.'
+                          ? 'Signed in as ${session.email}. Atlas only shows company records after an Owner or Admin invites this verified email and activates the membership.'
                           : 'Signed in as ${session.email}. Verify this email in your Otya Account, then ask your company Owner or Admin to invite the same address.',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: colors.onSurfaceVariant,
@@ -357,7 +357,7 @@ class BrowserSessionPendingScreen extends StatelessWidget {
                       'The browser workspace will use an OEnd-managed, '
                       'HttpOnly session on opoint.otya.site. Browser tokens '
                       'will not be stored in local storage or exposed to '
-                      'page scripts. Use the Opoint Android app while this '
+                      'page scripts. Use the Atlas Android app while this '
                       'session boundary is completed.',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: colors.onSurfaceVariant,

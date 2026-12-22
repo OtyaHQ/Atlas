@@ -316,7 +316,7 @@ export async function handleHrRoutes(request, env, identity, membership, url, re
           accessNote: nextStatus === "ON_LEAVE"
             ? "Work assignments are suspended; account access remains governed separately."
             : nextStatus === "TERMINATED"
-              ? "Opoint membership access and active assignments were revoked."
+              ? "Atlas membership access and active assignments were revoked."
               : nextStatus === "SUSPENDED"
                 ? "Account access and work assignments were suspended."
                 : nextStatus === "ACTIVE" && current.membership_status === "SUSPENDED"

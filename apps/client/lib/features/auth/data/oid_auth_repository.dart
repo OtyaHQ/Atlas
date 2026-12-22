@@ -185,7 +185,7 @@ class OidAuthRepository implements OpointSessionRepository {
     'Content-Type': 'application/json',
   };
 
-  /// Loads company memberships from Opoint; an Otya ID alone grants no company access.
+  /// Loads company memberships from Atlas; an Otya ID alone grants no company access.
   Future<OpointSession> _loadWorkspace({
     required String accessToken,
     required String refreshToken,
@@ -211,7 +211,7 @@ class OidAuthRepository implements OpointSessionRepository {
     )) {
       await _tokenStore.clear();
       throw const OpointAuthException(
-        'This Otya ID does not currently have access to Opoint.',
+        'This Otya ID does not currently have access to Atlas.',
         code: 'company_access_denied',
       );
     }
@@ -219,7 +219,7 @@ class OidAuthRepository implements OpointSessionRepository {
       (response) => response.statusCode < 200 || response.statusCode >= 300,
     )) {
       throw const OpointAuthException(
-        'The Opoint membership service is temporarily unavailable.',
+        'The Atlas membership service is temporarily unavailable.',
         code: 'membership_service_unavailable',
       );
     }
@@ -594,7 +594,7 @@ class OidAuthRepository implements OpointSessionRepository {
           .timeout(const Duration(seconds: 15));
     } catch (_) {
       throw const OpointAuthException(
-        'Could not reach Opoint. Your invitation code has not been confirmed.',
+        'Could not reach Atlas. Your invitation code has not been confirmed.',
         code: 'invitation_service_unavailable',
       );
     }
@@ -637,7 +637,7 @@ class OidAuthRepository implements OpointSessionRepository {
     final token = await _tokenStore.readAccessToken();
     if (token == null || token.isEmpty) {
       throw const OpointAuthException(
-        'Sign in to your Otya ID before using Opoint phone verification.',
+        'Sign in to your Otya ID before using Atlas phone verification.',
         code: 'sign_in_required',
       );
     }
@@ -656,7 +656,7 @@ class OidAuthRepository implements OpointSessionRepository {
           .timeout(const Duration(seconds: 10));
     } catch (_) {
       throw const OpointAuthException(
-        'Opoint capabilities are temporarily unavailable.',
+        'Atlas capabilities are temporarily unavailable.',
         code: 'capabilities_unavailable',
       );
     }
@@ -665,7 +665,7 @@ class OidAuthRepository implements OpointSessionRepository {
       throw OpointAuthException(
         _string(data['error']).isNotEmpty
             ? _string(data['error'])
-            : 'Opoint capabilities are temporarily unavailable.',
+            : 'Atlas capabilities are temporarily unavailable.',
         code: _stringOrNull(data['code']),
       );
     }
@@ -744,7 +744,7 @@ class OidAuthRepository implements OpointSessionRepository {
           .timeout(const Duration(seconds: 15));
     } catch (_) {
       throw const OpointAuthException(
-        'Opoint phone verification is temporarily unavailable. Try again.',
+        'Atlas phone verification is temporarily unavailable. Try again.',
         code: 'phone_verification_unavailable',
       );
     }
@@ -753,15 +753,15 @@ class OidAuthRepository implements OpointSessionRepository {
       final code = _stringOrNull(data['error']) ?? _stringOrNull(data['code']);
       const messages = {
         'phone_verification_disabled':
-            'Opoint phone verification is not enabled yet.',
+            'Atlas phone verification is not enabled yet.',
         'company_access_denied':
-            'An active Opoint company membership is required.',
+            'An active Atlas company membership is required.',
         'invalid_uganda_phone_number':
             'Enter a valid Uganda mobile number in +256 format.',
         'invalid_or_expired_verification_code':
             'That code is invalid or expired. Request a new code.',
         'phone_verification_unavailable':
-            'Opoint phone verification is temporarily unavailable.',
+            'Atlas phone verification is temporarily unavailable.',
       };
       throw OpointAuthException(
         (code == null ? null : messages[code]) ??

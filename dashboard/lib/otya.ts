@@ -203,7 +203,7 @@ export async function fetchOtyaMe(accessToken: string): Promise<{
   ]);
 
   if (!activeResponse.ok || !pendingResponse.ok) {
-    throw new Error("Opoint membership service is unavailable");
+    throw new Error("Atlas membership service is unavailable");
   }
 
   const [active, pending] = await Promise.all([jsonBody(activeResponse), jsonBody(pendingResponse)]);
