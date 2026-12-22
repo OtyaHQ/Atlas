@@ -2,7 +2,8 @@
 
 import { WorkspaceAppearanceControl, useWorkspaceAppearance } from "./appearance";
 
-import { useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { signInFeedback } from "./sign-in-feedback";
 
 export default function OtyaOtpSignIn() {
   const appearance = useWorkspaceAppearance();
@@ -14,9 +15,17 @@ export default function OtyaOtpSignIn() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const inFlight = useRef(false);
+  const codeInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (step === "code") codeInput.current?.focus();
+  }, [step]);
 
   async function requestCode(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setError("");
     setNotice("");
@@ -29,21 +38,27 @@ export default function OtyaOtpSignIn() {
         body: JSON.stringify({ email }),
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || "Sign-in code request failed.");
+      if (!response.ok) {
+        setError(signInFeedback("request", response.status, result?.code));
+        return;
+      }
       setStep("code");
       setCode("");
       setTotpCode("");
       setRecoveryCode("");
-      setNotice("Check your inbox for a sign-in code. For security, this message is the same whether or not an eligible account exists.");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Sign-in is temporarily unavailable.");
+      setNotice("If your email is eligible, a sign-in code will arrive shortly. Check your inbox and spam folder.");
+    } catch {
+      setError(signInFeedback("request", 0));
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }
 
   async function verifyCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setError("");
     setNotice("");
@@ -62,18 +77,15 @@ export default function OtyaOtpSignIn() {
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
-        if (result.code === "TWO_FACTOR_REQUIRED") {
-          throw new Error("This account requires an authenticator or recovery code. The email code has been consumed; send a new email code and enter the second factor with it.");
-        }
-        if (result.code === "TWO_FACTOR_INVALID") {
-          throw new Error("The second factor was not accepted. Send a new email code and retry with a valid authenticator or recovery code.");
-        }
-        throw new Error(result.error || "The code is invalid or expired.");
+        setError(signInFeedback("verify", response.status, result?.code));
+        if (result?.code === "TWO_FACTOR_REQUIRED" || result?.code === "TWO_FACTOR_INVALID") setCode("");
+        return;
       }
       window.location.assign("/workspace");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not verify the sign-in code.");
+    } catch {
+      setError(signInFeedback("verify", 0));
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }
@@ -97,10 +109,11 @@ export default function OtyaOtpSignIn() {
         {notice && <p role="status" style={noticeBox}>{notice}</p>}
 
         {step === "email" ? (
-          <form onSubmit={requestCode} style={form}>
+          <form onSubmit={requestCode} style={form} aria-busy={busy}>
             <label style={label} htmlFor="otya-email">Email address</label>
             <input
               id="otya-email"
+              disabled={busy}
               type="email"
               autoComplete="email"
               required
@@ -115,11 +128,13 @@ export default function OtyaOtpSignIn() {
             </button>
           </form>
         ) : (
-          <form onSubmit={verifyCode} style={form}>
+          <form onSubmit={verifyCode} style={form} aria-busy={busy}>
             <div style={address}>{email}</div>
             <label style={label} htmlFor="otya-code">One-time code</label>
             <input
               id="otya-code"
+              ref={codeInput}
+              disabled={busy}
               type="text"
               inputMode="text"
               autoComplete="one-time-code"
@@ -135,9 +150,10 @@ export default function OtyaOtpSignIn() {
             <label style={label} htmlFor="otya-totp">Authenticator code (if two-step verification is enabled)</label>
             <input
               id="otya-totp"
+              disabled={busy}
               type="text"
               inputMode="numeric"
-              autoComplete="one-time-code"
+              autoComplete="off"
               maxLength={6}
               pattern="[0-9]{6}"
               value={totpCode}
@@ -148,6 +164,7 @@ export default function OtyaOtpSignIn() {
             <label style={label} htmlFor="otya-recovery">Or use a recovery code</label>
             <input
               id="otya-recovery"
+              disabled={busy}
               type="text"
               autoComplete="off"
               maxLength={128}
@@ -178,16 +195,16 @@ const card: CSSProperties = { width: "100%", maxWidth: 440, border: "1px solid v
 const brandRow: CSSProperties = { display: "flex", alignItems: "center", gap: 12, marginBottom: 34 };
 const mark: CSSProperties = { width: 42, height: 42, display: "grid", placeItems: "center", borderRadius: 13, background: "linear-gradient(145deg,#1677FF,#08265C)", color: "white", fontSize: 22, fontWeight: 900 };
 const brand: CSSProperties = { fontSize: 18, fontWeight: 900, letterSpacing: -0.5 };
-const subtitle: CSSProperties = { fontSize: 9, letterSpacing: 1.4, color: "var(--workspace-muted)", marginTop: 3 };
-const eyebrow: CSSProperties = { fontSize: 10, letterSpacing: 1.5, color: "var(--workspace-accent)", fontWeight: 800, marginBottom: 10 };
+const subtitle: CSSProperties = { fontSize: 12, letterSpacing: 0.5, color: "var(--workspace-muted)", marginTop: 3 };
+const eyebrow: CSSProperties = { fontSize: 12, letterSpacing: 0.7, color: "var(--workspace-accent)", fontWeight: 800, marginBottom: 10 };
 const heading: CSSProperties = { fontSize: 27, lineHeight: 1.2, letterSpacing: -0.8, marginBottom: 10 };
-const muted: CSSProperties = { color: "var(--workspace-muted)", lineHeight: 1.65, fontSize: 13, marginBottom: 24 };
+const muted: CSSProperties = { color: "var(--workspace-muted)", lineHeight: 1.65, fontSize: 15, marginBottom: 24 };
 const form: CSSProperties = { display: "grid", gap: 12 };
-const label: CSSProperties = { fontSize: 11, fontWeight: 700, color: "var(--workspace-ink)" };
-const input: CSSProperties = { width: "100%", borderRadius: 9, border: "1px solid var(--workspace-control-border)", background: "var(--workspace-bg)", color: "var(--workspace-text)", padding: "13px 14px", fontSize: 14, outlineColor: "var(--workspace-accent)" };
-const primaryButton: CSSProperties = { border: 0, borderRadius: 9, padding: "13px 16px", background: "var(--workspace-action)", color: "#fff", fontWeight: 800, marginTop: 4, opacity: 1 };
-const secondaryButton: CSSProperties = { border: "1px solid var(--workspace-control-border)", borderRadius: 9, padding: "12px 16px", background: "transparent", color: "var(--workspace-ink)", fontWeight: 700 };
-const address: CSSProperties = { color: "var(--workspace-accent)", fontSize: 12, fontWeight: 700, padding: "10px 12px", border: "1px solid var(--workspace-control-border)", borderRadius: 8, background: "var(--workspace-bg)" };
-const footnote: CSSProperties = { borderTop: "1px solid var(--workspace-border)", marginTop: 24, paddingTop: 16, color: "var(--workspace-subtle)", fontSize: 10, lineHeight: 1.6 };
-const errorBox: CSSProperties = { color: "var(--workspace-danger)", background: "var(--workspace-danger-bg)", border: "1px solid var(--workspace-danger-line)", borderRadius: 8, padding: 11, fontSize: 12, marginBottom: 12 };
-const noticeBox: CSSProperties = { color: "var(--workspace-notice)", background: "var(--workspace-notice-bg)", border: "1px solid var(--workspace-notice-line)", borderRadius: 8, padding: 11, fontSize: 12, lineHeight: 1.5, marginBottom: 12 };
+const label: CSSProperties = { fontSize: 14, fontWeight: 700, color: "var(--workspace-ink)" };
+const input: CSSProperties = { width: "100%", borderRadius: 9, border: "1px solid var(--workspace-control-border)", background: "var(--workspace-bg)", color: "var(--workspace-text)", padding: "13px 14px", minHeight: 48, fontSize: 16, outlineColor: "var(--workspace-accent)" };
+const primaryButton: CSSProperties = { border: 0, borderRadius: 9, padding: "13px 16px", minHeight: 48, background: "var(--workspace-action)", color: "#fff", fontWeight: 800, marginTop: 4, opacity: 1 };
+const secondaryButton: CSSProperties = { border: "1px solid var(--workspace-control-border)", borderRadius: 9, padding: "12px 16px", minHeight: 48, background: "transparent", color: "var(--workspace-ink)", fontWeight: 700 };
+const address: CSSProperties = { color: "var(--workspace-accent)", fontSize: 14, overflowWrap: "anywhere", fontWeight: 700, padding: "10px 12px", border: "1px solid var(--workspace-control-border)", borderRadius: 8, background: "var(--workspace-bg)" };
+const footnote: CSSProperties = { borderTop: "1px solid var(--workspace-border)", marginTop: 24, paddingTop: 16, color: "var(--workspace-subtle)", fontSize: 13, lineHeight: 1.6 };
+const errorBox: CSSProperties = { color: "var(--workspace-danger)", background: "var(--workspace-danger-bg)", border: "1px solid var(--workspace-danger-line)", borderRadius: 8, padding: 11, fontSize: 14, marginBottom: 12 };
+const noticeBox: CSSProperties = { color: "var(--workspace-notice)", background: "var(--workspace-notice-bg)", border: "1px solid var(--workspace-notice-line)", borderRadius: 8, padding: 11, fontSize: 14, lineHeight: 1.5, marginBottom: 12 };

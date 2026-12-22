@@ -29,3 +29,25 @@ test("light default, explicit dark and device mode share semantic colors and red
   assert.match(views,/var\(--workspace-danger\)/);
   assert.doesNotMatch(views,/#111e30|#f0f4fa/);
 });
+
+test("OTP feedback is friendly and never exposes a backend error or exception", async () => {
+  const { signInFeedback } = await import("../app/workspace/sign-in-feedback.ts");
+  assert.match(signInFeedback("verify", 401, "TWO_FACTOR_REQUIRED"), /new email code.*authenticator/);
+  assert.match(signInFeedback("verify", 401, "TWO_FACTOR_INVALID"), /new email code/);
+  assert.match(signInFeedback("request", 429), /wait/);
+  assert.match(signInFeedback("verify", 503), /temporarily unavailable/);
+  assert.match(signInFeedback("request", 0), /connection/);
+  assert.doesNotMatch(signInFeedback("verify", 401, "internal_provider_error"), /internal_provider_error/);
+  assert.doesNotMatch(signInFeedback("request", 400, "unexpected"), /unexpected/);
+});
+
+test("OTP form serializes submissions and retains required security factors", () => {
+  const source = read("app/workspace/otp-sign-in.tsx");
+  assert.equal((source.match(/if \(inFlight\.current\) return;/g) || []).length, 2);
+  assert.equal((source.match(/inFlight\.current = false;/g) || []).length, 2);
+  assert.match(source, /aria-busy=\{busy\}/);
+  assert.match(source, /codeInput\.current\?\.focus\(\)/);
+  assert.match(source, /totp_code: totpCode\.trim\(\)/);
+  assert.match(source, /recovery_code: recoveryCode\.trim\(\)/);
+  assert.doesNotMatch(source, /result\.error|reason\.message/);
+});
