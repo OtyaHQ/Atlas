@@ -47,7 +47,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUNNER_TEMP/opoint-vinext-rehearsal"
-          npm install --ignore-scripts --no-audit --no-fund --no-package-lock
+          npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Initialize vinext in isolated copy
         shell: bash
