@@ -1,12 +1,34 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { atlasEntryPolicy, privateAtlasHeaders } from "./lib/atlas-entry-policy.mjs";
 
 export async function middleware(request: NextRequest) {
-  const pathname = request.nextUrl.pathname;
-  const isOtyaWorkspace = pathname === "/workspace" || pathname.startsWith("/workspace/");
-  const isOtyaApi = pathname === "/api/otyapoint" || pathname.startsWith("/api/otyapoint/");
-  // Otya ID sessions are verified by server-only BFF routes; legacy pages remain on Supabase.
-  if (isOtyaWorkspace || isOtyaApi) return NextResponse.next({ request });
+  const entry = atlasEntryPolicy(new URL(request.url), request.method, process.env.NODE_ENV === "development");
+  if (entry.kind !== "legacy-local") {
+    let response: NextResponse;
+    switch (entry.kind) {
+      case "workspace":
+        response = NextResponse.next({ request });
+        break;
+      case "redirect":
+        response = NextResponse.redirect(new URL(entry.target!, request.url), 307);
+        break;
+      case "robots":
+        response = new NextResponse(request.method === "HEAD" ? null : "User-agent: *\nDisallow: /\n", {
+          headers: { "content-type": "text/plain; charset=utf-8" },
+        });
+        break;
+      case "deny-method":
+        response = new NextResponse(null, { status: 405, headers: { allow: "GET, HEAD" } });
+        break;
+      default:
+        response = new NextResponse(null, { status: 404 });
+    }
+    privateAtlasHeaders(response.headers);
+    return response;
+  }
+
+  // Retained Supabase/Prisma pages are strictly local-development only.
 
   let response = NextResponse.next({ request });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -46,5 +68,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };

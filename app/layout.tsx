@@ -5,6 +5,7 @@ export const metadata: Metadata = {
   title: "Atlas — Business Operations",
   description: "Private Otya workspace. Retail and mobile-money agency operations, with clear financial separation.",
   applicationName: "Atlas",
+  robots: { index: false, follow: false, nocache: true },
 };
 
 export const viewport: Viewport = {
