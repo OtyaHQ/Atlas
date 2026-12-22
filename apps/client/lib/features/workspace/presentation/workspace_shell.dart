@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/otya_brand.dart';
 import '../../auth/data/oid_auth_repository.dart';
 import '../domain/workspace_section.dart';
 
@@ -162,20 +163,7 @@ class _OpointWordmark extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            color: colors.primary,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          alignment: Alignment.center,
-          child: Icon(
-            Icons.storefront_outlined,
-            color: colors.onPrimary,
-            size: 20,
-          ),
-        ),
+        const OtyaBrandMark(size: 34),
         const SizedBox(width: 11),
         Flexible(
           child: Column(
@@ -193,7 +181,7 @@ class _OpointWordmark extends StatelessWidget {
               ),
               Text(
                 companyName == null || companyName!.isEmpty
-                    ? 'BUSINESS WORKSPACE'
+                    ? 'BY OTYA · BUSINESS WORKSPACE'
                     : companyName!,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

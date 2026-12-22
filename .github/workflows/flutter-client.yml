@@ -1,4 +1,4 @@
-name: Opoint Android client CI
+name: Atlas Android client CI
 
 on:
   pull_request:
@@ -49,6 +49,14 @@ jobs:
           trap 'rm -rf "$runner"' EXIT
           flutter create --no-pub --project-name=opoint --org=com.otya --platforms=android "$runner/project"
           cp -a "$runner/project/android" ./android
+          # Brand the generated launcher without changing the application ID.
+          manifest=android/app/src/main/AndroidManifest.xml
+          grep -Fq 'android:label="opoint"' "$manifest"
+          grep -Fq 'android:icon="@mipmap/ic_launcher"' "$manifest"
+          mkdir -p android/app/src/main/res/drawable-nodpi
+          cp assets/brand/otya-master-icon.png android/app/src/main/res/drawable-nodpi/otya_launcher.png
+          sed -i 's/android:label="opoint"/android:label="Atlas"/; s|android:icon="@mipmap/ic_launcher"|android:icon="@drawable/otya_launcher"|' "$manifest"
+          grep -Fq 'android:label="Atlas"' "$manifest"
           git -C "$GITHUB_WORKSPACE" diff --exit-code -- apps/client/pubspec.yaml apps/client/pubspec.lock
 
       - name: Install locked Dart dependencies

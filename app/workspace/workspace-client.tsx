@@ -407,7 +407,7 @@ export default function OtyaWorkspace() {
   return (
     <main className="opoint-workspace-theme" data-appearance={appearance} style={page}>
       <header className="opoint-workspace-header" style={topbar}>
-        <div style={brandRow}><img src="https://assets.otya.site/brand/otya/v4/icons/opoint.webp" alt="" width={42} height={42} className="opoint-workspace-brand-mark"/><div><strong>OPoint</strong><div style={smallMuted}>BUSINESS WORKSPACE</div></div></div>
+        <div style={brandRow}><img src="/otya-master-icon.png" alt="" width={42} height={42} className="opoint-workspace-brand-mark"/><div><strong>Atlas</strong><div style={smallMuted}>BUSINESS WORKSPACE</div></div></div>
         <div className="opoint-workspace-account" style={account}>
           <WorkspaceAppearanceControl/>
           <span style={smallMuted}>{session.user.email}</span>
@@ -457,7 +457,7 @@ export default function OtyaWorkspace() {
             {!pendingMembershipsLoaded ? (
               <>
                 <h2>Checking company invitations</h2>
-                <p style={muted}>Opoint could not confirm whether this Otya Account already has a pending company membership.</p>
+                <p style={muted}>Atlas could not confirm whether this Otya Account already has a pending company membership.</p>
                 <button type="button" onClick={() => window.location.reload()} style={secondaryButton}>Retry company access check</button>
               </>
             ) : pendingMemberships.length > 0 ? (
@@ -469,7 +469,7 @@ export default function OtyaWorkspace() {
             ) : (
               <>
                 <h2>Company access required</h2>
-                <p style={muted}>Opoint is for authorized Otya staff. Contact your administrator for an invitation. No additional company setup is required.</p>
+                <p style={muted}>Atlas is for authorized Otya staff. Contact your administrator for an invitation. No additional company setup is required.</p>
                 {!session.user.emailVerified && <p style={muted}>Verify your Otya Account email before accepting your invitation.</p>}
                 <p style={muted}>Already have an invitation code? <a href="/workspace/invitations/accept" style={link}>Accept your invitation</a></p>
               </>
@@ -533,7 +533,7 @@ export default function OtyaWorkspace() {
                 </div>
                 {(incorporationStatus === "REGISTERED" || uraRegistrationStatus === "REGISTERED" || pdpoRegistrationStatus === "REGISTERED") && (
                   <div style={{ border: "1px solid var(--workspace-control-border)", borderRadius: 8, padding: 12 }}>
-                    <p style={muted}>Registered classifications require a verified private document in Opoint’s governance register. Enter an existing stored document ID only after the document has been uploaded and independently verified. The API and database reject unsupported registration claims.</p>
+                    <p style={muted}>Registered classifications require a verified private document in Atlas’s governance register. Enter an existing stored document ID only after the document has been uploaded and independently verified. The API and database reject unsupported registration claims.</p>
                     <div style={inviteGrid}>
                       {incorporationStatus === "REGISTERED" && <label style={field}>Verified incorporation document ID<input required value={incorporationDocumentId} onChange={(e) => setIncorporationDocumentId(e.target.value)} style={textInput}/></label>}
                       {uraRegistrationStatus === "REGISTERED" && <label style={field}>Verified URA document ID<input required value={uraDocumentId} onChange={(e) => setUraDocumentId(e.target.value)} style={textInput}/></label>}
@@ -624,7 +624,7 @@ export default function OtyaWorkspace() {
             </section>}
           </>
         ) : null}
-        <div style={bottomNote}>Operational access is enforced by OPoint on the server. This dashboard does not grant provider access or enable payment execution.</div>
+        <div style={bottomNote}>Operational access is enforced on the server. This dashboard does not grant provider access or enable payment execution.</div>
       </section>
     </main>
   );

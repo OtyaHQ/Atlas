@@ -467,11 +467,11 @@ export default function WorkforcePortal() {
   }
 
   if (loading) {
-    return <main className="login-shell"><div className="panel"><span className="spinner" /> Loading your Opoint workspace…</div></main>;
+    return <main className="login-shell"><div className="panel"><span className="spinner" /> Loading your Atlas workspace…</div></main>;
   }
 
   if (!identity) {
-    return <main className="login-shell"><section className="login-card"><h1>Opoint Workforce</h1><p className="login-intro">Your session could not be loaded. Sign in again to continue.</p><button className="button primary" onClick={() => router.replace("/login")}>Go to sign in</button></section></main>;
+    return <main className="login-shell"><section className="login-card"><h1>Atlas Workforce</h1><p className="login-intro">Your session could not be loaded. Sign in again to continue.</p><button className="button primary" onClick={() => router.replace("/login")}>Go to sign in</button></section></main>;
   }
 
   if (!memberships.length) {
@@ -479,8 +479,8 @@ export default function WorkforcePortal() {
       <main className="login-shell">
         <section className="login-card onboarding-card">
           <div className="brand">
-            <div className="brand-mark"><img src="https://assets.otya.site/brand/otya/v4/otya-master-icon-512.webp" alt="Otya" width={38} height={38} /></div>
-            <div><div className="brand-name">Opoint</div><div className="brand-sub">BY OTYA · STAFF ACCESS</div></div>
+            <div className="brand-mark"><img src="/otya-master-icon.png" alt="Otya" width={38} height={38} /></div>
+            <div><div className="brand-name">Atlas</div><div className="brand-sub">BY OTYA · STAFF ACCESS</div></div>
           </div>
           <p className="eyebrow">ACCOUNT CONNECTED</p>
           <h1>Access Otya’s workforce</h1>
@@ -541,8 +541,8 @@ export default function WorkforcePortal() {
     <div className="shell">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-mark"><img src="https://assets.otya.site/brand/otya/v4/otya-master-icon-512.webp" alt="Otya" width={38} height={38} /></div>
-          <div><div className="brand-name">Opoint</div><div className="brand-sub">BY OTYA · WORKFORCE OPERATIONS</div></div>
+          <div className="brand-mark"><img src="/otya-master-icon.png" alt="Otya" width={38} height={38} /></div>
+          <div><div className="brand-name">Atlas</div><div className="brand-sub">BY OTYA · WORKFORCE OPERATIONS</div></div>
         </div>
         <div className="workspace-box">
           <div className="workspace-icon"><Building2 size={17} /></div>
@@ -571,7 +571,7 @@ export default function WorkforcePortal() {
 
       <main className="main">
         <header className="topbar">
-          <div className="crumb">Opoint <span className="crumb-divider">/</span> Workforce</div>
+          <div className="crumb">Atlas <span className="crumb-divider">/</span> Workforce</div>
           <div className="top-right">
             {memberships.length > 1 ? (
               <select className="company-picker" value={activeMembership?.company_id ?? ""} onChange={event => setCompanyId(event.target.value)} aria-label="Select company">

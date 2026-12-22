@@ -16,10 +16,10 @@ test("workspace failures use safe feedback and uncertain writes never encourage 
   assert.match(source, /response\.status === 401/);
   assert.match(source, /role="alert"/);
 });
-test("the canonical staff entries use the existing product logo and mobile-friendly controls", () => {
+test("the canonical staff entries use the shared Otya logo and mobile-friendly controls", () => {
   for (const path of ["app/workspace/workspace-client.tsx","app/workspace/otp-sign-in.tsx","app/workspace/invitations/accept/accept-client.tsx"]) {
     const source = read(path);
-    assert.match(source, /assets\.otya\.site\/brand\/otya\/v4\/icons\/opoint\.webp/);
+    assert.match(source, /\/otya-master-icon\.png/);
     assert.doesNotMatch(source, /<div style=\{mark\}>O<\/div>/);
   }
   const css = read("app/workspace/workspace-appearance.css");

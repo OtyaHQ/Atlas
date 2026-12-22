@@ -1,23 +1,9 @@
-# Opoint — Official Brand Usage
+# One Otya brand — Atlas workspace
 
-The permanent Opoint artwork is supplied in the owner's `Otya_Complete_Ecosystem_Logos_v2.zip`, folder `04_Retail_MoMo_Logo_Opoint/`.
+The approved owner-supplied `Otya_Complete_Ecosystem_Logos_v2.zip`, folder `01_Main_Logo_Otya`, is the source of truth. Atlas is the private company workspace under Otya; it does not have a new logo.
 
-## Correct placement
+The exact `Otya_Main_Logo_App_Icon_1024x1024.png` is bundled in native and web build destinations. All copies have SHA-256 `455e9c381210997752dfd9af15454822ca0253ce3082aff5ed45241e200d4a3b`. Do not redraw, recolor or change the source artwork. Use `Atlas` as the readable product name, `Otya` as the brand, and `OtyaHQ` as the developer identity.
 
-Use the exact Opoint artwork for the unified retail and mobile-money product, including the retail/mobile-money portal, POS and checkout, merchant/agent onboarding, receipts, app launcher and the `opoint-retail-momo` Google Cloud OAuth project.
+Visual tokens: deep navy #08265C, brand blue #1677FF, accessible action blue #0758CF, cyan accent #00BDEB, light scaffold #F6F9FD. Prefer clear typography, 44px controls, restrained animation, readable contrast, and one primary action per screen. Use status colors only to communicate actual status; do not rely on color alone.
 
-Use:
-- `Opoint_Retail_MoMo_Logo_Transparent.webp` or the exact transparent PNG for interface placements.
-- `Opoint_Retail_MoMo_Logo_App_Icon_1024x1024.png` for app/icon placements.
-- `Opoint_Full_Lockup_With_Text.png` where the complete lockup is required.
-- The supplied white-background, monochrome, SVG and print files for their intended contexts.
-
-Do not redraw, recolour, crop or recreate the logo. Keep all original proportions and transparency. Do not use the Otya parent logo or O AI/Omy marks in place of Opoint.
-
-## Parent relationship
-
-Opoint is a product within the Otya umbrella brand. Use the Otya parent logo only when the surface is explicitly representing the parent company or whole ecosystem.
-
-## Rollout status
-
-This document establishes the correct logo source and placement rules. App and website changes are not considered complete until the exact new files are present in the assets, the production build succeeds, and the deployed customer/staff surfaces have been visually checked.
+Keep original Opoint and Omy assets for historical records and legacy support only. Package names, API paths, D1/R2 IDs, permissions, signatures and immutable records must not change solely because the display name changes. Staff membership remains server-enforced.

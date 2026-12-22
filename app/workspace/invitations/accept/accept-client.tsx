@@ -58,7 +58,7 @@ export default function AcceptStaffInvitation() {
     <main className="opoint-workspace-theme" data-appearance={appearance} style={page}>
       <section className="opoint-auth-card" style={card}>
         <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 18 }}><WorkspaceAppearanceControl/></div>
-        <div style={brandRow}><img src="https://assets.otya.site/brand/otya/v4/icons/opoint.webp" alt="" width={42} height={42} className="opoint-workspace-brand-mark"/><div><div style={brand}>OPoint</div><div style={subtitle}>STAFF INVITATION</div></div></div>
+        <div style={brandRow}><img src="/otya-master-icon.png" alt="" width={42} height={42} className="opoint-workspace-brand-mark"/><div><div style={brand}>Atlas</div><div style={subtitle}>STAFF INVITATION</div></div></div>
         <p style={eyebrow}>COMPANY WORKSPACE ACCESS</p>
         {accepted ? (
           <>
@@ -95,7 +95,7 @@ export default function AcceptStaffInvitation() {
             <p style={footnote}>For security, an invitation can only be accepted by the verified Otya Account email address it was sent to. Acceptance does not activate staff access; the company Owner or Administrator must do that separately.</p>
           </>
         )}
-        <a href="/workspace" style={secondaryLink}>Back to OPoint</a>
+        <a href="/workspace" style={secondaryLink}>Back to Atlas</a>
       </section>
     </main>
   );

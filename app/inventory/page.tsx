@@ -54,9 +54,9 @@ export default async function InventoryPage({ searchParams }: PageProps) {
       <header style={styles.header}>
         <div>
           <Link href="/" style={styles.back}><ArrowLeft size={15} /> Back to dashboard</Link>
-          <div style={styles.eyebrow}><Boxes size={15} /> Opoint · Retail operations</div>
+          <div style={styles.eyebrow}><Boxes size={15} /> Atlas · Retail operations</div>
           <h1 style={styles.title}>Inventory workspace</h1>
-          <p style={styles.muted}>Live product records from Opoint&apos;s database, with auditable stock changes.</p>
+          <p style={styles.muted}>Live product records from the company database, with auditable stock changes.</p>
         </div>
         <div style={styles.statusPill}><span style={styles.dot} /> INVENTORY RECORDS</div>
       </header>
@@ -124,7 +124,7 @@ export default async function InventoryPage({ searchParams }: PageProps) {
         </div>
         <p style={styles.footnote}>Amounts are shown in UGX. This screen manages inventory records only; it does not create a retail sale or post a financial ledger entry.</p>
       </section>
-      <footer style={styles.footer}>Opoint · Retail inventory · Access: {staff.role.replaceAll("_", " ")}</footer>
+      <footer style={styles.footer}>Atlas · Retail inventory · Access: {staff.role.replaceAll("_", " ")}</footer>
     </main>
   );
 }

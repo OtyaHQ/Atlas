@@ -9,14 +9,14 @@ export default function LoginPage() {
         <div className="brand">
           <div className="brand-mark">
             <img
-              src="https://assets.otya.site/brand/otya/v4/otya-master-icon-512.webp"
+              src="/otya-master-icon.png"
               alt="Otya"
               width={38}
               height={38}
             />
           </div>
           <div>
-            <div className="brand-name">Opoint</div>
+            <div className="brand-name">Atlas</div>
             <div className="brand-sub">BY OTYA · WORKFORCE OPERATIONS</div>
           </div>
         </div>
@@ -27,7 +27,7 @@ export default function LoginPage() {
           Use your Otya Account credentials. Staff access is granted by your company membership and approved work assignments.
         </p>
         <LoginForm />
-        <p className="login-footnote">Opoint never stores your password in the workforce dashboard.</p>
+        <p className="login-footnote">Atlas never stores your password in the workforce dashboard.</p>
       </section>
     </main>
   );

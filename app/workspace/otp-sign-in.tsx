@@ -106,9 +106,9 @@ export default function OtyaOtpSignIn() {
       <section className="opoint-auth-card" style={card}>
         <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 18 }}><WorkspaceAppearanceControl/></div>
         <div style={brandRow}>
-          <img src="https://assets.otya.site/brand/otya/v4/icons/opoint.webp" alt="" width={42} height={42} className="opoint-workspace-brand-mark"/>
+          <img src="/otya-master-icon.png" alt="" width={42} height={42} className="opoint-workspace-brand-mark"/>
           <div>
-            <div style={brand}>OPoint</div>
+            <div style={brand}>Atlas</div>
             <div style={subtitle}>BUSINESS WORKSPACE</div>
           </div>
         </div>
