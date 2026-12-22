@@ -130,6 +130,54 @@ class OpointSession {
   final List<OpointPendingMembership> pendingMemberships;
 }
 
+/// Read-only agency history; no customer reference or provider credential is retained.
+class AgencyHistoryRecord {
+  const AgencyHistoryRecord({
+    required this.operationType,
+    required this.provider,
+    required this.amount,
+    required this.status,
+    required this.recordingMode,
+  });
+
+  final String operationType;
+  final String provider;
+  final int amount;
+  final String status;
+  final String recordingMode;
+
+  factory AgencyHistoryRecord.fromJson(Map<String, dynamic> json) {
+    final type = _string(json['operation_type']);
+    final provider = _string(json['provider_code']);
+    final status = _string(json['status']);
+    final mode = _string(json['recording_mode']);
+    final amount = json['amount'];
+    if (type.isEmpty ||
+        provider.isEmpty ||
+        status.isEmpty ||
+        amount is! int ||
+        amount <= 0) {
+      throw const OpointAuthException(
+        'Atlas could not verify the format of the agency record.',
+        code: 'agency_history_invalid',
+      );
+    }
+    return AgencyHistoryRecord(
+      operationType: type,
+      provider: provider,
+      amount: amount,
+      status: status,
+      recordingMode: mode,
+    );
+  }
+}
+
+abstract interface class AgencyHistoryRepository {
+  Future<List<AgencyHistoryRecord>> loadAgencyHistory({
+    required String companyId,
+  });
+}
+
 abstract interface class OpointSessionRepository {
   Future<OpointSession?> restoreSession();
   Future<OpointSession> signIn({
@@ -167,7 +215,8 @@ class OpointAuthException implements Exception {
   String toString() => message;
 }
 
-class OidAuthRepository implements OpointSessionRepository {
+class OidAuthRepository
+    implements OpointSessionRepository, AgencyHistoryRepository {
   OidAuthRepository({
     required this._tokenStore,
     http.Client? client,
@@ -642,6 +691,69 @@ class OidAuthRepository implements OpointSessionRepository {
       );
     }
     return token;
+  }
+
+  @override
+  Future<List<AgencyHistoryRecord>> loadAgencyHistory({
+    required String companyId,
+  }) async {
+    final token = await _tokenStore.readAccessToken();
+    if (token == null || token.isEmpty || companyId.trim().isEmpty) {
+      throw const OpointAuthException(
+        'Sign in and select an authorized company.',
+        code: 'agency_history_access_required',
+      );
+    }
+    late final http.Response response;
+    try {
+      final request = http.Request('GET', _uri('/opoint/agency/operations'))
+        ..followRedirects = false
+        ..headers.addAll({
+          'Accept': 'application/json',
+          'Authorization': 'Bearer $token',
+          'x-company-id': companyId,
+          'Cache-Control': 'no-store',
+        });
+      response = await _client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(const Duration(seconds: 12));
+    } catch (_) {
+      throw const OpointAuthException(
+        'Agency records are temporarily unavailable.',
+        code: 'agency_history_unavailable',
+      );
+    }
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      throw const OpointAuthException(
+        'Mobile Money access is not available for this session.',
+        code: 'agency_history_access_denied',
+      );
+    }
+    if (response.statusCode != 200) {
+      throw const OpointAuthException(
+        'Agency records are temporarily unavailable.',
+        code: 'agency_history_unavailable',
+      );
+    }
+    final data = _decode(response)['data'];
+    if (data is! List || data.length > 100) {
+      throw const OpointAuthException(
+        'Atlas could not verify the agency history response.',
+        code: 'agency_history_invalid',
+      );
+    }
+    return List.unmodifiable(
+      data.map((row) {
+        if (row is! Map<String, dynamic>) {
+          throw const OpointAuthException(
+            'Atlas could not verify the agency record.',
+            code: 'agency_history_invalid',
+          );
+        }
+        return AgencyHistoryRecord.fromJson(row);
+      }),
+    );
   }
 
   @override
