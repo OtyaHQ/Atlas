@@ -72,3 +72,24 @@ test("catalog visibly limits loaded-only results and bounds request time", () =>
   assert.match(source, /window.clearTimeout/);
   assert.match(source, /scope="col"/);
 });
+
+test("invitation acceptance requires a confirmed pending membership, not just 2xx", async () => {
+  const { invitationFeedback } = await import("../app/workspace/invitations/accept/invitation-feedback.ts");
+  const accepted = { data: { status: "PENDING", membershipId: "m1", companyId: "c1" } };
+  assert.equal(invitationFeedback(201, accepted).kind, "accepted");
+  for (const body of [null, {}, {data:{status:"PENDING"}}, {data:{...accepted.data,status:"ACTIVE"}}]) {
+    assert.equal(invitationFeedback(201, body).kind, "error");
+  }
+  assert.equal(invitationFeedback(200, accepted).kind, "error");
+  assert.equal(invitationFeedback(401, {}).kind, "sign-in");
+  assert.match(invitationFeedback(409, {error:"company_membership_already_exists"}).message, /Check your workspace/);
+  assert.doesNotMatch(invitationFeedback(500, {error:"private upstream detail"}).message, /private/);
+  assert.match(invitationFeedback(429, {}).message, /Too many attempts/);
+});
+test("invitation submission is single-flight, bounded and does not display transport errors", () => {
+  const source = read("app/workspace/invitations/accept/accept-client.tsx");
+  assert.match(source, /if \(inFlight.current \|\| accepted\) return;/);
+  assert.match(source, /AbortSignal.timeout\(15000\)/);
+  assert.match(source, /aria-busy=\{busy\}/);
+  assert.doesNotMatch(source, /reason\.message|result\.message/);
+});

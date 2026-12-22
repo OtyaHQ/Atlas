@@ -2,10 +2,12 @@
 
 import { WorkspaceAppearanceControl, useWorkspaceAppearance } from "../../appearance";
 
-import { useState, type CSSProperties, type FormEvent } from "react";
+import { useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { invitationFeedback } from "./invitation-feedback";
 
 export default function AcceptStaffInvitation() {
   const appearance = useWorkspaceAppearance();
+  const inFlight = useRef(false);
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -13,12 +15,14 @@ export default function AcceptStaffInvitation() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (inFlight.current || accepted) return;
     const normalized = token.trim().toLowerCase();
     if (!/^[a-f0-9]{64}$/.test(normalized)) {
       setError("Enter the complete 64-character invitation code from your OtyaPoint email.");
       return;
     }
 
+    inFlight.current = true;
     setBusy(true);
     setError("");
     try {
@@ -26,29 +30,26 @@ export default function AcceptStaffInvitation() {
         method: "POST",
         credentials: "same-origin",
         cache: "no-store",
+        signal: AbortSignal.timeout(15000),
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ token: normalized }),
       });
-      const result = await response.json().catch(() => ({})) as { error?: string; message?: string };
-      if (response.status === 401) {
+      const result: unknown = await response.json().catch(() => null);
+      const feedback = invitationFeedback(response.status, result);
+      if (feedback.kind === "sign-in") {
         window.location.assign("/workspace/sign-in");
         return;
       }
-      if (!response.ok) {
-        const messages: Record<string, string> = {
-          invitation_email_mismatch: "This invitation belongs to a different verified Otya Account email.",
-          invitation_not_found_or_used: "This invitation is invalid, expired, revoked or has already been used.",
-          verified_account_email_required: "Sign in using a verified Otya Account email before accepting.",
-          invitation_scope_unavailable: "The company or branch in this invitation is no longer available.",
-          company_membership_already_exists: "This Otya Account already has a membership in that company.",
-        };
-        throw new Error(messages[result.error || ""] || "The invitation could not be accepted.");
+      if (feedback.kind !== "accepted") {
+        setError(feedback.message);
+        return;
       }
       setAccepted(true);
       setToken("");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "The invitation could not be accepted.");
+    } catch {
+      setError("Acceptance could not be confirmed. Check your workspace membership before trying again.");
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }
@@ -70,7 +71,7 @@ export default function AcceptStaffInvitation() {
             <h1 style={heading}>Accept your invitation</h1>
             <p style={muted}>Sign in with the verified Otya Account email address that received the invitation. Paste the one-time code from the OtyaPoint invitation email below.</p>
             {error && <div role="alert" style={errorBox}>{error}</div>}
-            <form onSubmit={submit} style={form}>
+            <form onSubmit={submit} style={form} aria-busy={busy}>
               <label htmlFor="invitation-token" style={label}>Invitation code</label>
               <input
                 id="invitation-token"
@@ -83,6 +84,7 @@ export default function AcceptStaffInvitation() {
                 spellCheck={false}
                 inputMode="text"
                 pattern="[a-fA-F0-9]{64}"
+                disabled={busy}
                 value={token}
                 onChange={(event) => setToken(event.target.value.toLowerCase())}
                 placeholder="Paste the 64-character invitation code"
@@ -93,7 +95,7 @@ export default function AcceptStaffInvitation() {
             <p style={footnote}>For security, an invitation can only be accepted by the verified Otya Account email address it was sent to. Acceptance does not activate staff access; the company Owner or Administrator must do that separately.</p>
           </>
         )}
-        <a href="/workspace" style={secondaryLink}>Back to OtyaPoint</a>
+        <a href="/workspace" style={secondaryLink}>Back to OPoint</a>
       </section>
     </main>
   );
