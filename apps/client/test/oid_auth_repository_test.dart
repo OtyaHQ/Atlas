@@ -56,12 +56,14 @@ void main() {
               'amount': 12000,
               'status': 'UNKNOWN',
               'recording_mode': 'MANUAL',
-            }
+            },
           ],
         }, 200);
       }),
     );
-    final records = await repository.loadAgencyHistory(companyId: 'company-otya');
+    final records = await repository.loadAgencyHistory(
+      companyId: 'company-otya',
+    );
     expect(records.single.amount, 12000);
     expect(records.single.operationType, 'CASH_IN');
     expect(records.single.status, 'UNKNOWN');
@@ -71,12 +73,18 @@ void main() {
     for (final status in [403, 200]) {
       final repository = OidAuthRepository(
         tokenStore: MemoryTokenStore()..accessToken = 'saved-access',
-        client: MockClient((request) async => jsonResponse({
-          'data': [
-            {'operation_type': 'CASH_OUT', 'provider_code': 'MTN_MOMO',
-             'amount': '1000', 'status': 'UNKNOWN'}
-          ],
-        }, status)),
+        client: MockClient(
+          (request) async => jsonResponse({
+            'data': [
+              {
+                'operation_type': 'CASH_OUT',
+                'provider_code': 'MTN_MOMO',
+                'amount': '1000',
+                'status': 'UNKNOWN',
+              },
+            ],
+          }, status),
+        ),
       );
       await expectLater(
         repository.loadAgencyHistory(companyId: 'company-otya'),
@@ -84,7 +92,6 @@ void main() {
       );
     }
   });
-
 
   test('phone verification capability is read from the Opoint API', () async {
     final seen = <http.Request>[];

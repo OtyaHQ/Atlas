@@ -215,7 +215,8 @@ class OpointAuthException implements Exception {
   String toString() => message;
 }
 
-class OidAuthRepository implements OpointSessionRepository, AgencyHistoryRepository {
+class OidAuthRepository
+    implements OpointSessionRepository, AgencyHistoryRepository {
   OidAuthRepository({
     required this._tokenStore,
     http.Client? client,
@@ -742,15 +743,17 @@ class OidAuthRepository implements OpointSessionRepository, AgencyHistoryReposit
         code: 'agency_history_invalid',
       );
     }
-    return List.unmodifiable(data.map((row) {
-      if (row is! Map<String, dynamic>) {
-        throw const OpointAuthException(
-          'Atlas could not verify the agency record.',
-          code: 'agency_history_invalid',
-        );
-      }
-      return AgencyHistoryRecord.fromJson(row);
-    }));
+    return List.unmodifiable(
+      data.map((row) {
+        if (row is! Map<String, dynamic>) {
+          throw const OpointAuthException(
+            'Atlas could not verify the agency record.',
+            code: 'agency_history_invalid',
+          );
+        }
+        return AgencyHistoryRecord.fromJson(row);
+      }),
+    );
   }
 
   @override

@@ -594,9 +594,11 @@ class _AgencyHistoryCardState extends State<_AgencyHistoryCard> {
     if (repository is AgencyHistoryRepository) {
       return repository.loadAgencyHistory(companyId: widget.companyId);
     }
-    return Future.error(const OpointAuthException(
-      'Agency history is unavailable for this client.',
-    ));
+    return Future.error(
+      const OpointAuthException(
+        'Agency history is unavailable for this client.',
+      ),
+    );
   }
 
   @override
@@ -642,20 +644,26 @@ class _AgencyHistoryCardState extends State<_AgencyHistoryCard> {
                   return const LinearProgressIndicator();
                 }
                 if (snapshot.hasError) {
-                  return Text(snapshot.error is OpointAuthException
-                      ? (snapshot.error as OpointAuthException).message
-                      : 'Agency records are temporarily unavailable.');
+                  return Text(
+                    snapshot.error is OpointAuthException
+                        ? (snapshot.error as OpointAuthException).message
+                        : 'Agency records are temporarily unavailable.',
+                  );
                 }
                 final records = snapshot.data ?? const <AgencyHistoryRecord>[];
                 if (records.isEmpty) {
-                  return const Text('No agency records are available for this company and access scope.');
+                  return const Text(
+                    'No agency records are available for this company and access scope.',
+                  );
                 }
                 return Column(
                   children: [
                     for (final record in records)
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: Text('${_label(record.operationType)} • UGX ${record.amount}'),
+                        title: Text(
+                          '${_label(record.operationType)} • UGX ${record.amount}',
+                        ),
                         subtitle: Text(
                           '${_label(record.provider)}\nRecorded status: ${_label(record.status)}${record.recordingMode.isEmpty ? '' : ' · ${_label(record.recordingMode)}'}',
                         ),
