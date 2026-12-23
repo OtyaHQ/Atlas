@@ -1,0 +1,14 @@
+# Atlas operational control release
+Scope: one company, multiple branches. This extension uses the same product, cash, expense, journal, inventory, payment and provider evidence records; it does not create another ledger or tenant system.
+
+## Implemented
+- Cash desk: open drawer, count cash, independent reviewer, dispute and owner/admin resolution. The forward-only 0017 event migration validates active membership/branch/work-area duties and state at insert; the event, transition, audit and idempotent result are committed as one batch. Neither the opener nor the submitter may review. Old pre-release idempotency fingerprints fail closed rather than reexecute.
+- Expense register: accountant/owner/admin records a branch expense with reason/description and positive whole UGX; different owner/admin approves or voids before payment. Approval is **not** payment or an accounting journal. Reviewed expense rows and event history are retained; no direct provider execution.
+- Stock transfer: owner/admin records a completed, physically accepted internal handoff. An outgoing and incoming movement preserve total units and cost snapshot in one batch with existing stock-balance checks. No in-transit transfer, stock valuation restatement or intercompany sale.
+- Operations control dashboard: branch/company scoped aggregates for cash, reconciliation, pending payment, provider evidence, procurement, expense, journal integrity and low-stock signals. Metrics are not allegations or a calculated fraud score. Amounts overlap. Unknown/stale pending payment is 30 minutes by default; missing schema returns unavailable, never an empty reassuring dashboard.
+
+## Release gates
+Local real SQLite tests build all migrations and exercise roles, races, replay, rollback, accounting non-effects and privacy boundaries. Remote CI must pass the exact release commit, including full browser build. Rehearse 0017 on isolated staging with a tested restore. Validate independent actors on real staff surfaces, two browser tabs and interruptions, role revocation, both work areas, and multiple branches. Keep payment/provider/AI execution off. Verify schema through backup-first migration runner; retain event/audit rows. Do not apply to production before staging acceptance.
+
+## Remaining operational workflows
+Durable browser-attempt recovery, completed handoff vs physical dispatch and receipt with two independent confirmations, procurement/receiving and supplier returns, actual expense posting/payment with evidence and separation of duties, reconciliation creation/matching/review and closing, provider sandbox contracts and settlement/reversal, workforce attendance and leave, owner step-up and independent recovery, privacy/compliance retention and alert delivery. These are separate acceptance milestones, not complete because the dashboard shows their records.

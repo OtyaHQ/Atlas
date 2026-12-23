@@ -26,10 +26,8 @@ test('Atlas uses the exact shared Otya artwork and approved palette', () => {
   assert.match(css, /--blue:#08265c/)
   assert.doesNotMatch(css, /#a8b8ff|#8c8bff|#75b9ff|#8585fa|#7c3aed/i)
   assert.equal(existsSync('public/otya-app-icon.webp'), true)
-  for (const path of ['public/otya-master-icon.png','dashboard/public/otya-master-icon.png','apps/client/assets/brand/otya-master-icon.png']) {
+  for (const path of ['public/otya-master-icon.png','dashboard/public/otya-master-icon.png']) {
     const bytes = readFileSync(new URL('../' + path, import.meta.url))
     assert.equal(createHash('sha256').update(bytes).digest('hex'), '455e9c381210997752dfd9af15454822ca0253ce3082aff5ed45241e200d4a3b')
   }
-  assert.match(read('apps/client/pubspec.yaml'), /assets\/brand\/otya-master-icon\.png/)
-  assert.match(read('apps/client/lib/app/otya_brand.dart'), /Image\.asset/)
 })

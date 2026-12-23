@@ -65,7 +65,7 @@ jobs:
           python3 -m unittest discover -s backend/python/tests -v
 
       - name: Test permanent Opoint brand contract
-        run: npm run test:branding
+        run: npm run test:branding && node --test tests/product-surface-retirement.test.mjs
 
       - name: Validate remaining legacy dashboard Prisma schema
         env:
@@ -91,7 +91,7 @@ jobs:
         run: npm run test:workspace-refresh
 
       - name: Test Otya workspace identity and workforce route contracts
-        run: npm run test:workspace-routes
+        run: npm run test:workspace-routes && node --test tests/atlas-entry-policy.test.mjs
 
       - name: Test agency transaction list authorization and filtering
         run: npm run test:agency-list

@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { redirect } from "next/navigation";
 import { signInAction } from "./actions";
 
 type LoginPageProps = { searchParams: Promise<{ error?: string; next?: string }> };
@@ -11,6 +12,7 @@ const messages: Record<string, string> = {
 };
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
+  if (process.env.NODE_ENV !== "development") redirect("/workspace/sign-in");
   const params = await searchParams;
   const message = params.error ? messages[params.error] : undefined;
 

@@ -1,4 +1,5 @@
 import { calculateSaleAmounts } from "./sales.mjs";
+import { normalizeReceiptPhone, prepareReceiptRouting, resolveReceiptRecipient, receiptOwnerStatement } from "./customer-receipt-automatic.mjs";
 import { validateJournalLines } from "./ledger.mjs";
 import { canPerformWorkAreaWrite } from "./work-assignments.mjs";
 import { readJsonObject as readJson } from "./http-input.mjs";
@@ -32,11 +33,16 @@ function idempotencyKey(request) {
   return /^[A-Za-z0-9._:-]{8,80}$/.test(key) ? key : "";
 }
 
-async function replayOrConflict(db, companyId, scope, key, fingerprint, requestId) {
+async function replayOrConflict(db, companyId, scope, key, fingerprint, requestId, replayActor = null) {
   const prior = await db.prepare(
-    "SELECT request_fingerprint,response_status,response_body_json FROM idempotency_records WHERE company_id=?1 AND operation_scope=?2 AND idempotency_key=?3 LIMIT 1"
+    "SELECT request_fingerprint,response_status,response_body_json,resource_id FROM idempotency_records WHERE company_id=?1 AND operation_scope=?2 AND idempotency_key=?3 LIMIT 1"
   ).bind(companyId, scope, key).first();
   if (!prior) return { replay: false };
+  if (replayActor) {
+    const sale = await db.prepare("SELECT id FROM sales WHERE company_id=?1 AND id=?2 AND actor_id=?3 AND branch_id=?4")
+      .bind(companyId, prior.resource_id, replayActor.userId, replayActor.branchId).first();
+    if (!sale) return {response:json({error:"idempotency_key_payload_conflict",requestId},409,requestId)};
+  }
   if (prior.request_fingerprint !== fingerprint) {
     return { response: json({ error: "idempotency_key_payload_conflict", requestId }, 409, requestId) };
   }
@@ -89,7 +95,16 @@ export function validateRetailSaleRequest(body) {
     items.push({ productId, quantity });
   }
   const customerId = clean(body?.customerId, 80) || null;
-  return { value: { cashSessionId, items, customerId } };
+  if (body?.customerSubject !== undefined || body?.identitySubject !== undefined || body?.recipientSubject !== undefined)
+    return { error: "customer_identity_must_be_resolved", status: 400 };
+  const hasPhone = body?.customerPhone !== undefined && body.customerPhone !== null && body.customerPhone !== "";
+  const customerPhone = hasPhone ? normalizeReceiptPhone(body.customerPhone) : null;
+  if (hasPhone && (!customerPhone || body.customerReceiptRequested !== true))
+    return { error: "verified_customer_receipt_request_required", status: 400 };
+  const expectedTotalAmount=body.expectedTotalAmount;
+  if(expectedTotalAmount!==undefined&&(!Number.isSafeInteger(expectedTotalAmount)||expectedTotalAmount<=0||expectedTotalAmount>MAX_UGX))
+    return {error:"invalid_confirmed_cash_amount",status:400};
+  return { value: { cashSessionId, items, customerId, ...(customerPhone ? {customerPhone} : {}), ...(expectedTotalAmount!==undefined?{expectedTotalAmount}:{}) } };
 }
 
 export function calculateCashDifference(expected, counted) {
@@ -212,11 +227,8 @@ async function openCashSession(request, env, identity, membership, context) {
   }
   const key = idempotencyKey(request);
   if (!key) return json({ error: "idempotency_key_required", requestId: context.requestId }, 400, context.requestId);
-  const body = { cashAccountId: accountId, branchId: context.scopedBranchId, openingAmount, reason };
+  const body = { cashAccountId: accountId, branchId: context.scopedBranchId, openingAmount, reason, actor:identity.userId };
   const fingerprint = await sha256(JSON.stringify(body));
-  const replay = await replayOrConflict(env.DB, context.companyId, "CASH_SESSION_OPEN", key, fingerprint, context.requestId);
-  if (replay.response) return replay.response;
-
   const account = await env.DB.prepare(
     "SELECT id,branch_id,ledger_account_id,account_type,work_area,display_name,status FROM cash_accounts WHERE company_id=?1 AND id=?2 LIMIT 1"
   ).bind(context.companyId, accountId).first();
@@ -229,6 +241,8 @@ async function openCashSession(request, env, identity, membership, context) {
     : ["OWNER", "ADMIN", "MANAGER", "AGENT"];
   const access = await requireWorkArea(request, membership, context, account.work_area, allowedRoles);
   if (access.response) return access.response;
+  const replay = await replayOrConflict(env.DB, context.companyId, "CASH_SESSION_OPEN", key, fingerprint, context.requestId);
+  if (replay.response) return replay.response;
   const unresolved = await env.DB.prepare(
     "SELECT id,status FROM cash_sessions WHERE company_id=?1 AND cash_account_id=?2 AND status IN ('OPEN','SUBMITTED','DISPUTED') LIMIT 1"
   ).bind(context.companyId, accountId).first();
@@ -275,14 +289,13 @@ async function submitCashSession(request, env, identity, membership, context, se
   if (parsed.error) return json({ error: parsed.error, requestId: context.requestId }, parsed.status, context.requestId);
   const countedAmount = parsed.value.countedClosingAmount;
   const reason = clean(parsed.value.reason, 240) || "Cash count submitted";
+  if(reason.length<4) return json({error:"review_reason_required",requestId:context.requestId},400,context.requestId);
   if (!Number.isSafeInteger(countedAmount) || countedAmount < 0 || countedAmount > MAX_UGX) {
     return json({ error: "cash_amounts_must_be_whole_ugx", requestId: context.requestId }, 400, context.requestId);
   }
   const key = idempotencyKey(request);
   if (!key) return json({ error: "idempotency_key_required", requestId: context.requestId }, 400, context.requestId);
-  const fingerprint = await sha256(JSON.stringify({ sessionId, countedAmount, reason }));
-  const replay = await replayOrConflict(env.DB, context.companyId, "CASH_SESSION_SUBMIT:" + sessionId, key, fingerprint, context.requestId);
-  if (replay.response) return replay.response;
+  const fingerprint = await sha256(JSON.stringify({ sessionId, countedAmount, reason, actor:identity.userId, branch:context.scopedBranchId }));
 
   const session = await env.DB.prepare(
     "SELECT cs.id,cs.branch_id,cs.cash_account_id,cs.opened_by,cs.expected_closing_amount,cs.status,ca.work_area FROM cash_sessions cs JOIN cash_accounts ca ON ca.company_id=cs.company_id AND ca.id=cs.cash_account_id WHERE cs.company_id=?1 AND cs.id=?2 LIMIT 1"
@@ -294,6 +307,8 @@ async function submitCashSession(request, env, identity, membership, context, se
   const access = await requireWorkArea(request, membership, context, session.work_area, allowedRoles);
   if (access.response) return access.response;
   if (session.opened_by !== identity.userId && !context.privileged) return json({ error: "cash_session_operator_mismatch", requestId: context.requestId }, 403, context.requestId);
+  const replay = await replayOrConflict(env.DB, context.companyId, "CASH_SESSION_SUBMIT:" + sessionId, key, fingerprint, context.requestId);
+  if (replay.response) return replay.response;
   if (session.status !== "OPEN") return json({ error: "cash_session_not_open", requestId: context.requestId }, 409, context.requestId);
   const diff = calculateCashDifference(Number(session.expected_closing_amount), countedAmount);
   if (!diff.ok) return json({ error: diff.error, requestId: context.requestId }, 400, context.requestId);
@@ -305,14 +320,8 @@ async function submitCashSession(request, env, identity, membership, context, se
   };
   try {
     await env.DB.batch([
-      env.DB.prepare(
-        "UPDATE cash_sessions SET status='SUBMITTED',counted_closing_amount=?1,difference_amount=?2,closed_by=?3 WHERE company_id=?4 AND id=?5 AND status='OPEN'"
-      ).bind(countedAmount, diff.difference, identity.userId, context.companyId, sessionId),
-      auditStatement(env.DB, {
-        companyId: context.companyId, actorId: identity.userId, action: "CASH_SESSION_SUBMITTED",
-        entityType: "CASH_SESSION", entityId: sessionId, reason, requestId: context.requestId,
-        before: session, after: resultBody.data,
-      }),
+      env.DB.prepare("INSERT INTO cash_session_control_events(id,company_id,session_id,branch_id,from_status,to_status,expected_amount,counted_amount,actor_id,reason,request_id) VALUES (?1,?2,?3,?4,'OPEN','SUBMITTED',?5,?6,?7,?8,?9)")
+        .bind(crypto.randomUUID(),context.companyId,sessionId,session.branch_id,session.expected_closing_amount,countedAmount,identity.userId,reason,context.requestId),
       idempotencyStatement(env.DB, {
         companyId: context.companyId, scope: "CASH_SESSION_SUBMIT:" + sessionId, key, fingerprint,
         status: 200, body: resultBody, resourceType: "CASH_SESSION", resourceId: sessionId,
@@ -343,17 +352,19 @@ async function reviewCashSession(request, env, identity, membership, context, se
   }
   const key = idempotencyKey(request);
   if (!key) return json({ error: "idempotency_key_required", requestId: context.requestId }, 400, context.requestId);
-  const fingerprint = await sha256(JSON.stringify({ sessionId, action, reason }));
+  const fingerprint = await sha256(JSON.stringify({ sessionId, action, reason, actor:identity.userId, branch:context.scopedBranchId }));
   const scope = "CASH_SESSION_REVIEW:" + sessionId;
-  const replay = await replayOrConflict(env.DB, context.companyId, scope, key, fingerprint, context.requestId);
-  if (replay.response) return replay.response;
-
   const session = await env.DB.prepare(
-    "SELECT cs.id,cs.branch_id,cs.cash_account_id,cs.opened_by,cs.expected_closing_amount,cs.counted_closing_amount,cs.difference_amount,cs.status,ca.work_area FROM cash_sessions cs JOIN cash_accounts ca ON ca.company_id=cs.company_id AND ca.id=cs.cash_account_id WHERE cs.company_id=?1 AND cs.id=?2 LIMIT 1"
+    "SELECT cs.id,cs.branch_id,cs.cash_account_id,cs.opened_by,cs.closed_by,cs.expected_closing_amount,cs.counted_closing_amount,cs.difference_amount,cs.status,ca.work_area FROM cash_sessions cs JOIN cash_accounts ca ON ca.company_id=cs.company_id AND ca.id=cs.cash_account_id WHERE cs.company_id=?1 AND cs.id=?2 LIMIT 1"
   ).bind(context.companyId, sessionId).first();
   if (!session || session.branch_id !== context.scopedBranchId) return json({ error: "cash_session_not_found", requestId: context.requestId }, 404, context.requestId);
   const access = await requireWorkArea(request, membership, context, session.work_area, ["OWNER", "ADMIN", "MANAGER"], ["SUPERVISOR", "APPROVER"]);
   if (access.response) return access.response;
+  // The caller must still have current scope before recovering an earlier result.
+  const replay = await replayOrConflict(env.DB, context.companyId, scope, key, fingerprint, context.requestId);
+  if (replay.response) return replay.response;
+  if(session.opened_by===identity.userId||session.closed_by===identity.userId)
+    return json({error:"independent_cash_reviewer_required",requestId:context.requestId},403,context.requestId);
   let nextStatus;
   if (action === "approve" && session.status === "SUBMITTED") {
     if (Number(session.difference_amount) !== 0) return json({ error: "cash_difference_requires_dispute", requestId: context.requestId }, 409, context.requestId);
@@ -371,21 +382,10 @@ async function reviewCashSession(request, env, identity, membership, context, se
       countedClosingAmount: Number(session.counted_closing_amount), differenceAmount: Number(session.difference_amount),
     },
   };
-  const update = nextStatus === "CLOSED"
-    ? env.DB.prepare(
-      "UPDATE cash_sessions SET status='CLOSED',closed_by=?1,closed_at=CURRENT_TIMESTAMP WHERE company_id=?2 AND id=?3 AND status=?4"
-    ).bind(identity.userId, context.companyId, sessionId, session.status)
-    : env.DB.prepare(
-      "UPDATE cash_sessions SET status='DISPUTED' WHERE company_id=?1 AND id=?2 AND status='SUBMITTED'"
-    ).bind(context.companyId, sessionId);
   try {
     await env.DB.batch([
-      update,
-      auditStatement(env.DB, {
-        companyId: context.companyId, actorId: identity.userId, action: "CASH_SESSION_" + nextStatus,
-        entityType: "CASH_SESSION", entityId: sessionId, reason, requestId: context.requestId,
-        before: session, after: resultBody.data,
-      }),
+      env.DB.prepare("INSERT INTO cash_session_control_events(id,company_id,session_id,branch_id,from_status,to_status,expected_amount,counted_amount,actor_id,reason,request_id) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)")
+        .bind(crypto.randomUUID(),context.companyId,sessionId,session.branch_id,session.status,nextStatus,session.expected_closing_amount,session.counted_closing_amount,identity.userId,reason,context.requestId),
       idempotencyStatement(env.DB, {
         companyId: context.companyId, scope, key, fingerprint, status: 200,
         body: resultBody, resourceType: "CASH_SESSION", resourceId: sessionId,
@@ -514,8 +514,12 @@ async function createCashSale(request, env, identity, membership, context) {
     branchId: context.scopedBranchId,
     paymentMethod: "CASH",
   };
-  const fingerprint = await sha256(JSON.stringify(saleInput));
-  const replay = await replayOrConflict(env.DB, context.companyId, "RETAIL_CASH_SALE", key, fingerprint, context.requestId);
+  const routing = await prepareReceiptRouting(env, normalized.value.customerPhone);
+  const fingerprint = await sha256(JSON.stringify({...saleInput,
+    ...(routing.fingerprint ? {receiptRouting: routing.fingerprint} : {}),
+    ...(normalized.value.expectedTotalAmount!==undefined?{expectedTotalAmount:normalized.value.expectedTotalAmount}:{})}));
+  const replayActor = {userId:identity.userId,branchId:context.scopedBranchId};
+  const replay = await replayOrConflict(env.DB, context.companyId, "RETAIL_CASH_SALE", key, fingerprint, context.requestId,replayActor);
   if (replay.response) return replay.response;
 
   const session = await env.DB.prepare(
@@ -578,6 +582,9 @@ async function createCashSale(request, env, identity, membership, context) {
     return json({ error: amounts.error || "sale_total_must_be_positive", requestId: context.requestId }, 400, context.requestId);
   }
 
+  if(normalized.value.expectedTotalAmount!==undefined && normalized.value.expectedTotalAmount!==amounts.value.totalAmount)
+    return json({error:"sale_price_changed",requestId:context.requestId},409,context.requestId);
+
   const chartResult = await env.DB.prepare(
     "SELECT id,account_code FROM ledger_accounts WHERE company_id=?1 AND status='ACTIVE' AND account_code IN ('1200','4000','5000')"
   ).bind(context.companyId).all();
@@ -602,15 +609,37 @@ async function createCashSale(request, env, identity, membership, context) {
   const validJournal = validateJournalLines(journalLines);
   if (!validJournal.ok) return json({ error: validJournal.error, requestId: context.requestId }, 400, context.requestId);
 
+  // Resolve only after validating the cashier, session, products, stock, and journal.
+  // Missing/disabled/outage/ambiguous account never discloses a result or prevents the cash sale.
+  const recipient = await resolveReceiptRecipient(request,env,identity,context,normalized.value.customerPhone,routing);
   const saleId = crypto.randomUUID();
   const paymentId = crypto.randomUUID();
   const journalId = crypto.randomUUID();
   const receiptDate = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0, 10).replace(/-/g, "");
   const receiptNumber = "OTY-" + receiptDate + "-" + saleId.slice(0, 8).toUpperCase();
   const journalNumber = "JRN-" + journalId.slice(0, 12).toUpperCase();
+  const issuedReceiptId = crypto.randomUUID();
+  // The legacy receipt schema requires a unique verification hash. This
+  // random, server-only value is never retained or issued as a claim code.
+  // Customer access must be through authenticated account ownership instead.
+  const reservedVerificationHash = await sha256(crypto.randomUUID() + crypto.randomUUID());
+  // Construct the receipt from server-resolved product/price snapshots, not
+  // the request. Never include cost, cash-session, actor or customer PII.
+  const receiptSnapshot = {
+    version: 1, receiptNumber, currency: "UGX", paymentMethod: "CASH",
+    subtotalAmount: amounts.value.subtotalAmount, discountAmount: amounts.value.discountAmount,
+    taxAmount: amounts.value.taxAmount, totalAmount: amounts.value.totalAmount,
+    lines: amounts.value.lines.map(line => ({
+      name: productMap.get(line.productId).name,
+      quantity: line.quantity,
+      unitPriceAmount: line.unitPriceAmount,
+      discountAmount: line.discountAmount,
+      lineTotalAmount: line.lineTotalAmount,
+    })),
+  };
   const resultBody = {
     data: {
-      id: saleId, receiptNumber, status: "COMPLETED", currency: "UGX",
+      id: saleId, receiptNumber, issuedReceiptId, status: "COMPLETED", currency: "UGX",
       subtotalAmount: amounts.value.subtotalAmount, discountAmount: 0, taxAmount: 0,
       totalAmount: amounts.value.totalAmount, costAmount: amounts.value.costAmount,
       cashSessionId: session.id,
@@ -658,13 +687,21 @@ async function createCashSale(request, env, identity, membership, context) {
   }
 
   statements.push(
+    // Issuance and its database-triggered audit event commit with the sale,
+    // payment, stock, journal and idempotency record; no external delivery.
+    env.DB.prepare(
+      "INSERT INTO issued_receipts (id,company_id,branch_id,receipt_number,receipt_kind,source_type,source_id,issue_status,currency,total_amount,receipt_snapshot_json,verification_token_hash,idempotency_key,issued_by) VALUES (?1,?2,?3,?4,'RETAIL_SALE','SALE',?5,'ISSUED','UGX',?6,?7,?8,?9,?10)"
+    ).bind(issuedReceiptId, context.companyId, context.scopedBranchId, receiptNumber, saleId,
+      amounts.value.totalAmount, JSON.stringify(receiptSnapshot), reservedVerificationHash,
+      "RETAIL_SALE:" + saleId, identity.userId),
+    ...(recipient ? [receiptOwnerStatement(env.DB,{companyId:context.companyId,receiptId:issuedReceiptId,subject:recipient,actorId:identity.userId})] : []),
     env.DB.prepare(
       "UPDATE cash_sessions SET expected_closing_amount=COALESCE(expected_closing_amount,opening_amount)+?1 WHERE company_id=?2 AND id=?3 AND status='OPEN'"
     ).bind(amounts.value.totalAmount, context.companyId, session.id),
     auditStatement(env.DB, {
       companyId: context.companyId, actorId: identity.userId, action: "RETAIL_CASH_SALE_POSTED",
       entityType: "SALE", entityId: saleId, reason: "Cash sale posted against open retail cash session",
-      requestId: context.requestId, before: null, after: resultBody.data,
+      requestId: context.requestId, before: null, after: {...resultBody.data, digitalReceiptRequested:Boolean(normalized.value.customerPhone)},
     }),
     idempotencyStatement(env.DB, {
       companyId: context.companyId, scope: "RETAIL_CASH_SALE", key, fingerprint,
@@ -676,7 +713,7 @@ async function createCashSale(request, env, identity, membership, context) {
     await env.DB.batch(statements);
     return json(resultBody, 201, context.requestId);
   } catch (error) {
-    const existing = await replayOrConflict(env.DB, context.companyId, "RETAIL_CASH_SALE", key, fingerprint, context.requestId);
+    const existing = await replayOrConflict(env.DB, context.companyId, "RETAIL_CASH_SALE", key, fingerprint, context.requestId,replayActor);
     if (existing.response) return existing.response;
     const message = String(error?.message || "");
     if (message.includes("UNIQUE constraint failed") || message.includes("stock_quantity_after_mismatch")

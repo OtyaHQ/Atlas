@@ -26,6 +26,8 @@ export const EXPECTED_MIGRATIONS = Object.freeze([
   ["0013_company_governance_compliance", "edc0866e5e7db5c455a48b9572cfd37c72e03f97c0d731f5672f8ab371489687"],
   ["0014_journal_branch_scope", "e55addab512b9fc71136cde4025887d735fca51b5f81a9a8c247e07237301472"],
   ["0015_reconciliation_null_provider_scope", "e26738095a686326cbfc5d4d2128d54cdbdc833dc81567b7ee23377afabd3472"],
+  ["0016_customer_receipt_owners", "dad16cdd10f9567d1d277a20181e73ad093ec7d2290ffc07474c59a18c9dbbfd"],
+  ["0017_operations_control_events", "9130ec29354c3dbd61df07b14b107c186e40080c1086b77a8323529e3f51535a"],
 ]);
 
 function fail(message) {
@@ -57,14 +59,18 @@ export function verifyMigrationSourceChecksum(version) {
     "0013_company_governance_compliance",
     "0014_journal_branch_scope",
     "0015_reconciliation_null_provider_scope",
+    "0016_customer_receipt_owners",
+    "0017_operations_control_events",
   ].includes(version)) {
-    fail("Only reviewed forward migration sources 0012 through 0015 can be checksum-verified here");
+    fail("Only reviewed forward migration sources 0012 through 0017 can be checksum-verified here");
   }
   const path = {
     "0012_branch_operations_metadata": "backend/schema/migrations/0012_branch_operations_metadata.sql",
     "0013_company_governance_compliance": "backend/schema/migrations/0013_company_governance_compliance.sql",
     "0014_journal_branch_scope": "backend/schema/migrations/0014_journal_branch_scope.sql",
     "0015_reconciliation_null_provider_scope": "backend/schema/migrations/0015_reconciliation_null_provider_scope.sql",
+    "0016_customer_receipt_owners": "backend/schema/migrations/0016_customer_receipt_owners.sql",
+    "0017_operations_control_events": "backend/schema/migrations/0017_operations_control_events.sql",
   }[version];
   const sql = readFileSync(path, "utf8");
   const marker = version === "0012_branch_operations_metadata"
@@ -113,8 +119,10 @@ function executeMigration(version) {
     "0013_company_governance_compliance": "backend/schema/migrations/0013_company_governance_compliance.sql",
     "0014_journal_branch_scope": "backend/schema/migrations/0014_journal_branch_scope.sql",
     "0015_reconciliation_null_provider_scope": "backend/schema/migrations/0015_reconciliation_null_provider_scope.sql",
+    "0016_customer_receipt_owners": "backend/schema/migrations/0016_customer_receipt_owners.sql",
+    "0017_operations_control_events": "backend/schema/migrations/0017_operations_control_events.sql",
   }[version] || null;
-  if (!file) fail("Only the reviewed Opoint production migrations 0012 through 0015 may be run here");
+  if (!file) fail("Only the reviewed Opoint production migrations 0012 through 0017 may be run here");
   const result = spawnSync("npx", [
     "--yes", "wrangler@4.173.1", "d1", "execute", DATABASE_NAME,
     "--remote", "--yes", "--file", file, "--config", CONFIG,
@@ -212,6 +220,8 @@ async function main() {
   verifyMigrationSourceChecksum("0013_company_governance_compliance");
   verifyMigrationSourceChecksum("0014_journal_branch_scope");
   verifyMigrationSourceChecksum("0015_reconciliation_null_provider_scope");
+  verifyMigrationSourceChecksum("0016_customer_receipt_owners");
+  verifyMigrationSourceChecksum("0017_operations_control_events");
   const config = readFileSync(CONFIG, "utf8");
   if (!config.includes('database_id = "' + DATABASE_ID + '"') ||
       !config.includes('migrations_dir = "backend/schema/migrations"')) {
@@ -307,12 +317,33 @@ async function main() {
     if (count !== 15) fail("Migration 0015 did not append the expected ledger record");
   }
 
-  if (count !== 15) fail("Production migration sequence is incomplete");
+  const receiptObjects = "('customer_receipt_owners','idx_customer_receipt_owner_subject','customer_receipt_owner_insert_guard','customer_receipt_owners_immutable','customer_receipt_owners_retained')";
+  if (count === 15) {
+    const partial = await query("SELECT COUNT(*) AS present FROM sqlite_master WHERE name IN "+receiptObjects);
+    if (!partial[0] || Number(partial[0].present)!==0) fail("Partial receipt ownership schema without ledger evidence; refuse ambiguous DDL");
+    console.log("Applying forward-only receipt ownership migration 0016.");
+    executeMigration("0016_customer_receipt_owners");
+    rows = await query("SELECT version,checksum_sha256 FROM opoint_schema_migrations ORDER BY version");
+    count = validateMigrationLedger(rows);
+  }
+  const operationsObjects="('cash_session_control_events','expense_review_events','cash_session_control_insert_guard','cash_session_control_apply','cash_session_control_no_update','cash_session_control_no_delete','expense_review_insert_guard','expense_review_apply','expense_review_no_update','expense_review_no_delete','expense_reviewed_record_no_update','expense_record_authority_guard','stock_transfer_one_movement_per_side','stock_transfer_movement_guard')";
+  if(count===16){
+    const partial=await query("SELECT COUNT(*) AS present FROM sqlite_master WHERE name IN "+operationsObjects);
+    if(!partial[0]||Number(partial[0].present)!==0)fail("Partial operations control schema without ledger evidence; refuse ambiguous DDL");
+    executeMigration("0017_operations_control_events");
+    rows=await query("SELECT version,checksum_sha256 FROM opoint_schema_migrations ORDER BY version");
+    count=validateMigrationLedger(rows);
+  }
+  if(count!==17)fail("Production migration sequence is incomplete");
+  const operationsGuards=await query("SELECT COUNT(*) AS present FROM sqlite_master WHERE name IN "+operationsObjects);
+  if(!operationsGuards[0]||Number(operationsGuards[0].present)!==14)fail("Operations control schema guards are incomplete");
+  const ownerGuards=await query("SELECT COUNT(*) AS present FROM sqlite_master WHERE name IN "+receiptObjects);
+  if(!ownerGuards[0]||Number(ownerGuards[0].present)!==5)fail("Receipt owner schema guards are incomplete");
   await verifyBranchMigration();
   await verifyGovernanceMigration();
   await verifyJournalBranchMigration();
   await verifyReconciliationNullProviderMigration();
-  console.log("Production Opoint D1 now has the reviewed 0012–0015 schemas and guards. No application records were seeded.");
+  console.log("Production Opoint D1 now has the reviewed 0012–0017 schemas and guards. No application records were seeded.");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

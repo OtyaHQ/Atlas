@@ -24,7 +24,7 @@ Opoint owns company membership, branch permissions, retail, inventory and financ
 - Provider timeouts remain unresolved until a trusted status check or callback resolves them.
 - Shop cash, customer collections and provider float are separate records.
 - Business data is company-scoped and never shared with Omy Play.
-- The Android and browser clients remain useful on unstable networks, but offline drafts are not treated as settled financial transactions.
+- The private Atlas web workspace should remain useful on unstable networks, but offline drafts are not treated as settled financial transactions.
 - Configuration is managed by secure backend controls; native capabilities and security fixes still require an app update.
 
 ## Product scope
@@ -101,22 +101,23 @@ See the [Otya Standard](https://github.com/OtyaHQ/OEnd/blob/main/docs/architectu
 
 This repository is being rebuilt as a clean company-owned product foundation. Existing code and resources are treated as migration references, not proof of production readiness.
 
-No live customer money movement is authorised by this repository. Use synthetic records and provider sandboxes until the financial, security, provider and reconciliation release gates pass.
+Atlas records Otya's own approved provider and retail activities; it is not a customer wallet. No stored customer funds, personal wallet balances, outside-wallet history, peer-to-peer transfers or customer-operated cash-out are in scope. No live customer money movement is authorised by this repository. Use synthetic records and provider sandboxes until the financial, security, provider and reconciliation release gates pass.
 
 ## Repository layout
 
 - `cloudflare-api/` — existing API code under audit and rebuild.
-- `apps/client/` — one Flutter project for Android and Web.
+- `app/` — private Atlas staff web workspace.
+- `dashboard/` — legacy/staging browser surface; retain until authenticated cutover and rollback verification.
 - `docs/` — architecture, provider contracts, security and operational runbooks.
 - `foundation/` — clean schema and migration baseline, developed separately from legacy migrations.
 
 ## Engineering release gates
 
-A release must pass schema/migration validation, API and authorization tests, financial invariant tests, provider sandbox scenarios, webhook replay and signature tests, failure/retry tests, Flutter Android/Web analysis and build checks, dependency/security scans, backup/restore evidence and a reviewed deployment plan.
+A release must pass schema/migration validation, API and authorization tests, financial invariant tests, provider sandbox scenarios, webhook replay and signature tests, failure/retry tests, private staff web analysis and build checks, dependency/security scans, backup/restore evidence and a reviewed deployment plan.
 
 See [Architecture](docs/ARCHITECTURE.md), [Firebase setup](docs/FIREBASE_SETUP.md) and [Security](SECURITY.md).
 
 
 ## Offline operation
 
-OPoint is for Otya's own company only. Android and OWeb use the existing OPoint API, OID and company membership boundary. On unreliable networks, encrypted, expiring retail drafts may be queued for authorised server reconciliation; a draft is not a finished sale, journal entry, payment, or provider-confirmed operation. Never execute provider transactions offline. Customer-hosted distributions, alternative local identity systems and public company signup are outside the current scope.
+OPoint is for Otya's own company only. Atlas web uses the existing OPoint API, OID and company membership boundary. On unreliable networks, encrypted, expiring retail drafts may be queued for authorised server reconciliation; a draft is not a finished sale, journal entry, payment, or provider-confirmed operation. Never execute provider transactions offline. Customer-hosted distributions, alternative local identity systems and public company signup are outside the current scope.

@@ -1,19 +1,19 @@
-# OmniPoint service catalogue and navigation
+# Atlas staff service catalogue and navigation
 
 ## Product direction
 
-OmniPoint should make a broad range of business and customer services easy to discover through a clear service landing page, searchable categories, provider/biller selection, service-specific forms, validation before submission, and a transaction history/status view. The interface, branding, copy and workflows must be original to OmniPoint.
+Atlas should make a broad range of business and customer services easy to discover through a clear service landing page, searchable categories, provider/biller selection, service-specific forms, validation before submission, and a transaction history/status view. The interface, branding, copy and workflows must be original to Atlas.
 
 ## Proposed service hub
 
 ### 1. Money and agency
 - Mobile money cash-in and cash-out
-- Agent float / wallet balance view
-- Supported wallet-to-wallet or transfer services only where an approved provider supports them
+- Authorized staff view of Otya's own agent float and reconciliation records only
+- No Otya customer wallet, peer-to-peer transfer product, wallet funding, stored customer balance or personal wallet history. Provider-operated services are recorded only for approved Otya agency activity.
 - Transaction lookup, reversal/request follow-up, and receipt history
 
 ### 2. Airtime and data
-- Airtime top-up for self or another phone number
+- Record approved in-person airtime purchases for the intended recipient
 - Data bundles
 - Provider/network selection from a maintained, provider-sourced catalogue
 
@@ -40,11 +40,11 @@ OmniPoint should make a broad range of business and customer services easy to di
 
 ## Uganda-first constraints
 
-- This catalogue is a product plan, not a claim that every service is available in Uganda or through OmniPoint today.
+- This catalogue is a product plan, not a claim that every service is available in Uganda or through Atlas today.
 - Never display a provider, tariff, commission, biller, payment method or transaction limit as live until it is sourced from an approved integration/configuration.
 - Provider adapters must expose supported services and required fields from verified provider contracts rather than hard-coded assumptions.
 - For mobile-money or bill-pay transactions, persist an idempotency key, internal reference, provider reference when returned, request/response status, timestamps and reconciliation metadata. A locally created draft is not provider success.
-- Do not collect customer PINs, OTPs, card security codes or other secrets in OmniPoint forms.
+- Do not collect customer PINs, OTPs, card security codes or other secrets in Atlas forms.
 - Keep retail sales and agency/provider transaction accounting separate, including receipts, commissions, cash movements and reconciliation.
 - Any actual payment initiation or payment-system operation must be reviewed against the provider agreement and Uganda's regulatory requirements before enabling production.
 - Populate the catalogue with Uganda-relevant providers and services only after availability and commercial authorization are confirmed. Never import unsupported providers, foreign currencies or unverified fees.

@@ -1,0 +1,7 @@
+# Atlas browser entry and migration acceptance
+
+The private Atlas browser front door is `/workspace` (OID identity, not a separate staff account system). Deployed root and old login links redirect there, and legacy Supabase/Prisma staff and API paths are inaccessible from deployed builds. Historical code remains available for explicit loopback development only; no records are migrated or deleted. The authorized OID BFF continues to use existing private OPoint service bindings, validates identities and memberships server-side, and never stores credentials in browser storage.
+
+Current staging configuration is private: no public workers.dev hostname, preview URL or production custom domain. Before any production hostname is attached, verify that the actual deployed root uses the new entry, unauthenticated sessions see sign-in or invitation-only states, ordinary customers cannot access company records, active staff have correct roles, restricted finance and owner capabilities require their separate grants, and no legacy route reaches alternate identity or persistence. Verify no-store/noindex, browser accessibility, mobile viewports, session refresh, revocation and rollback. Provider execution remains disabled until separately approved.
+
+Proposed production URL: atlas.otya.site (not provisioned). Preserve OEnd as the sole public API gateway and existing OPoint as the business authority. Do not add a new company database or expose staging resources.
