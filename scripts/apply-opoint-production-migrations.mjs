@@ -10,23 +10,8 @@ const CONFIG = "wrangler.toml";
 const DATABASE_ID = "06ded416-1ae9-4f28-b50a-d408317ad60c";
 const DATABASE_NAME = "opoint-prod-db";
 
-export const EXPECTED_MIGRATIONS = Object.freeze([
-  ["0001_opoint_core", "22c119954d58b7ae6887cf3a215fdeb9caaf1c9bb7b3560e61fef52abd47c224"],
-  ["0002_operational_hardening", "1176f077bb80a3aa3c86c68f0f1647d43cbe6e47a2b254669c5bc1c6dc24f45a"],
-  ["0003_financial_integrity_guards", "10dc15adb79c67a47db28ffa8582cfc8bad973edec07999e47d7d9b15fb45868"],
-  ["0004_staff_work_assignments", "fa3666d4eb0e62322800d5b9f0e9b762d24851b282fd01a7c20a4f1eed3a9090"],
-  ["0005_enterprise_automation", "0a18fcb1eeb7f1bc6e658dd86b4f49e808b62bbd6a1833d3404415b3dceebe3e"],
-  ["0006_message_capture_and_receipts", "db7576a526fefd6d585fb94539281f00996929404437ecc6b5f79fef05da07c1"],
-  ["0007_provider_operator_access", "94b6f4af7180571c2c284d3f40813a4e80fd5c88ecb32e455c84ca57979a92e1"],
-  ["0008_staff_invitations", "9c9d4b29b5bfffa4efad98590ef12edb3d2731f2e2aba707f49c233cab6fa850"],
-  ["0009_cash_session_lifecycle", "9969372fbf063beec9cecd0dc20681cf9ba36b93978ea0ac8c4d31a8af542504"],
-  ["0010_provider_float_integrity", "bdeacbdff987842c06750d420896181e1a0e0ee2d1b33f7d50990ddc86e37857"],
-  ["0011_single_company_guard", "75025e09e9d950fd69d852cc97cecd1fb41e94c80f0c6a5d415eea7b5d12b123"],
-  ["0012_branch_operations_metadata", "7c1d7f871332ed5640a3434f3a1f8d850f27a82d12035943c02b033d92bcea60"],
-  ["0013_company_governance_compliance", "edc0866e5e7db5c455a48b9572cfd37c72e03f97c0d731f5672f8ab371489687"],
-  ["0014_journal_branch_scope", "e55addab512b9fc71136cde4025887d735fca51b5f81a9a8c247e07237301472"],
-  ["0015_reconciliation_null_provider_scope", "e26738095a686326cbfc5d4d2128d54cdbdc833dc81567b7ee23377afabd3472"],
-]);
+import { EXPECTED_MIGRATIONS } from "../backend/schema/migration-catalog.mjs";
+export { EXPECTED_MIGRATIONS };
 
 function fail(message) {
   throw new Error(message);

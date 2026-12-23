@@ -138,6 +138,8 @@ jobs:
         run: node --test scripts/export-d1-backup.test.mjs
       - name: Test isolated SQLite backup restore rehearsal
         run: python3 -m unittest discover -s scripts -p 'test_verify_backup_restore.py' -v
+      - name: Test hybrid AWS and Cloudflare ownership boundary
+        run: node --test scripts/hybrid-payment-boundary.test.mjs
       - name: Test production backup workflow contract
         run: node --test scripts/backup-workflow-contract.test.mjs
       - name: Test checksum-gated Opoint production migrations and deployment order
@@ -145,3 +147,15 @@ jobs:
 
       - name: Build dashboard and backend package
         run: npm run build
+
+  portable-atlas-rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+      - run: node --test backend/test/portable-sqlite-rehearsal.test.mjs
