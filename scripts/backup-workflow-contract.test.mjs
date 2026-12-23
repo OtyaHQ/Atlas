@@ -63,3 +63,16 @@ test("staging diagnostics require a dedicated token without a production fallbac
     assert.doesNotMatch(staging, /secrets\.CLOUDFLARE_API_TOKEN\s/);
   }
 })
+
+
+test("optional recovery rehearsal uses only the verified local read-back, without cloud credentials", () => {
+  assert.match(workflow, /rehearse_restore:\s*\n\s*description:.*\n\s*type: boolean\n\s*default: false/)
+  const step = workflow.slice(workflow.indexOf("      - name: Rehearse verified snapshot locally"), workflow.indexOf("      - name: Remove temporary SQL files"))
+  assert.match(step, /if: inputs\.rehearse_restore == true/)
+  assert.match(step, /otyapoint-d1-verify-\$GITHUB_RUN_ID-\$GITHUB_RUN_ATTEMPT\.sql/)
+  assert.match(step, /python3 scripts\/verify_backup_restore\.py/)
+  assert.match(step, /--expect-table journal_entries --expect-table journal_lines/)
+  assert.doesNotMatch(step, /secrets\.|wrangler|aws --endpoint-url|--remote|upload-artifact/)
+  assert.ok(workflow.indexOf("Verified private R2 backup") < workflow.indexOf("      - name: Rehearse verified snapshot locally"))
+  assert.ok(workflow.indexOf("      - name: Rehearse verified snapshot locally") < workflow.indexOf("      - name: Remove temporary SQL files"))
+})
