@@ -65,7 +65,7 @@ jobs:
           python3 -m unittest discover -s backend/python/tests -v
 
       - name: Test permanent Opoint brand contract
-        run: npm run test:branding
+        run: npm run test:branding && node --test tests/product-surface-retirement.test.mjs
 
       - name: Validate remaining legacy dashboard Prisma schema
         env:

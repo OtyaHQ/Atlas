@@ -1,7 +1,7 @@
-# Atlas transition
+# Atlas transition — private web only
 
-Atlas is the private Otya company operations workspace, not a public customer app. OtyaHQ is the developer identity and Otya is the customer experience.
+Atlas is the private, staff-only Otya operations workspace. Otya Client is the sole supported customer APK. Atlas has no new Android build or distribution; the former Flutter staff prototype and its build workflow are retired from active source. Git history preserves the prior implementation and installed/previous signed builds are not remotely modified or deleted.
 
-This first stage updates the Flutter client name and staff-facing text only. Keep the current package, storage, API routes, service names, credentials, membership checks, branch and financial permissions, and immutable data identifiers. Existing signed installations remain compatible; do not mint a second internal database or copy financial ledgers. Do not expose the company workspace through the customer surface.
+Keep the existing OPoint service identity, OID authentication, membership, branch scope, finance permissions, immutable records and recovery boundaries. Do not expose staff workspace functionality to customer accounts. Verify the private browser deployment, existing staff sign-in, branch roles, session revocation and reconciliation before production cutover; retain a verified rollback path.
 
-Atlas now uses the shared approved Otya master artwork, not a separate Atlas logo. The native and browser source surfaces use the same mark, and generated Android builds use the Atlas display label while retaining the existing application ID. A signed production release and verified browser deployment are still required. Before production release, validate existing staff login, all branch roles, offline drafts, session revocation and reconciliation against the current service. Retain the last verified signed build for rollback.
+O AI is shared contextual assistance, authorized per role and action; no staff or customer receives owner privileges. Atlas does not create a customer wallet. Provider float and company cash are private operating records, separate from customer receipts and personal wallet activity.
