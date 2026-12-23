@@ -8,6 +8,9 @@ preview_urls = false
 keep_vars = false
 
 [vars]
+# Explicit fixture-only opt-in; production and real identities are never rehearsal targets.
+STAGING_OPERATIONS_REHEARSAL_ENABLED = "false"
+STAGING_REHEARSAL_COMPANY_ID = ""
 CLIENT_AUTOMATIC_RECEIPTS_ENABLED = "false"
 CLIENT_RECEIPT_HISTORY_ENABLED = "false"
 ENVIRONMENT = "staging"

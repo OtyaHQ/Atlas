@@ -60,3 +60,21 @@ test("Quickteller staging receiver is disabled by default and cannot call identi
   assert.equal(response.status, 404);
   assert.equal(calls.length, 0);
 });
+
+test("operation staging rehearsal is explicit, fixture-only, company-bound and never opens provider execution",async()=>{
+ const {env,calls}=setup();
+ const req=(path,method="GET")=>new Request("https://stage"+path,{method,headers:{authorization:"Bearer synthetic-test-user"}});
+ assert.equal((await staging.fetch(req("/v1/operations/risk?companyId=co"),env)).status,404);
+ const enabled={...env,STAGING_OPERATIONS_REHEARSAL_ENABLED:"true",STAGING_REHEARSAL_COMPANY_ID:"co"};
+ assert.equal((await staging.fetch(req("/v1/operations/risk?companyId=wrong"),enabled)).status,403);
+ enabled.OID={async fetch(r){calls.push(r);return Response.json({ok:true,user_id:"real-user",email:"customer@example.test",email_verified:true})}};
+ assert.equal((await staging.fetch(req("/v1/operations/risk?companyId=co"),enabled)).status,403);
+ enabled.OID={async fetch(r){calls.push(r);return Response.json({ok:true,user_id:"oid-fixture-reviewer",email:"reviewer@example.test",email_verified:true})}};
+ enabled.DB={prepare(){return{async all(){return {results:[{id:"co",slug:"real-company"}]}}}}};
+ assert.equal((await staging.fetch(req("/v1/operations/risk?companyId=co"),enabled)).status,403);
+ enabled.DB={prepare(query){if(query.includes("FROM companies"))return{async all(){return{results:[{id:"co",slug:"staging-fixture-ops"}]}}};return{bind(){return{async first(){return {total:1}}}}}}};
+ assert.equal((await staging.fetch(req("/v1/operations/risk?companyId=co"),enabled)).status,403);
+ assert.equal((await staging.fetch(req("/v1/payments?companyId=co","POST"),enabled)).status,405);
+ assert.equal((await staging.fetch(req("/v1/operations/risk?companyId=co"),{...enabled,PROVIDER_EXECUTION_ENABLED:"true"})).status,503);
+ assert.equal((await staging.fetch(req("/v1/operations/risk?companyId=co"),{...enabled,CLIENT_AUTOMATIC_RECEIPTS_ENABLED:"true"})).status,503);
+});

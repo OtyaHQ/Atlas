@@ -153,3 +153,16 @@ test("risk snapshot failure is unavailable, not a clean bill of health",async()=
  assert.equal((await r.json()).error,"operations_unavailable");
  }finally{f.sql.close()}
 });
+test("private synthetic rehearsal reaches the canonical operations backend and real SQLite fixture",async()=>{
+ const {default:staging}=await import("../src/staging-entrypoint.mjs");
+ const f=fixture();try{
+ f.sql.exec("UPDATE companies SET slug='staging-fixture-ops'; UPDATE staff_memberships SET email=identity_subject||'@example.test',identity_subject='oid-fixture-'||identity_subject");
+ const env={DB:f.DB,ENVIRONMENT:"staging",PAYMENT_EXECUTION_ENABLED:"false",PROVIDER_EXECUTION_ENABLED:"false",AI_ENABLED:"false",PHONE_VERIFICATION_ENABLED:"false",ACCOUNT_EVENT_EMAIL_ENABLED:"false",OID_STAGING_ACCESS_TOKEN:"synthetic-staging-token-not-a-real-secret",STAGING_OPERATIONS_REHEARSAL_ENABLED:"true",STAGING_REHEARSAL_COMPANY_ID:"co",OID:{async fetch(req){assert.equal(req.headers.get("x-oid-staging-token"),env.OID_STAGING_ACCESS_TOKEN);return Response.json({ok:true,user_id:"oid-fixture-owner",email:"owner@example.test",email_verified:true})}}};
+ const request=new Request("https://stage/v1/operations/expenses?companyId=co&branchId=a",{method:"POST",headers:{authorization:"Bearer synthetic-owner","content-type":"application/json","idempotency-key":"stage-expense-001"},body:JSON.stringify(expense)});
+ const response=await staging.fetch(request,env);
+ assert.equal(response.status,201,await response.clone().text());
+ const risk=await staging.fetch(new Request("https://stage/v1/operations/risk?companyId=co&branchId=a",{headers:{authorization:"Bearer synthetic-owner"}}),env);
+ assert.equal(risk.status,200,await risk.clone().text());assert.equal((await risk.json()).data.signals.find(x=>x.code==="expense_review").amountUGX,5000);
+ assert.equal(total(f.sql,"payment_intents"),0);
+ }finally{f.sql.close()}
+});
