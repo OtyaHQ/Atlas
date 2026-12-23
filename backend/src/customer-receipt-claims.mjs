@@ -3,7 +3,7 @@
 // identity/verification facts from OID (never from submitted JSON).
 const validId = value => typeof value === 'string' && value.trim() === value && value.length > 0 && value.length <= 128
 const hex = bytes => Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')
-async function digest(token) {
+export async function digestReceiptCode(token) {
   return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('otya-receipt-claim-v1:'+token))))
 }
 export async function issueReceiptClaim(db, { companyId, receiptId, staff, intendedCustomer = null }) {
@@ -15,7 +15,7 @@ export async function issueReceiptClaim(db, { companyId, receiptId, staff, inten
       intendedCustomer.emailVerified !== true || intendedCustomer.phoneVerified !== true ||
       intendedCustomer.checkoutVerified !== true)) return null
   const token = hex(crypto.getRandomValues(new Uint8Array(32)))
-  const tokenDigest = await digest(token)
+  const tokenDigest = await digestReceiptCode(token)
   const claimId = crypto.randomUUID()
   const result = await db.prepare(
     "INSERT INTO customer_receipt_claims(id,company_id,receipt_id,token_digest,created_by,expires_at,intended_identity_subject) SELECT ?1,r.company_id,r.id,?2,?3,datetime('now','+15 minutes'),?7 FROM issued_receipts r JOIN customer_claim_eligible_receipts e ON e.company_id=r.company_id AND e.id=r.id WHERE r.company_id=?4 AND r.id=?5 AND r.branch_id=?6 ON CONFLICT DO NOTHING RETURNING id"
@@ -26,7 +26,7 @@ export async function issueReceiptClaim(db, { companyId, receiptId, staff, inten
 export async function redeemReceiptClaim(db, { companyId, token, customer }) {
   if (!validId(companyId) || !validId(customer?.userId) || customer.emailVerified !== true ||
       customer.phoneVerified !== true || typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) return null
-  const tokenDigest=await digest(token)
+  const tokenDigest=await digestReceiptCode(token)
   // The eligibility predicate is rechecked after issuance; one atomic update
   // consumes the proof. A receipt number, name, or phone last four is not proof.
   const row=await db.prepare(

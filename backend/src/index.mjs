@@ -21,6 +21,7 @@ import { handleHrRoutes } from "./hr.mjs";
 import { handleFinanceRoutes } from "./finance.mjs";
 import { readJsonObject as readJson } from "./http-input.mjs";
 
+import { handleCustomerReceiptPairing, handleStaffReceiptPairing } from "./customer-receipt-pairing.mjs";
 import { handleCustomerReceiptHistory } from "./customer-receipt-history.mjs";
 
 const REQUIRED_TABLES = [
@@ -715,6 +716,7 @@ async function handle(request, env) {
   const verified = await verifyIdentity(request, env);
   if (verified.response) return verified.response;
   const identity = verified.identity;
+  if (url.pathname === '/v1/client/receipt-pairing') return handleCustomerReceiptPairing(request, env, identity);
   if (url.pathname === '/v1/client/receipts') return handleCustomerReceiptHistory(request, env, identity);
 
   const myProviderOperatorAssignments = await handleMyProviderOperatorAssignments(request, env, identity, requestId);
@@ -843,6 +845,9 @@ async function handle(request, env) {
     return result.ok ? result : { ...result, response: json({ error: result.error, requestId }, result.status, requestId) };
   };
 
+  if (url.pathname === '/v1/receipt-pairings') return handleStaffReceiptPairing(request, env, identity, membership, {
+    companyId, scopedBranchId, privileged, requireArea,
+  });
   const retailWriteResponse = await handleRetailWriteRoutes(request, env, identity, membership, {
     companyId, scopedBranchId, privileged, requireArea, requestId,
   });
