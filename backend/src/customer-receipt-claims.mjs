@@ -6,15 +6,20 @@ const hex = bytes => Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join(''
 async function digest(token) {
   return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('otya-receipt-claim-v1:'+token))))
 }
-export async function issueReceiptClaim(db, { companyId, receiptId, staff }) {
+export async function issueReceiptClaim(db, { companyId, receiptId, staff, intendedCustomer = null }) {
   if (!validId(companyId) || !validId(receiptId) || !validId(staff?.userId) ||
       staff?.canIssueReceiptClaim !== true || !validId(staff?.branchId)) return null
+  // An intended recipient is optional only for a guest handoff. A bound
+  // recipient must come from independently confirmed checkout context.
+  if (intendedCustomer !== null && (!validId(intendedCustomer.userId) ||
+      intendedCustomer.emailVerified !== true || intendedCustomer.phoneVerified !== true ||
+      intendedCustomer.checkoutVerified !== true)) return null
   const token = hex(crypto.getRandomValues(new Uint8Array(32)))
   const tokenDigest = await digest(token)
   const claimId = crypto.randomUUID()
   const result = await db.prepare(
-    "INSERT INTO customer_receipt_claims(id,company_id,receipt_id,token_digest,created_by,expires_at) SELECT ?1,r.company_id,r.id,?2,?3,datetime('now','+15 minutes') FROM issued_receipts r JOIN customer_claim_eligible_receipts e ON e.company_id=r.company_id AND e.id=r.id WHERE r.company_id=?4 AND r.id=?5 AND r.branch_id=?6 ON CONFLICT DO NOTHING RETURNING id"
-  ).bind(claimId,tokenDigest,staff.userId,companyId,receiptId,staff.branchId).first()
+    "INSERT INTO customer_receipt_claims(id,company_id,receipt_id,token_digest,created_by,expires_at,intended_identity_subject) SELECT ?1,r.company_id,r.id,?2,?3,datetime('now','+15 minutes'),?7 FROM issued_receipts r JOIN customer_claim_eligible_receipts e ON e.company_id=r.company_id AND e.id=r.id WHERE r.company_id=?4 AND r.id=?5 AND r.branch_id=?6 ON CONFLICT DO NOTHING RETURNING id"
+  ).bind(claimId,tokenDigest,staff.userId,companyId,receiptId,staff.branchId,intendedCustomer?.userId ?? null).first()
   // Token is returned once ONLY to the issuing staff handoff flow; never log it.
   return result?.id === claimId ? { claimId, token } : null
 }
@@ -25,7 +30,7 @@ export async function redeemReceiptClaim(db, { companyId, token, customer }) {
   // The eligibility predicate is rechecked after issuance; one atomic update
   // consumes the proof. A receipt number, name, or phone last four is not proof.
   const row=await db.prepare(
-    "UPDATE customer_receipt_claims SET status='CLAIMED',claimed_identity_subject=?1,claimed_at=CURRENT_TIMESTAMP WHERE company_id=?2 AND token_digest=?3 AND status='PENDING' AND datetime(expires_at)>CURRENT_TIMESTAMP AND EXISTS(SELECT 1 FROM customer_claim_eligible_receipts e WHERE e.company_id=customer_receipt_claims.company_id AND e.id=customer_receipt_claims.receipt_id) RETURNING receipt_id"
+    "UPDATE customer_receipt_claims SET status='CLAIMED',claimed_identity_subject=?1,claimed_at=CURRENT_TIMESTAMP WHERE company_id=?2 AND token_digest=?3 AND status='PENDING' AND (intended_identity_subject IS NULL OR intended_identity_subject=?1) AND datetime(expires_at)>CURRENT_TIMESTAMP AND EXISTS(SELECT 1 FROM customer_claim_eligible_receipts e WHERE e.company_id=customer_receipt_claims.company_id AND e.id=customer_receipt_claims.receipt_id) RETURNING receipt_id"
   ).bind(customer.userId,companyId,tokenDigest).first()
   return row?.receipt_id ? { receiptId: row.receipt_id } : null
 }

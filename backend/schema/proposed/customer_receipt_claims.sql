@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS customer_receipt_claims (
   created_by TEXT NOT NULL CHECK (length(trim(created_by)) BETWEEN 1 AND 128),
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   expires_at TEXT NOT NULL CHECK (datetime(expires_at) IS NOT NULL AND datetime(expires_at)>datetime(created_at)),
+  intended_identity_subject TEXT CHECK (intended_identity_subject IS NULL OR length(trim(intended_identity_subject)) BETWEEN 1 AND 128),
   claimed_identity_subject TEXT,
   claimed_at TEXT,
   cancelled_by TEXT,
@@ -53,9 +54,11 @@ BEFORE UPDATE ON customer_receipt_claims
 BEGIN
   SELECT CASE WHEN OLD.status<>'PENDING' OR NEW.status NOT IN ('CLAIMED','CANCELLED')
     OR NEW.id IS NOT OLD.id OR NEW.company_id IS NOT OLD.company_id OR NEW.receipt_id IS NOT OLD.receipt_id
-    OR NEW.token_digest IS NOT OLD.token_digest OR NEW.created_at IS NOT OLD.created_at
+    OR NEW.token_digest IS NOT OLD.token_digest OR NEW.intended_identity_subject IS NOT OLD.intended_identity_subject OR NEW.created_at IS NOT OLD.created_at
     OR NEW.expires_at IS NOT OLD.expires_at OR NEW.created_by IS NOT OLD.created_by
     THEN RAISE(ABORT,'CLAIM_IMMUTABLE_OR_INVALID_TRANSITION') END;
+  SELECT CASE WHEN NEW.status='CLAIMED' AND OLD.intended_identity_subject IS NOT NULL AND NEW.claimed_identity_subject IS NOT OLD.intended_identity_subject
+    THEN RAISE(ABORT,'CLAIM_RECIPIENT_MISMATCH') END;
   SELECT CASE WHEN NEW.status='CLAIMED' AND (datetime(OLD.expires_at)<CURRENT_TIMESTAMP OR NOT EXISTS(
     SELECT 1 FROM customer_claim_eligible_receipts r WHERE r.company_id=NEW.company_id AND r.id=NEW.receipt_id
   )) THEN RAISE(ABORT,'RECEIPT_NOT_ELIGIBLE_FOR_CLAIM') END;

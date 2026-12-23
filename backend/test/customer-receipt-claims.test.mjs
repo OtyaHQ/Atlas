@@ -79,3 +79,14 @@ test('additive claim proposal fits complete reviewed Atlas schema without rewrit
   assert.deepEqual(sql.prepare('PRAGMA foreign_key_check').all(),[])
  }finally{sql.close()}
 })
+test('registered checkout handoff is bound to verified customer even if token is copied',async()=>{
+ const {sql,db}=fixture()
+ try{
+  assert.equal(await issueReceiptClaim(db,{companyId:'company',receiptId:'retail',staff,intendedCustomer:customer}),null)
+  const claim=await issueReceiptClaim(db,{companyId:'company',receiptId:'retail',staff,intendedCustomer:{...customer,checkoutVerified:true}})
+  assert.ok(claim)
+  assert.equal(await redeemReceiptClaim(db,{companyId:'company',token:claim.token,customer:{...customer,userId:'other'}}),null)
+  assert.throws(()=>sql.exec("UPDATE customer_receipt_claims SET status='CLAIMED',claimed_identity_subject='other',claimed_at=CURRENT_TIMESTAMP"),/CLAIM_RECIPIENT_MISMATCH/)
+  assert.deepEqual(await redeemReceiptClaim(db,{companyId:'company',token:claim.token,customer}),{receiptId:'retail'})
+ }finally{sql.close()}
+})
