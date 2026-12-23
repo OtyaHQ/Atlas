@@ -18,6 +18,7 @@ import {
 import { handleRetailWriteRoutes } from "./retail-operations.mjs";
 import { handleGovernanceRoutes } from "./governance.mjs";
 import { handleHrRoutes } from "./hr.mjs";
+import { handleOperationalRoutes } from "./operations-controls.mjs";
 import { handleFinanceRoutes } from "./finance.mjs";
 import { readJsonObject as readJson } from "./http-input.mjs";
 
@@ -39,10 +40,11 @@ const REQUIRED_TABLES = [
   "provider_transaction_records", "provider_statement_rows", "provider_message_captures",
   "issued_receipts", "receipt_events",
   "governance_documents", "company_legal_profiles", "company_legal_profile_events",
+  "cash_session_control_events","expense_review_events",
   "compliance_obligations", "compliance_obligation_events", "governance_document_events",
 ];
 const REQUIRED_INDEXES = [
-  "idx_reconciliation_company_branch_type_date_without_provider",
+  "idx_reconciliation_company_branch_type_date_without_provider","stock_transfer_one_movement_per_side",
 ];
 const REQUIRED_GUARDS = [
   "companies_single_company_guard", "branches_one_active_primary_per_company", "branch_primary_status_guard",
@@ -51,6 +53,7 @@ const REQUIRED_GUARDS = [
   "trg_journal_entry_update_posted_guard",
   "trg_journal_entry_delete_posted_guard",
   "trg_stock_movement_balance_guard",
+  "cash_session_control_insert_guard","cash_session_control_apply","cash_session_control_no_update","cash_session_control_no_delete","expense_review_insert_guard","expense_review_apply","expense_review_no_update","expense_review_no_delete","expense_reviewed_record_no_update","expense_record_authority_guard","stock_transfer_movement_guard",
   "staff_work_assignment_events_no_update",
   "staff_work_assignment_events_no_delete",
   "provider_transaction_records_guard",
@@ -681,7 +684,7 @@ async function handle(request, env) {
       const missingTables = REQUIRED_TABLES.filter(name => !names.has(name));
       const missingGuards = REQUIRED_GUARDS.filter(name => !names.has(name));
       const missingIndexes = REQUIRED_INDEXES.filter(name => !names.has(name));
-      const requiredMigrations = ["0001_opoint_core", "0002_operational_hardening", "0003_financial_integrity_guards", "0004_staff_work_assignments", "0005_enterprise_automation", "0006_message_capture_and_receipts", "0007_provider_operator_access", "0008_staff_invitations", "0009_cash_session_lifecycle", "0010_provider_float_integrity", "0011_single_company_guard", "0012_branch_operations_metadata", "0013_company_governance_compliance", "0014_journal_branch_scope", "0015_reconciliation_null_provider_scope"];
+      const requiredMigrations = ["0001_opoint_core", "0002_operational_hardening", "0003_financial_integrity_guards", "0004_staff_work_assignments", "0005_enterprise_automation", "0006_message_capture_and_receipts", "0007_provider_operator_access", "0008_staff_invitations", "0009_cash_session_lifecycle", "0010_provider_float_integrity", "0011_single_company_guard", "0012_branch_operations_metadata", "0013_company_governance_compliance", "0014_journal_branch_scope", "0015_reconciliation_null_provider_scope","0016_customer_receipt_owners","0017_operations_control_events"];
       if (env.CLIENT_AUTOMATIC_RECEIPTS_ENABLED === "true" || env.CLIENT_RECEIPT_HISTORY_ENABLED === "true") {
         requiredMigrations.push("0016_customer_receipt_owners");
         if (!names.has("customer_receipt_owners")) missingTables.push("customer_receipt_owners");
@@ -792,6 +795,8 @@ async function handle(request, env) {
     }, 423, requestId);
   }
 
+  const operationResponse = await handleOperationalRoutes(request,env,identity,membership,url,requestId);
+  if(operationResponse)return operationResponse;
   const financeResponse = await handleFinanceRoutes(request, env, identity, membership, url, requestId);
   if (financeResponse) return financeResponse;
 

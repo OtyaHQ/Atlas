@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 
 import ProductCatalog from "./product-catalog";
 import OSupportPanel from "./o-support-panel";
+import { OperationsControlPanel, CashDeskPanel } from "./operations-control-panel";
 import RetailCheckoutPanel from "./receipt-pairing-panel";
 import FinanceControlPanel from "../../dashboard/app/workforce/finance-control-panel";
 import "./browser-views.css";
@@ -123,6 +124,11 @@ export default function OtyaWorkspace() {
   const canCheckout = membership?.status === "ACTIVE" && membership.company_status === "ACTIVE" &&
     (["OWNER", "ADMIN"].includes(role) || (["MANAGER", "CASHIER"].includes(role) && assignments.some(a => a.status === "ACTIVE" &&
       a.work_area === "RETAIL" && ["OPERATOR", "SUPERVISOR", "APPROVER"].includes(a.duty_role))));
+  const cashAreas = ["OWNER","ADMIN"].includes(role) ? ["RETAIL","MOBILE_MONEY"] :
+    Array.from(new Set(assignments.filter(a=>a.status==="ACTIVE"&&["OPERATOR","SUPERVISOR","APPROVER"].includes(a.duty_role)&&
+      (role==="MANAGER"||(role==="CASHIER"&&a.work_area==="RETAIL")||(role==="AGENT"&&a.work_area==="MOBILE_MONEY"))).map(a=>a.work_area)));
+  const canCashDesk = membership?.status==="ACTIVE" && membership.company_status==="ACTIVE" && cashAreas.length>0;
+  const canOperations = membership?.status==="ACTIVE" && ["OWNER","ADMIN","ACCOUNTANT","AUDITOR"].includes(role);
   const canManageStaff = ["OWNER", "ADMIN"].includes(role);
   const canInvite = ["OWNER", "ADMIN"].includes(role);
 
@@ -485,7 +491,9 @@ export default function OtyaWorkspace() {
             <nav className="opoint-workspace-jump" aria-label="Company workspace sections">
               <a href="#workspace-overview">Overview</a>
               {membership.status === "ACTIVE" && <a href="#workspace-o-support">O support</a>}
+              {canCashDesk && <a href="#workspace-cash-desk">Cash desk</a>}
               {canCheckout && <a href="#workspace-retail-checkout">Retail checkout</a>}
+              {canOperations && <a href="#workspace-operations-controls">Operations controls</a>}
 
             {canManageStaff && membership.company_status === "SETUP" && <a href="#workspace-activation">Operational readiness</a>}
               {membership.status === "ACTIVE" && <a href="#workspace-catalog">Product catalogue</a>}
@@ -494,6 +502,7 @@ export default function OtyaWorkspace() {
               {canInvite && <a href="#workspace-invitations">Invitations</a>}
             </nav>
             {membership.status === "ACTIVE" && <OSupportPanel />}
+            {canCashDesk && <CashDeskPanel key={companyId+"-cash"} companyId={companyId} branches={branches} role={role} areas={cashAreas}/>}
             {canCheckout && <RetailCheckoutPanel key={companyId} companyId={companyId} branches={branches} />}
             <section id="workspace-overview" tabIndex={-1} style={grid}>
               <article style={panel}><p style={eyebrow}>COMPANY</p><h2>{membership.company_name || membership.company_slug || "Your company"}</h2><p style={muted}>Role: {role || "Staff"} · {membership.branch_name || "Company-wide / assigned branch scope"}</p><p style={smallMuted}>Company status: {membership.company_status || "UNKNOWN"}</p></article>
@@ -560,6 +569,7 @@ export default function OtyaWorkspace() {
               <p style={muted}>Do not mark a registration as registered unless a corresponding verified document is on file. Select NOT_APPLICABLE only after confirming the classification is genuinely not applicable.</p>
             </section>}
 
+            {canOperations && <OperationsControlPanel key={companyId+"-operations"} companyId={companyId} branches={branches} role={role} active={membership.company_status==="ACTIVE"}/>}
             {membership.status === "ACTIVE" && <div className="opoint-browser-views">
               <div id="workspace-catalog" tabIndex={-1}><ProductCatalog key={companyId} companyId={companyId}/></div>
               {["OWNER", "ADMIN", "ACCOUNTANT", "AUDITOR"].includes(role) && <div id="workspace-finance" tabIndex={-1}><FinanceControlPanel key={companyId} companyId={companyId} endpoint="/api/otyapoint/browser-views"/></div>}
