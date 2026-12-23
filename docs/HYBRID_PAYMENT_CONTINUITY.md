@@ -1,0 +1,15 @@
+# Atlas continuity with AWS mobile-money execution
+
+Opoint (Atlas) remains on Cloudflare, private behind OEnd with D1 binding DB in wrangler.toml. OID remains the identity authority. OEnd owns external provider routing; AWS owns only approved MTN/Airtel connector execution and its separate PostgreSQL/outbox/Redis state. The connector gets no Atlas D1 credentials and cannot authorize or post business ledger movements. Existing biller, receipt, provider evidence and mobile-money agency/retail separation remain unchanged. No new network route, provider secret, payment flag or accounting schema is added here.
+
+## Failure handling
+- Payment execution and provider execution defaults stay false until reviewed activation. An AWS outage means mobile-money execution unavailable, not a failed or successful transaction. Atlas continues unrelated authorized business work; do not claim a failed payment solely from a timeout or silently change provider.
+- Use durable original reference, tenant/branch/provider account scope, direction, amount, UGX and approved merchant identity. A retry after an uncertain submission is a status inquiry, not another transfer. Provider callback is evidence, not authorization to post.
+- Reconcile unknown/submitted/pending operations against authenticated provider status and the OEnd intent before an idempotent ledger post. Check both provider and Atlas references and economic purpose. No automatic posting of restored outbox entries.
+- During AWS replacement pause new financial execution, independently verify old executor fenced and one writer only. Reconcile connector records and D1 before authorizing one provider/operation at a time. A Cloudflare outage means AWS cannot authorize new payments; preserve evidence for later reconciliation.
+
+## Backup and restoration
+- Existing Atlas backup-d1 workflow/export script and verify_backup_restore.py are the canonical Atlas backup/rehearsal surfaces. OEnd #554 proposes canonical eight-target archives; #555 proposes independent AWS S3 copy and read-back. Atlas #248 proposes isolated SQLite rehearsal. These proposals require review/merge, actual credentials and synthetic restore tests; none prove production recovery.
+- Protect exact-version export receipts in independently controlled recovery storage; verify SQL bytes/digest, restore into isolated database, verify core tables, schema, ledger balances, unique references, tenant isolation and recent provider evidence. An isolated SQLite check is not a D1 application restore.
+- Reconcile provider activity since backup timestamp before enabling financial writes. Preserve current production D1 until approved restore/cutover. Keep separate connector DB dump/decryption keys and independent release artifacts. Record measured RPO/RTO, discrepancies, operator and approval.
+- See OEnd docs/architecture/HYBRID_PAYMENT_RECOVERY.md for EC2 replacement and connector archive source. This document does not trigger a deployment or authorize provider onboarding.
