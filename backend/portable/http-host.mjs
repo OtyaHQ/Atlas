@@ -62,7 +62,7 @@ function createAtlasHost({ database, oidOrigin, fetchImpl, branchManagement }) {
   let lock;
   if(branchManagement){
     const info=statSync(file),root=statSync(dirname(file));
-    if(info.uid!==process.getuid()||(info.mode&0o077)||root.uid!==process.getuid()||(root.mode&0o077)||new URL(oidOrigin).hostname!=="127.0.0.1")throw new Error("Private synthetic writer requires private file, directory and local OID");
+    if(info.nlink!==1||info.uid!==process.getuid()||(info.mode&0o077)||root.uid!==process.getuid()||(root.mode&0o077)||new URL(oidOrigin).hostname!=="127.0.0.1")throw new Error("Private synthetic writer requires private file, directory and local OID");
     lock=file+".writer";mkdirSync(lock,{mode:0o700});
   }
   const OID=branchManagement?Object.freeze({async fetch(req){
@@ -121,6 +121,7 @@ function createAtlasHost({ database, oidOrigin, fetchImpl, branchManagement }) {
   server.once("close", closeDb);
   return Object.freeze({
     async listen(port = 0) {
+      if(closed||closing||server.listening)throw new Error("Atlas host is closed or already listening");
       await new Promise((resolve, reject) => {
         server.once("error", reject);
         server.listen(port, "127.0.0.1", () => { server.off("error", reject); resolve(); });

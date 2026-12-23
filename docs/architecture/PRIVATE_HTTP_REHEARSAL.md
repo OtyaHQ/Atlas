@@ -53,3 +53,5 @@ A crash may leave a stale marker; investigate and fence the old writer before
 removing it. This is not distributed fencing or permission to activate production.
 Sales are readable for explicit synthetic receipt projection; no sale, payment,
 provider, stock or cash writes are exposed by this host.
+
+Cold archives now acquire the same exclusive local writer marker before opening SQLite, and keep it until the archive transaction and database close finish. A cooperating writer cannot start during that interval; an existing marker refuses the archive. Both the writable host and cold archive reject hard-linked database aliases, which would otherwise have distinct marker paths. The marker is removed after ordinary failures as well as success. Stale markers after an unclean crash still require manual investigation and fencing; this does not establish distributed authority.

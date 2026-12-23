@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, mkdirSync, chmodSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { mkdtempSync, rmSync, mkdirSync, chmodSync, readFileSync, writeFileSync, existsSync, linkSync, unlinkSync, rmdirSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import worker from "../src/index.mjs";
 import { openRehearsalDatabase } from "../portable/sqlite-d1.mjs";
-import { createReadOnlyAtlasHost, oidVerificationBinding } from "../portable/http-host.mjs";
+import { createReadOnlyAtlasHost, createBranchManagementAtlasHost, oidVerificationBinding } from "../portable/http-host.mjs";
 import { bootstrapRehearsal } from "../portable/bootstrap.mjs";
 import { runAtlasRecovery } from "../portable/recovery-cli.mjs";
 import { publishAtlasBackup, verifyAtlasCopies, restoreAtlasBackup, createAtlasArchive } from "../portable/cold-archive.mjs";
@@ -237,4 +237,30 @@ test("Atlas operator recovery requires private config and key, verifies copies a
     assert.equal(runAtlasRecovery("restore",config).restoreVerified,true);
     assert.throws(()=>runAtlasRecovery("restore",config),/EEXIST/);
   }finally{rmSync(root,{recursive:true,force:true});}
+});
+
+test("Atlas archive and writer share one exclusive marker and reject hard-link aliases",async()=>{
+  const root=mkdtempSync(join(tmpdir(),"atlas-exclusive-")),file=join(root,"atlas.sqlite"),alias=join(root,"alias.sqlite"),key=randomBytes(32).toString("hex");
+  let db,host;
+  try{
+    db=openRehearsalDatabase(file);bootstrapRehearsal(db.sqlite);db.close();db=null;
+    chmodSync(file,0o600);
+    mkdirSync(file+".writer",{mode:0o700});
+    assert.throws(()=>createAtlasArchive({database:file,key}),/Stop and checkpoint/);
+    assert.throws(()=>createBranchManagementAtlasHost({database:file,oidOrigin:"http://127.0.0.1:12345"}),/EEXIST/);
+    rmdirSync(file+".writer");
+    linkSync(file,alias);
+    assert.throws(()=>createAtlasArchive({database:file,key}),/hard links/);
+    assert.equal(existsSync(file+".writer"),false);
+    assert.throws(()=>createBranchManagementAtlasHost({database:alias,oidOrigin:"http://127.0.0.1:12345"}),/Private synthetic writer/);
+    unlinkSync(alias);
+    assert.ok(createAtlasArchive({database:file,key}).digest);
+    assert.equal(existsSync(file+".writer"),false);
+    host=createBranchManagementAtlasHost({database:file,oidOrigin:"http://127.0.0.1:12345"});
+    await host.listen();
+    assert.throws(()=>createAtlasArchive({database:file,key}),/Stop and checkpoint/);
+    await host.close();
+    await assert.rejects(host.listen(),/closed/);
+    assert.ok(createAtlasArchive({database:file,key}).digest);
+  }finally{await host?.close();db?.close();rmSync(root,{recursive:true,force:true});}
 });

@@ -1,7 +1,7 @@
 // Synthetic cash/retail recovery only. No live DB imports, provider execution,
 // cloud credentials, or automatic promotion. Requires an operator-owned private volume.
 import {createCipheriv,createDecipheriv,createHash,randomBytes,randomUUID} from "node:crypto";
-import {openSync,closeSync,fstatSync,statSync,realpathSync,readFileSync,writeFileSync,fsyncSync,linkSync,unlinkSync,existsSync,constants} from "node:fs";
+import {openSync,closeSync,fstatSync,statSync,realpathSync,readFileSync,writeFileSync,fsyncSync,linkSync,unlinkSync,existsSync,constants,mkdirSync,rmdirSync} from "node:fs";
 import {join,dirname,basename,isAbsolute} from "node:path";
 import {DatabaseSync} from "node:sqlite";
 import {EXPECTED_MIGRATIONS} from "../schema/migration-catalog.mjs";
@@ -29,7 +29,7 @@ function readPrivate(path,limit){
   }finally{closeSync(fd);}
 }
 function noSidecars(file){
-  for(const suffix of ["-wal","-shm","-journal",".writer"])if(existsSync(file+suffix))throw new Error("Stop and checkpoint Atlas before backup");
+  for(const suffix of ["-wal","-shm","-journal"])if(existsSync(file+suffix))throw new Error("Stop and checkpoint Atlas before backup");
 }
 function validate(db){
   if(!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='_atlas_rehearsal_marker'").get()||db.prepare("SELECT version FROM _atlas_rehearsal_marker").get()?.version!==1)throw new Error("Synthetic Atlas marker required");
@@ -50,9 +50,15 @@ function roots(directories){
 function archivePath(root,digest){if(!validDigest(digest))throw new Error("Expected archive digest required");return join(root,digest+".atlas-backup");}
 export function createAtlasArchive({database,key}){
   const k=secret(key),file=canonicalFile(database);
-  noSidecars(file);readPrivate(file,max);
-  const db=new DatabaseSync(file,{enableForeignKeyConstraints:true});
+  // The same exclusive marker used by the writable rehearsal host prevents
+  // either cooperating process from starting while the other is active.
+  const lock=file+".writer";
+  try{mkdirSync(lock,{mode:0o700});}catch(e){if(e.code==="EEXIST")throw new Error("Stop and checkpoint Atlas before backup");throw e;}
+  let db;
   try{
+    noSidecars(file);readPrivate(file,max);
+    if(statSync(file).nlink!==1)throw new Error("Database hard links are not supported");
+    db=new DatabaseSync(file,{enableForeignKeyConstraints:true});
     // Rollback journal mode plus exclusive SQLite transaction prevents another
     // cooperating SQLite writer from changing the file during the read.
     db.exec("PRAGMA busy_timeout=1000; PRAGMA foreign_keys=ON");
@@ -64,7 +70,7 @@ export function createAtlasArchive({database,key}){
       c.setAAD(aad);const archive=Buffer.concat([iv,c.update(data),c.final(),c.getAuthTag()]);
       return {archive,digest:hash(archive)};
     }finally{db.exec("ROLLBACK");}
-  }finally{db.close();}
+  }finally{try{db?.close();}finally{rmdirSync(lock);}}
 }
 export function readAtlasArchive(directory,digest){
   const archive=readPrivate(archivePath(privateRoot(directory),digest),max+28);
