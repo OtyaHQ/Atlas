@@ -257,7 +257,8 @@ test("Atlas archive and writer share one exclusive marker and reject hard-link a
     assert.ok(createAtlasArchive({database:file,key}).digest);
     assert.equal(existsSync(file+".writer"),false);
     host=createBranchManagementAtlasHost({database:file,oidOrigin:"http://127.0.0.1:12345"});
-    await host.listen();
+    const origin=await host.listen();
+    assert.equal((await fetch(origin+"/v1/products",{method:"POST",body:"{}"})).status,405);
     assert.throws(()=>createAtlasArchive({database:file,key}),/Stop and checkpoint/);
     await host.close();
     await assert.rejects(host.listen(),/closed/);

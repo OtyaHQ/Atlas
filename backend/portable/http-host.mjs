@@ -53,9 +53,9 @@ export function oidVerificationBinding(origin, fetchImpl = fetch) {
   });
 }
 
-export function createReadOnlyAtlasHost(options) { return createAtlasHost({...options, branchManagement:false}); }
+export function createReadOnlyAtlasHost(options) { return createAtlasHost({...options, branchManagement:false,catalogManagement:false}); }
 export function createBranchManagementAtlasHost(options) { return createAtlasHost({...options, branchManagement:true}); }
-function createAtlasHost({ database, oidOrigin, fetchImpl, branchManagement }) {
+function createAtlasHost({ database, oidOrigin, fetchImpl, branchManagement, catalogManagement=false }) {
   const file = realpathSync(database);
   if (!statSync(file).isFile()) throw new Error("An existing SQLite rehearsal file is required");
   const identity = oidVerificationBinding(oidOrigin, fetchImpl);
@@ -84,14 +84,14 @@ function createAtlasHost({ database, oidOrigin, fetchImpl, branchManagement }) {
     try {
       const host = "127.0.0.1:" + server.address().port;
       if (req.socket.remoteAddress !== "127.0.0.1" || req.headers.host !== host) response = failure(403, "loopback_only");
-      else if (req.method !== "GET" && !(branchManagement && req.method==="POST" && req.url==="/v1/branches")) response = failure(405, "read_only");
+      else if (req.method !== "GET" && !(branchManagement && req.method==="POST" && (req.url==="/v1/branches"||(catalogManagement===true&&req.url==="/v1/products")))) response = failure(405, "read_only");
       else if (req.headers["transfer-encoding"] || (req.method==="GET" && req.headers["content-length"] && req.headers["content-length"] !== "0") || Number(req.headers["content-length"]||0)>8192) response = failure(400, "body_not_allowed");
       else if (!req.url?.startsWith("/") || req.url.startsWith("//") || req.url.length > 2048 || /[\\#]/.test(req.url)) response = failure(400, "invalid_request");
       else {
         const target = new URL(req.url, "http://" + host);
         if (!allowed.has(target.pathname) || req.url.split("?")[0] !== target.pathname) response = failure(404, "not_found");
         else if (target.pathname === "/v1/capabilities") response = Response.json({
-          product: "Atlas", rehearsal: true, readOnly: !branchManagement, branchManagementEnabled:branchManagement, paymentsEnabled: false, providerExecutionEnabled: false,
+          product: "Atlas", rehearsal: true, readOnly: !branchManagement, branchManagementEnabled:branchManagement, ...(catalogManagement===true&&branchManagement?{catalogManagementEnabled:true}:{}), paymentsEnabled: false, providerExecutionEnabled: false,
           salesPostingEnabled: false, journalPostingEnabled: false, cashMovementEnabled: false, openingStockEnabled: false,
           phoneVerificationEnabled: false, aiAssistantEnabled: false, agencyOperationsEnabled: false,
           billPaymentsEnabled: false, airtimeAndDataEnabled: false, efrisSubmissionEnabled: false,
@@ -139,13 +139,13 @@ function createAtlasHost({ database, oidOrigin, fetchImpl, branchManagement }) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [ack, database, oidOrigin, portString = "8788"] = process.argv.slice(2);
-  if (!["--synthetic-rehearsal","--synthetic-branch-management"].includes(ack) || !database || !oidOrigin || !/^\d+$/.test(portString) || Number(portString) < 1 || Number(portString) > 65535) {
+  if (!["--synthetic-rehearsal","--synthetic-branch-management","--synthetic-catalog-management"].includes(ack) || !database || !oidOrigin || !/^\d+$/.test(portString) || Number(portString) < 1 || Number(portString) > 65535) {
     console.error("Usage: node backend/portable/http-host.mjs --synthetic-rehearsal <existing-synthetic.sqlite> <oid-origin> [port]");
     process.exitCode = 1;
   } else {
     let host;
     try {
-      host = (ack==="--synthetic-branch-management"?createBranchManagementAtlasHost:createReadOnlyAtlasHost)({ database, oidOrigin });
+      host = (ack==="--synthetic-rehearsal"?createReadOnlyAtlasHost:createBranchManagementAtlasHost)({ database, oidOrigin,catalogManagement:ack==="--synthetic-catalog-management" });
       const origin=await host.listen(Number(portString));
       for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => host.close().catch(() => { process.exitCode = 1; }));
       console.log("Atlas synthetic rehearsal: " + origin);
