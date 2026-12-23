@@ -1,10 +1,10 @@
-# Atlas (existing OPoint runtime)
+# Atlas
 
 **Business operations, retail and financial services — by Otya.**
 
-Atlas is the private business workspace in the Otya ecosystem. It uses the existing OPoint runtime. It brings retail operations, inventory, cash management, mobile-money agency workflows, bill payments, staff operations and financial reporting into one secure application.
+Atlas is the private business workspace in the Otya ecosystem. It brings retail operations, inventory, cash management, mobile-money agency workflows, bill payments, staff operations and financial reporting into one secure application.
 
-Atlas is a private workspace within the single Otya brand. Otya Holdings Limited is the intended parent entity; do not present it as incorporated until registration is complete. OPoint remains the existing runtime identity.
+Atlas is a private workspace within the single Otya brand. Otya Holdings Limited is the intended parent entity; do not present it as incorporated until registration is complete. Existing technical identifiers remain in place for compatibility.
 
 ## Brand identity
 
@@ -12,9 +12,9 @@ See [Otya brand usage](docs/BRANDING.md) for the approved shared master artwork,
 
 ## Company-only deployment
 
-Opoint and OWeb are private software for Otya's own operations. They use OID identity, the OEnd gateway, the private Opoint API and the existing Cloudflare resources. There is no customer-hosted distribution, multi-company signup or standalone customer installation in scope. Otya is the customer-facing experience; Omy Play is entering controlled retirement. See the [canonical Otya architecture index](https://github.com/OtyaHQ/OEnd/blob/main/docs/architecture/README.md).
+Atlas and its browser implementation are private software for Otya's own operations. They use OID identity, the OEnd gateway, the private Atlas API and the existing Cloudflare resources. There is no customer-hosted distribution, multi-company signup or standalone customer installation in scope. Otya is the customer-facing experience; the retired media application remains supported through the legacy recovery channel. See the [canonical Otya architecture index](https://github.com/OtyaHQ/OEnd/blob/main/docs/architecture/README.md).
 
-Opoint owns company membership, branch permissions, retail, inventory and financial records. OWeb is the authenticated browser channel for Opoint and never accesses the company database directly. Authorized staff join by invitation; only the separately authorized founder can perform one-time provisioning of an empty installation. Keep existing product data and runtime boundaries intact.
+Atlas owns company membership, branch permissions, retail, inventory and financial records. OWeb is the authenticated browser channel for Atlas and never accesses the company database directly. Authorized staff join by invitation; only the separately authorized founder can perform one-time provisioning of an empty installation. Keep existing product data and runtime boundaries intact.
 
 ## Product principles
 
@@ -23,7 +23,7 @@ Opoint owns company membership, branch permissions, retail, inventory and financ
 - Every financial action is authenticated, authorised, idempotent and auditable.
 - Provider timeouts remain unresolved until a trusted status check or callback resolves them.
 - Shop cash, customer collections and provider float are separate records.
-- Business data is company-scoped and never shared with Omy Play.
+- Business data is company-scoped and never shared with retired media systems.
 - The Android and browser clients remain useful on unstable networks, but offline drafts are not treated as settled financial transactions.
 - Configuration is managed by secure backend controls; native capabilities and security fixes still require an app update.
 
@@ -47,39 +47,39 @@ Provider integrations are independent and must not be conflated: Quickteller Bus
 ## Application entry points
 
 - Corporate website: https://otya.site
-- Opoint company workspace: https://opoint.otya.site
+- Atlas company workspace: https://opoint.otya.site
 - API gateway: https://api.otya.site/v1/opoint
 
-OPoint is a company workspace. A person may have an Otya ID without having access to a company. OID authenticates the person; OPoint separately checks active company membership, branch access, role and financial permissions. Staff use OID-backed authentication and OPoint membership checks; a Cloudflare account is not an authorization requirement.
+Atlas is a company workspace. A person may have an Otya ID without having access to a company. OID authenticates the person; Atlas separately checks active company membership, branch access, role and financial permissions. Staff use OID-backed authentication and Atlas membership checks; a Cloudflare account is not an authorization requirement.
 
-Omy Play remains a separate legacy product during retirement and uses the same OID person account. Media-player display, artist and creator names are profile data, not a second login. Public Omy registration does not grant OPoint company membership.
+Legacy media accounts retain existing identity and recovery rights but do not grant Atlas company membership.
 
-## Technology ownership
+## Current production technology ownership
 
 | Capability | Primary owner |
 |---|---|
 | API and business rules | Cloudflare Workers |
-| Financial and business records | Opoint Cloudflare D1 |
-| Private documents and receipts | Opoint Cloudflare R2 |
+| Financial and business records | Atlas Cloudflare D1 |
+| Private documents and receipts | Atlas Cloudflare R2 |
 | Background event delivery | Cloudflare Queues |
 | Authenticated live sessions | Cloudflare Durable Objects / WebSockets |
-| Push delivery and mobile integrity | Opoint's dedicated Firebase project |
-| Transactional email | Resend through Otya ID / approved Opoint services |
+| Push delivery and mobile integrity | Atlas's dedicated Firebase project |
+| Transactional email | Resend through Otya ID / approved Atlas services |
 | Source control and release gates | OtyaHQ GitHub organization |
 
-Firebase is a supporting mobile platform, not the financial ledger. Firestore and Firebase Storage are not required for the initial Opoint financial backend.
+Firebase is a supporting mobile platform, not the financial ledger. Firestore and Firebase Storage are not required for the initial Atlas financial backend.
 
 ## Identity and security
 
-Otya ID provides shared account identity, verified-email sign-in and authenticator-based two-step verification. Opoint owns company membership, branch scope, role permissions and financial authorisation. Telegram is an outbound Otya communications channel for operational notifications, announcements and events only; it is not used for account linking, identity, sign-in or OTP delivery. Never send, collect or log mobile-money PINs or transaction OTPs through Telegram.
+Otya ID provides shared account identity, verified-email sign-in and authenticator-based two-step verification. Atlas owns company membership, branch scope, role permissions and financial authorisation. Telegram is an outbound Otya communications channel for operational notifications, announcements and events only; it is not used for account linking, identity, sign-in or OTP delivery. Never send, collect or log mobile-money PINs or transaction OTPs through Telegram.
 
-Never commit API tokens, service-account keys, provider credentials, signing keys, PINs or production data. Keep secrets in Cloudflare Secrets Store. Do not expose raw provider payloads or sensitive customer references in logs.
+Never commit API tokens, service-account keys, provider credentials, signing keys, PINs or production data. Keep secrets in the approved runtime secret store; never embed them in application code. Do not expose raw provider payloads or sensitive customer references in logs.
 
 ## Communications identity
 
-**Otya** is the shared sender identity for Opoint transactional emails and approved ecosystem notices. Staff invitations and membership lifecycle notices are delivered through OID/Resend; Opoint never receives or embeds the Resend API key.
+**Otya** is the shared sender identity for Atlas transactional emails and approved ecosystem notices. Staff invitations and membership lifecycle notices are delivered through OID/Resend; Atlas never receives or embeds the Resend API key.
 
-Phone SMS verification is **Opoint-only**. An authenticated person must have an active Opoint company membership before the Opoint API forwards a phone-verification request to OID through the private service binding. The flow uses the `A1234` verification code and EgoSMS as transport only. It does not enable phone login, phone password recovery or marketing SMS. Omy Play does not use this SMS capability.
+Phone SMS verification is **Atlas-only**. An authenticated person must have an active Atlas company membership before the Atlas API forwards a phone-verification request to OID through the private service binding. The flow uses the `A1234` verification code and EgoSMS as transport only. It does not enable phone login, phone password recovery or marketing SMS. Legacy applications do not use this SMS capability.
 
 Public product routes are `/v1/opoint/account/phone/request` and `/v1/opoint/account/phone/verify`; the OID phone routes are private service-binding routes only. The rollout remains disabled until dedicated service-secret bindings, the OID migration, provider sender approval and controlled staging acceptance are complete.
 
@@ -93,7 +93,7 @@ See the [Otya Standard](https://github.com/OtyaHQ/OEnd/blob/main/docs/architectu
 - Require an idempotency key for every money-moving request and provider event.
 - Verify webhook signatures before processing and de-duplicate by provider event ID.
 - A timeout is not a failure. Keep the state pending/unknown and query the provider before retrying.
-- A notification is never proof of payment completion. The app fetches the authoritative state from Opoint.
+- A notification is never proof of payment completion. The app fetches the authoritative state from Atlas.
 - Apply company and branch scope on the server on every tenant-owned query.
 - Keep sandbox and production credentials, URLs, queues and provider configurations separate.
 
@@ -119,4 +119,8 @@ See [Architecture](docs/ARCHITECTURE.md), [Firebase setup](docs/FIREBASE_SETUP.m
 
 ## Offline operation
 
-OPoint is for Otya's own company only. Android and OWeb use the existing OPoint API, OID and company membership boundary. On unreliable networks, encrypted, expiring retail drafts may be queued for authorised server reconciliation; a draft is not a finished sale, journal entry, payment, or provider-confirmed operation. Never execute provider transactions offline. Customer-hosted distributions, alternative local identity systems and public company signup are outside the current scope.
+Atlas is for Otya's own company only. Android and OWeb use the existing Atlas API, OID and company membership boundary. On unreliable networks, encrypted, expiring retail drafts may be queued for authorised server reconciliation; a draft is not a finished sale, journal entry, payment, or provider-confirmed operation. Never execute provider transactions offline. Company-owned server recovery rehearsals are in scope; customer-hosted distribution, bypassing authoritative OID, and public company signup remain outside scope.
+
+## Company-owned server rehearsal
+
+See [private Atlas HTTP recovery rehearsal](docs/architecture/PRIVATE_HTTP_REHEARSAL.md) for local read-only access to synthetic SQLite data without Cloudflare runtime. Production remains unchanged until recovery and release gates pass.

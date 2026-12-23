@@ -1,0 +1,129 @@
+// Private synthetic recovery rehearsal only. No Cloudflare runtime, public
+// listener, write routes, jobs, or provider execution are enabled.
+import { createServer } from "node:http";
+import { realpathSync, statSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { openRehearsalDatabase } from "./sqlite-d1.mjs";
+import worker from "../src/index.mjs";
+
+const allowed = new Set(["/health", "/v1/capabilities", "/v1/me", "/v1/branches", "/v1/products", "/v1/overview", "/v1/ledger/entries"]);
+const headersToForward = ["authorization", "x-company-id", "x-branch-id"];
+const maxIdentityBytes = 16384;
+const failure = (status, error) => Response.json({ error }, { status });
+
+export function oidVerificationBinding(origin, fetchImpl = fetch) {
+  const url = new URL(origin);
+  if (url.username || url.password || url.pathname !== "/" || url.search || url.hash ||
+      !(url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "127.0.0.1"))) {
+    throw new Error("OID must be an explicit HTTPS origin or IPv4 loopback HTTP origin");
+  }
+  const endpoint = new URL("/auth/verify", url);
+  return Object.freeze({
+    async fetch(req) {
+      if (req.method !== "GET" || req.url !== "https://oid/auth/verify") return failure(503, "identity_service_unavailable");
+      try {
+        const result = await fetchImpl(endpoint, {
+          method: "GET", redirect: "error", signal: AbortSignal.timeout(5000),
+          headers: { authorization: req.headers.get("authorization") || "", accept: "application/json" },
+        });
+        if (!result.ok) {
+          await result.body?.cancel();
+          return failure([401, 403].includes(result.status) ? 401 : 503, "identity_verification_failed");
+        }
+        if (!result.body || !/^application\/json(?:\s*;|$)/i.test(result.headers.get("content-type") || "")) {
+          await result.body?.cancel();
+          return failure(503, "identity_service_unavailable");
+        }
+        const reader = result.body.getReader();
+        let size = 0;
+        const chunks = [];
+        try {
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            size += value.byteLength;
+            if (size > maxIdentityBytes) { await reader.cancel(); return failure(503, "identity_service_unavailable"); }
+            chunks.push(Buffer.from(value));
+          }
+          return Response.json(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+        } finally { reader.releaseLock(); }
+      } catch { return failure(503, "identity_service_unavailable"); }
+    },
+  });
+}
+
+export function createReadOnlyAtlasHost({ database, oidOrigin, fetchImpl }) {
+  const file = realpathSync(database);
+  if (!statSync(file).isFile()) throw new Error("An existing SQLite rehearsal file is required");
+  const OID = oidVerificationBinding(oidOrigin, fetchImpl);
+  const db = openRehearsalDatabase(file, { readOnly: true });
+  const env = Object.freeze({ DB: db.DB, OID, PAYMENT_EXECUTION_ENABLED: "false", PROVIDER_EXECUTION_ENABLED: "false",
+    PHONE_VERIFICATION_ENABLED: "false", ACCOUNT_EVENT_EMAIL_ENABLED: "false" });
+  const server = createServer({ maxHeaderSize: 16384, requestTimeout: 10000, headersTimeout: 5000 }, async (req, res) => {
+    let response;
+    try {
+      const host = "127.0.0.1:" + server.address().port;
+      if (req.socket.remoteAddress !== "127.0.0.1" || req.headers.host !== host) response = failure(403, "loopback_only");
+      else if (req.method !== "GET") response = failure(405, "read_only");
+      else if (req.headers["transfer-encoding"] || (req.headers["content-length"] && req.headers["content-length"] !== "0")) response = failure(400, "body_not_allowed");
+      else if (!req.url?.startsWith("/") || req.url.startsWith("//") || req.url.length > 2048 || /[\\#]/.test(req.url)) response = failure(400, "invalid_request");
+      else {
+        const target = new URL(req.url, "http://" + host);
+        if (!allowed.has(target.pathname) || req.url.split("?")[0] !== target.pathname) response = failure(404, "not_found");
+        else if (target.pathname === "/v1/capabilities") response = Response.json({
+          product: "Atlas", rehearsal: true, readOnly: true, paymentsEnabled: false, providerExecutionEnabled: false,
+          salesPostingEnabled: false, journalPostingEnabled: false, cashMovementEnabled: false, openingStockEnabled: false,
+          phoneVerificationEnabled: false, aiAssistantEnabled: false, agencyOperationsEnabled: false,
+          billPaymentsEnabled: false, airtimeAndDataEnabled: false, efrisSubmissionEnabled: false,
+        });
+        else {
+          const headers = new Headers();
+          for (const name of headersToForward) {
+            const values = req.headersDistinct[name];
+            if (values?.length > 1) throw new Error("duplicate header");
+            if (values?.length === 1) headers.set(name, values[0]);
+          }
+          response = await worker.fetch(new Request(target, { headers }), env);
+        }
+      }
+    } catch { response = failure(400, "invalid_request"); }
+    res.writeHead(response.status, { "content-type": "application/json; charset=utf-8", "cache-control": "private, no-store",
+      "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; frame-ancestors 'none'", "referrer-policy": "no-referrer" });
+    res.end(await response.text());
+  });
+  server.maxRequestsPerSocket = 100;
+  server.maxConnections = 32;
+  server.once("close", () => db.close());
+  return Object.freeze({
+    async listen(port = 0) {
+      await new Promise((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(port, "127.0.0.1", () => { server.off("error", reject); resolve(); });
+      });
+      return "http://127.0.0.1:" + server.address().port;
+    },
+    async close() {
+      if (!server.listening) { db.close(); return; }
+      await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    },
+  });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [ack, database, oidOrigin, portString = "8788"] = process.argv.slice(2);
+  if (ack !== "--synthetic-rehearsal" || !database || !oidOrigin || !/^\d+$/.test(portString) || Number(portString) < 1 || Number(portString) > 65535) {
+    console.error("Usage: node backend/portable/http-host.mjs --synthetic-rehearsal <existing-synthetic.sqlite> <oid-origin> [port]");
+    process.exitCode = 1;
+  } else {
+    let host;
+    try {
+      host = createReadOnlyAtlasHost({ database, oidOrigin });
+      console.log("Atlas read-only rehearsal: " + await host.listen(Number(portString)));
+      for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => host.close().catch(() => { process.exitCode = 1; }));
+    } catch {
+      await host?.close().catch(() => {});
+      console.error("Unable to start Atlas rehearsal; check file, identity origin and port.");
+      process.exitCode = 1;
+    }
+  }
+}
