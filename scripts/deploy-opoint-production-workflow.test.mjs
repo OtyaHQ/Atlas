@@ -16,7 +16,7 @@ test("production deployment requires manual explicit DEPLOY selection on main", 
 test("production deployment verifies private R2 backup before SQL migrations and Worker deploy", () => {
   const backup = workflow.indexOf("Export a consistent production D1 snapshot");
   const upload = workflow.indexOf("Upload the snapshot to private R2 and verify its checksum");
-  const migrate = workflow.indexOf("Apply only checksum-verified Opoint production migrations 0012 through 0015");
+  const migrate = workflow.indexOf("Apply only checksum-verified Opoint production migrations 0012 through 0016");
   const deploy = workflow.indexOf("Deploy the private production Worker after backup and schema verification");
   assert.ok(backup >= 0 && upload > backup && migrate > upload && deploy > migrate);
   assert.ok(workflow.includes("OTYAPOINT_BACKUP_CLOUDFLARE_API_TOKEN"));
@@ -38,6 +38,9 @@ test("production workflow never replays Wrangler migration history", () => {
   assert.ok(runner.includes("provider-less reconciliation sessions exist"));
   assert.ok(runner.includes("verifyReconciliationNullProviderMigration"));
   assert.ok(runner.includes("idx_reconciliation_company_branch_type_date_without_provider"));
+  assert.ok(runner.includes("verifyMigrationSourceChecksum(\"0016_customer_receipt_owners\")"));
+  assert.ok(runner.includes("Partial receipt ownership schema without ledger evidence"));
+  assert.ok(runner.includes("Receipt owner schema guards are incomplete"));
 });
 
 test("production deployment keeps payment, provider and AI execution disabled in Worker config", () => {
@@ -45,6 +48,8 @@ test("production deployment keeps payment, provider and AI execution disabled in
   assert.ok(config.includes('PAYMENT_EXECUTION_ENABLED = "false"'));
   assert.ok(config.includes('PROVIDER_EXECUTION_ENABLED = "false"'));
   assert.ok(config.includes('AI_ENABLED = "false"'));
+  assert.ok(config.includes('CLIENT_AUTOMATIC_RECEIPTS_ENABLED = "false"'));
+  assert.ok(config.includes('CLIENT_RECEIPT_HISTORY_ENABLED = "false"'));
 });
 
 

@@ -228,3 +228,20 @@ test("ownership write failure rolls back money and receipt together",async()=>{
    for(const table of ["sales","issued_receipts","journal_entries","idempotency_records","customer_receipt_owners"])assert.equal(count(sql,table),0,table);
  }finally{sql.close()}
 });
+
+test("cashier price confirmation cannot override server price or silently record a changed total",async()=>{
+ const {sql,DB}=isolatedDatabase();
+ try{
+  const stale=await handleRetailWriteRoutes(saleRequest(2,{expectedTotalAmount:1900}),{DB},identity,membership,context);
+  assert.equal(stale.status,409);
+  assert.equal((await stale.json()).error,"sale_price_changed");
+  assert.equal(count(sql,"sales"),0);
+  assert.equal(count(sql,"issued_receipts"),0);
+  const accepted=await handleRetailWriteRoutes(saleRequest(2,{expectedTotalAmount:2000}),{DB},identity,membership,context);
+  assert.equal(accepted.status,201);
+  assert.equal((await accepted.json()).data.totalAmount,2000);
+  const conflict=await handleRetailWriteRoutes(saleRequest(2,{expectedTotalAmount:1900}),{DB},identity,membership,context);
+  assert.equal(conflict.status,409);
+  assert.equal(count(sql,"sales"),1);
+ }finally{sql.close()}
+});

@@ -52,7 +52,7 @@ export default function RetailCheckoutPanel({companyId,branches}:{companyId:stri
     active.current=true;setBusy(true);setMessage("");setReceipt(null);
     // Same payload and key for all retries. After uncertain response never create a new sale here.
     const attempt=pending??{key:crypto.randomUUID(),query:options(companyId,validBranch),
-      body:JSON.stringify({paymentMethod:"CASH",cashSessionId:session,items:lines.map(({productId,quantity})=>({productId,quantity})),...(requested?{customerPhone:phone.trim(),customerReceiptRequested:true}:{})})};
+      body:JSON.stringify({paymentMethod:"CASH",cashSessionId:session,expectedTotalAmount:total,items:lines.map(({productId,quantity})=>({productId,quantity})),...(requested?{customerPhone:phone.trim(),customerReceiptRequested:true}:{})})};
     setPending(attempt);
     try{
       const response=await fetch("/api/otyapoint/retail/sales?"+attempt.query,{method:"POST",credentials:"same-origin",cache:"no-store",
@@ -63,6 +63,9 @@ export default function RetailCheckoutPanel({companyId,branches}:{companyId:stri
         setReceipt({receiptNumber:data.receiptNumber,totalAmount:data.totalAmount});
         setMessage("Sale completed. If the provided number matches an eligible account, the receipt appears automatically.");
         setPending(null);setCart({});setCash(false);setPhone("");setRequested(false);
+      }else if(!pending && response.status===409 && (await response.json().catch(()=>null))?.error==="sale_price_changed"){
+        setMessage("The catalogue price changed before the sale. No sale was recorded. Reload the catalogue and reconfirm the cash amount.");
+        setPending(null);setCash(false);setCart({});setSession("");setBranch("");setProducts([]);setSessions([]);
       }else if(!pending && [400,401,403,404,422].includes(response.status)){
         // Definitive rejection before any commit; never unlock an uncertain earlier attempt.
         setMessage("Sale not accepted. Check the cash session, product quantities, phone and permissions.");setPending(null);
@@ -83,7 +86,7 @@ export default function RetailCheckoutPanel({companyId,branches}:{companyId:stri
         <div style={{display:"grid",gap:8,maxHeight:300,overflowY:"auto"}}>
           {products.map(p=><label key={p.id} style={{display:"grid",gridTemplateColumns:"1fr auto 76px",gap:8,alignItems:"center"}}><span>{p.name}<small style={{display:"block"}}>{p.sku}</small></span><span>{money(p.selling_amount)}</span><input aria-label={"Quantity for "+p.name} type="number" min={0} max={10000} step={1} value={cart[p.id]||0} onChange={e=>{const n=Number(e.target.value);if(Number.isSafeInteger(n)&&n>=0&&n<=10000)setCart(old=>({...old,[p.id]:n}));}} style={control}/></label>)}
         </div>
-        <strong>Estimated total: {money(total)}</strong>
+        <strong>Cash amount to confirm: {money(total)}</strong>
         <label><input type="checkbox" checked={requested} onChange={e=>{setRequested(e.target.checked);if(!e.target.checked)setPhone("");}}/> Customer requests automatic digital receipt</label>
         {requested&&<label>Customer verified phone number<input required type="tel" autoComplete="off" spellCheck={false} maxLength={32} style={control} value={phone} onChange={e=>setPhone(e.target.value)}/></label>}
         <label><input type="checkbox" checked={cash} onChange={e=>setCash(e.target.checked)}/> Cash received for this purchase</label>

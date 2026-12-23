@@ -101,7 +101,10 @@ export function validateRetailSaleRequest(body) {
   const customerPhone = hasPhone ? normalizeReceiptPhone(body.customerPhone) : null;
   if (hasPhone && (!customerPhone || body.customerReceiptRequested !== true))
     return { error: "verified_customer_receipt_request_required", status: 400 };
-  return { value: { cashSessionId, items, customerId, ...(customerPhone ? {customerPhone} : {}) } };
+  const expectedTotalAmount=body.expectedTotalAmount;
+  if(expectedTotalAmount!==undefined&&(!Number.isSafeInteger(expectedTotalAmount)||expectedTotalAmount<=0||expectedTotalAmount>MAX_UGX))
+    return {error:"invalid_confirmed_cash_amount",status:400};
+  return { value: { cashSessionId, items, customerId, ...(customerPhone ? {customerPhone} : {}), ...(expectedTotalAmount!==undefined?{expectedTotalAmount}:{}) } };
 }
 
 export function calculateCashDifference(expected, counted) {
@@ -528,7 +531,8 @@ async function createCashSale(request, env, identity, membership, context) {
   };
   const routing = await prepareReceiptRouting(env, normalized.value.customerPhone);
   const fingerprint = await sha256(JSON.stringify({...saleInput,
-    ...(routing.fingerprint ? {receiptRouting: routing.fingerprint} : {})}));
+    ...(routing.fingerprint ? {receiptRouting: routing.fingerprint} : {}),
+    ...(normalized.value.expectedTotalAmount!==undefined?{expectedTotalAmount:normalized.value.expectedTotalAmount}:{})}));
   const replayActor = {userId:identity.userId,branchId:context.scopedBranchId};
   const replay = await replayOrConflict(env.DB, context.companyId, "RETAIL_CASH_SALE", key, fingerprint, context.requestId,replayActor);
   if (replay.response) return replay.response;
@@ -592,6 +596,9 @@ async function createCashSale(request, env, identity, membership, context) {
   if (!amounts.ok || amounts.value.totalAmount <= 0) {
     return json({ error: amounts.error || "sale_total_must_be_positive", requestId: context.requestId }, 400, context.requestId);
   }
+
+  if(normalized.value.expectedTotalAmount!==undefined && normalized.value.expectedTotalAmount!==amounts.value.totalAmount)
+    return json({error:"sale_price_changed",requestId:context.requestId},409,context.requestId);
 
   const chartResult = await env.DB.prepare(
     "SELECT id,account_code FROM ledger_accounts WHERE company_id=?1 AND status='ACTIVE' AND account_code IN ('1200','4000','5000')"
