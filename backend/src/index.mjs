@@ -21,6 +21,8 @@ import { handleHrRoutes } from "./hr.mjs";
 import { handleFinanceRoutes } from "./finance.mjs";
 import { readJsonObject as readJson } from "./http-input.mjs";
 
+import { handleCustomerReceiptHistory } from "./customer-receipt-history.mjs";
+
 const REQUIRED_TABLES = [
   "companies", "branches", "staff_memberships", "company_creation_requests", "idempotency_records",
   "inventory_locations", "ledger_accounts", "cash_accounts", "products", "product_categories",
@@ -713,6 +715,7 @@ async function handle(request, env) {
   const verified = await verifyIdentity(request, env);
   if (verified.response) return verified.response;
   const identity = verified.identity;
+  if (url.pathname === '/v1/client/receipts') return handleCustomerReceiptHistory(request, env, identity);
 
   const myProviderOperatorAssignments = await handleMyProviderOperatorAssignments(request, env, identity, requestId);
   if (myProviderOperatorAssignments) return myProviderOperatorAssignments;

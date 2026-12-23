@@ -32,15 +32,33 @@ CREATE INDEX IF NOT EXISTS idx_customer_receipt_identity
 -- Only issued completed retail receipts, or independently confirmed agency
 -- records, can be offered for customer history. Pending or staff-reported
 -- provider records cannot be represented as completed customer transactions.
-CREATE VIEW IF NOT EXISTS customer_claim_eligible_receipts AS
+CREATE VIEW IF NOT EXISTS customer_otya_receipt_sources AS
 SELECT r.company_id,r.id
 FROM issued_receipts r
-WHERE r.issue_status='ISSUED' AND (
+WHERE (
   (r.source_type='SALE' AND EXISTS(SELECT 1 FROM sales s
     WHERE s.company_id=r.company_id AND s.id=r.source_id AND s.branch_id=r.branch_id
-      AND s.status='COMPLETED'))
+      AND r.receipt_kind='RETAIL_SALE'))
   OR (r.source_type='PROVIDER_TRANSACTION_RECORD' AND r.provider_status_at_issue='SUCCEEDED'
-      AND r.evidence_level_at_issue IN ('STATEMENT_MATCHED','PROVIDER_FEED'))
+      AND r.evidence_level_at_issue IN ('STATEMENT_MATCHED','PROVIDER_FEED')
+      AND r.receipt_kind='AGENCY_SERVICE' AND EXISTS (
+        SELECT 1 FROM provider_transaction_records t
+        JOIN provider_outlet_accounts a ON a.company_id=t.company_id AND a.id=t.provider_outlet_account_id
+        WHERE t.company_id=r.company_id AND t.id=r.source_id AND t.branch_id=r.branch_id
+          AND t.amount=r.total_amount AND t.currency=r.currency
+          AND (a.scope_type='COMPANY' OR (a.scope_type='OUTLET' AND a.branch_id=t.branch_id))
+          AND t.transaction_kind IN ('CASH_IN','CASH_OUT','AIRTIME','DATA','BILL_PAYMENT','MERCHANT_COLLECTION')
+      ))
+);
+CREATE VIEW IF NOT EXISTS customer_claim_eligible_receipts AS
+SELECT r.company_id,r.id FROM issued_receipts r
+JOIN customer_otya_receipt_sources o ON o.company_id=r.company_id AND o.id=r.id
+WHERE r.issue_status='ISSUED' AND (
+  (r.source_type='SALE' AND EXISTS(SELECT 1 FROM sales s WHERE s.company_id=r.company_id AND s.id=r.source_id AND s.status='COMPLETED'))
+  OR (r.source_type='PROVIDER_TRANSACTION_RECORD' AND EXISTS(
+    SELECT 1 FROM provider_transaction_records t WHERE t.company_id=r.company_id AND t.id=r.source_id
+      AND t.provider_status='SUCCEEDED' AND t.evidence_level IN ('STATEMENT_MATCHED','PROVIDER_FEED')
+  ))
 );
 CREATE TRIGGER IF NOT EXISTS customer_receipt_claim_insert_guard
 BEFORE INSERT ON customer_receipt_claims
