@@ -3,9 +3,10 @@
 // Only repository-owned static SQL may be passed here; no user-supplied SQL.
 import { DatabaseSync } from "node:sqlite";
 
-export function openRehearsalDatabase(filename = ":memory:") {
-  const sqlite = new DatabaseSync(filename, { enableForeignKeyConstraints: true });
+export function openRehearsalDatabase(filename = ":memory:", { readOnly = false } = {}) {
+  const sqlite = new DatabaseSync(filename, { enableForeignKeyConstraints: true, readOnly });
   sqlite.exec("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000");
+  if (readOnly) sqlite.exec("PRAGMA query_only = ON");
   const owned = new WeakMap();
 
   function args(sql, values) {

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import worker from "../src/index.mjs";
 import { openRehearsalDatabase } from "../portable/sqlite-d1.mjs";
+import { createReadOnlyAtlasHost, oidVerificationBinding } from "../portable/http-host.mjs";
 import { bootstrapRehearsal } from "../portable/bootstrap.mjs";
 
 test("adapter binds numbered parameters, enforces FK and atomically rolls back invalid batches", async () => {
@@ -121,5 +122,55 @@ test("real backend boots all canonical migrations, enforces authentication, and 
     assert.equal(await db.DB.prepare("SELECT sum(quantity_delta) AS n FROM stock_movements").first("n"), 3);
 
     assert.deepEqual(db.sqlite.prepare("PRAGMA foreign_key_check").all(), []);
+    const readOnly = openRehearsalDatabase(copied, { readOnly: true });
+    try {
+      await assert.rejects(readOnly.DB.prepare("DELETE FROM sales").run(), /readonly/);
+      assert.equal(await readOnly.DB.prepare("SELECT count(*) AS n FROM sales").first("n"), 1);
+    } finally { readOnly.close(); }
+    // Host uses the same real backend and restored synthetic business data.
+    const host = createReadOnlyAtlasHost({
+      database: copied, oidOrigin: "https://identity.local.invalid",
+      fetchImpl: async (url, options) => {
+        assert.equal(url.href, "https://identity.local.invalid/auth/verify");
+        assert.equal(options.redirect, "error");
+        const token = options.headers.authorization;
+        if (token === "Bearer synthetic-outage") return new Response(null, { status: 503 });
+        return OID.fetch(new Request("https://oid/auth/verify", { headers: options.headers }));
+      },
+    });
+    try {
+      const base = await host.listen();
+      const http = (path, token = "synthetic-owner", options = {}) => fetch(base + path, { ...options, headers: { "x-company-id": data.company.id, "x-branch-id": data.branch.id, ...(token ? { authorization: "Bearer " + token } : {}), ...options.headers } });
+      assert.equal((await http("/health", null)).status, 200);
+      const capabilities = await (await http("/v1/capabilities", null)).json();
+      assert.equal(capabilities.product, "Atlas");
+      assert.equal(capabilities.readOnly, true);
+      assert.equal(capabilities.salesPostingEnabled, false);
+      assert.equal((await http("/v1/me", null)).status, 401);
+      assert.equal((await http("/v1/me", "invalid")).status, 401);
+      assert.equal((await http("/v1/me", "synthetic-outage")).status, 503);
+      assert.equal((await http("/v1/products", "synthetic-other")).status, 403);
+      const products = await http("/v1/products");
+      assert.equal(products.status, 200, await products.clone().text());
+      assert.equal((await products.json()).data[0].sku, "TEST-01");
+      const overview = await http("/v1/overview");
+      assert.equal(overview.status, 200);
+      assert.equal((await overview.json()).data.sales.completedAmountUGX, 3000);
+      assert.equal((await http("/v1/sales", "synthetic-owner", { method: "POST" })).status, 405);
+      assert.equal((await http("/v1/customers")).status, 404);
+      assert.equal(await db.DB.prepare("SELECT count(*) AS n FROM sales").first("n"), 1);
+    } finally { await host.close(); }
+
   } finally { db.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("OID adapter rejects unsafe origins and oversized or invalid identity responses", async () => {
+  for (const url of ["http://remote.invalid", "https://user:secret@host.invalid", "https://host.invalid/path", "https://host.invalid/?q=1"]) {
+    assert.throws(() => oidVerificationBinding(url), /explicit HTTPS origin/);
+  }
+  const request = new Request("https://oid/auth/verify", { headers: { authorization: "Bearer synthetic" } });
+  for (const response of [Response.json({ text: "x".repeat(17000) }), new Response("not JSON"), new Response(null, { status: 302 })]) {
+    const adapter = oidVerificationBinding("http://127.0.0.1:9999", async () => response);
+    assert.equal((await adapter.fetch(request)).status, 503);
+  }
 });
