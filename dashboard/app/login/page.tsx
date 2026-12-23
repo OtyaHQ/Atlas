@@ -16,7 +16,7 @@ export default function LoginPage() {
             />
           </div>
           <div>
-            <div className="brand-name">Atlas</div>
+            <div className="brand-name">Atlas Web</div>
             <div className="brand-sub">BY OTYA · WORKFORCE OPERATIONS</div>
           </div>
         </div>

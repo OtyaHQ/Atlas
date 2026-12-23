@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Atlas Workforce",
+  title: "Atlas Web — Workforce Management",
   description: "Secure workforce and branch operations for Otya.",
 };
 

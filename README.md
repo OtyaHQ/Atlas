@@ -2,7 +2,7 @@
 
 **Business operations, retail and financial services — by Otya.**
 
-Atlas is the private business workspace in the Otya ecosystem. It brings retail operations, inventory, cash management, mobile-money agency workflows, bill payments, staff operations and financial reporting into one secure application.
+Atlas is the private business workspace in the Otya ecosystem. It brings retail operations, inventory, cash management, mobile-money agency workflows, bill payments, staff operations and financial reporting into Atlas Web, the secure private staff and management website.
 
 Atlas is a private workspace within the single Otya brand. Otya Holdings Limited is the intended parent entity; do not present it as incorporated until registration is complete. Existing technical identifiers remain in place for compatibility.
 
@@ -12,9 +12,9 @@ See [Otya brand usage](docs/BRANDING.md) for the approved shared master artwork,
 
 ## Company-only deployment
 
-Atlas and its browser implementation are private software for Otya's own operations. They use OID identity, the OEnd gateway, the private Atlas API and the existing Cloudflare resources. There is no customer-hosted distribution, multi-company signup or standalone customer installation in scope. Otya is the customer-facing experience; the retired media application remains supported through the legacy recovery channel. See the [canonical Otya architecture index](https://github.com/OtyaHQ/OEnd/blob/main/docs/architecture/README.md).
+Atlas and its browser implementation are private software for Otya's own operations. They use OID identity, the OEnd gateway, the private Atlas API and the existing Cloudflare resources. There is no customer-hosted distribution, multi-company signup or standalone customer installation in scope. Otya Client is the separate customer application maintained in OEnd; the public Otya website is for information and verified downloads; the retired media application remains supported through the legacy recovery channel. See the [canonical Otya architecture index](https://github.com/OtyaHQ/OEnd/blob/main/docs/architecture/README.md).
 
-Atlas owns company membership, branch permissions, retail, inventory and financial records. OWeb is the authenticated browser channel for Atlas and never accesses the company database directly. Authorized staff join by invitation; only the separately authorized founder can perform one-time provisioning of an empty installation. Keep existing product data and runtime boundaries intact.
+Atlas owns company membership, branch permissions, retail, inventory and financial records. Atlas Web (historical implementation name OWeb) is the authenticated browser channel for Atlas and never accesses the company database directly. Authorized staff join by invitation; only the separately authorized founder can perform one-time provisioning of an empty installation. Keep existing product data and runtime boundaries intact.
 
 ## Product principles
 
@@ -24,7 +24,7 @@ Atlas owns company membership, branch permissions, retail, inventory and financi
 - Provider timeouts remain unresolved until a trusted status check or callback resolves them.
 - Shop cash, customer collections and provider float are separate records.
 - Business data is company-scoped and never shared with retired media systems.
-- The Android and browser clients remain useful on unstable networks, but offline drafts are not treated as settled financial transactions.
+- The browser workspace should remain useful on unstable networks, but offline drafts are not treated as settled financial transactions.
 - Configuration is managed by secure backend controls; native capabilities and security fixes still require an app update.
 
 ## Product scope

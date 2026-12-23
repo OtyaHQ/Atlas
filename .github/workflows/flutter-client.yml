@@ -1,4 +1,4 @@
-name: Atlas Android client CI
+name: Historical Atlas staff Android regression CI
 
 on:
   pull_request:
@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   validate:
-    name: Analyze, test and build Android client
+    name: Analyze, test and build historical staff client (non-release only)
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
