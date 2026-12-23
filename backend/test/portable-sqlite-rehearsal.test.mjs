@@ -1,12 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, copyFileSync } from "node:fs";
+import { mkdtempSync, rmSync, mkdirSync, chmodSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import worker from "../src/index.mjs";
 import { openRehearsalDatabase } from "../portable/sqlite-d1.mjs";
 import { createReadOnlyAtlasHost, oidVerificationBinding } from "../portable/http-host.mjs";
 import { bootstrapRehearsal } from "../portable/bootstrap.mjs";
+import { runAtlasRecovery } from "../portable/recovery-cli.mjs";
+import { publishAtlasBackup, verifyAtlasCopies, restoreAtlasBackup, createAtlasArchive } from "../portable/cold-archive.mjs";
 
 test("adapter binds numbered parameters, enforces FK and atomically rolls back invalid batches", async () => {
   const db = openRehearsalDatabase();
@@ -111,10 +114,29 @@ test("real backend boots all canonical migrations, enforces authentication, and 
     assert.equal((await post("/v1/sales", { ...saleBody, items: [{ productId: product.id, quantity: 4 }] }, "portable-sale-002")).status, 409);
     assert.equal(await db.DB.prepare("SELECT count(*) AS n FROM payment_intents WHERE provider_code <> 'CASH'").first("n"), 0);
     assert.equal(await db.DB.prepare("SELECT count(*) AS n FROM payment_intents WHERE provider_code='CASH' AND amount=3000 AND status='SUCCEEDED'").first("n"), 1);
-    // Close before copying; this is a synthetic cold database copy, not a live backup.
-    db.close();
-    const copied = join(dir, "restored.sqlite");
-    copyFileSync(file, copied);
+    // Capture the real synthetic business database under an exclusive SQLite
+    // transaction, then restore an independently verified encrypted copy.
+    chmodSync(file,0o600);
+    const key=randomBytes(32).toString("hex");
+    const first=join(dir,"copy-a"),second=join(dir,"copy-b");
+    for(const path of [first,second])mkdirSync(path,{mode:0o700});
+    db.sqlite.exec("BEGIN IMMEDIATE");
+    try{assert.throws(()=>createAtlasArchive({database:file,key}),/locked|busy/i);}
+    finally{db.sqlite.exec("ROLLBACK");}
+    db.close();db=null;
+    const receipt=publishAtlasBackup({database:file,key,directories:[first,second]});
+    assert.equal(receipt.copies,2);
+    assert.deepEqual(verifyAtlasCopies({directories:[first,second],digest:receipt.digest}),{digest:receipt.digest,copies:2,verified:true});
+    const broken=join(first,receipt.digest+".atlas-backup");
+    const encrypted=readFileSync(broken);
+    assert.equal(encrypted.includes(Buffer.from("Synthetic Company")),false);
+    const corrupted=Buffer.from(encrypted);corrupted[20]^=1;writeFileSync(broken,corrupted);
+    assert.throws(()=>verifyAtlasCopies({directories:[first,second],digest:receipt.digest}),/digest mismatch/);
+    const copied=join(dir,"restored.sqlite");
+    assert.throws(()=>restoreAtlasBackup({directory:second,database:copied,key:randomBytes(32).toString("hex"),digest:receipt.digest}),/authenticate|bad decrypt/i);
+    assert.equal(existsSync(copied),false);
+    assert.equal(restoreAtlasBackup({directory:second,database:copied,key,digest:receipt.digest}).restoreVerified,true);
+    assert.throws(()=>restoreAtlasBackup({directory:second,database:copied,key,digest:receipt.digest}),/EEXIST/);
     db = openRehearsalDatabase(copied);
     env.DB = db.DB;
     assert.equal((await call("/health")).status, 200);
@@ -122,6 +144,10 @@ test("real backend boots all canonical migrations, enforces authentication, and 
     assert.equal(await db.DB.prepare("SELECT sum(quantity_delta) AS n FROM stock_movements").first("n"), 3);
 
     assert.deepEqual(db.sqlite.prepare("PRAGMA foreign_key_check").all(), []);
+    assert.equal(await db.DB.prepare("SELECT expected_closing_amount AS n FROM cash_sessions WHERE id=?1").bind(session.id).first("n"),3000);
+    const replayAfterRestore=await post("/v1/sales",saleBody,"portable-sale-001");
+    assert.equal((await replayAfterRestore.json()).idempotentReplay,true);
+    assert.equal(await db.DB.prepare("SELECT count(*) AS n FROM sales").first("n"),1);
     const readOnly = openRehearsalDatabase(copied, { readOnly: true });
     try {
       await assert.rejects(readOnly.DB.prepare("DELETE FROM sales").run(), /readonly/);
@@ -161,7 +187,7 @@ test("real backend boots all canonical migrations, enforces authentication, and 
       assert.equal(await db.DB.prepare("SELECT count(*) AS n FROM sales").first("n"), 1);
     } finally { await host.close(); }
 
-  } finally { db.close(); rmSync(dir, { recursive: true, force: true }); }
+  } finally { db?.close(); rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("OID adapter rejects unsafe origins and oversized or invalid identity responses", async () => {
@@ -173,4 +199,42 @@ test("OID adapter rejects unsafe origins and oversized or invalid identity respo
     const adapter = oidVerificationBinding("http://127.0.0.1:9999", async () => response);
     assert.equal((await adapter.fetch(request)).status, 503);
   }
+});
+
+test("Atlas archive refuses a non-rehearsal database, unsafe file modes and migration drift",()=>{
+  const root=mkdtempSync(join(tmpdir(),"atlas-refusal-")),file=join(root,"data.sqlite"),key=randomBytes(32).toString("hex");
+  let db;
+  try{
+    db=openRehearsalDatabase(file);db.sqlite.exec("CREATE TABLE unrelated(id INTEGER)");db.close();db=null;
+    chmodSync(file,0o600);
+    assert.throws(()=>createAtlasArchive({database:file,key}),/marker/i);
+    assert.throws(()=>createReadOnlyAtlasHost({database:file,oidOrigin:"http://127.0.0.1:9999"}),/marker/i);
+    rmSync(file);db=openRehearsalDatabase(file);bootstrapRehearsal(db.sqlite);db.close();db=null;
+    chmodSync(file,0o644);assert.throws(()=>createAtlasArchive({database:file,key}),/Unsafe/);
+    chmodSync(file,0o600);
+    db=openRehearsalDatabase(file);db.sqlite.prepare("UPDATE opoint_schema_migrations SET checksum_sha256=? WHERE version=?").run("0".repeat(64),"0015_reconciliation_null_provider_scope");db.close();db=null;
+    assert.throws(()=>createAtlasArchive({database:file,key}),/migration ledger mismatch/);
+  }finally{db?.close();rmSync(root,{recursive:true,force:true});}
+});
+
+test("Atlas operator recovery requires private config and key, verifies copies and restores without overwrite",()=>{
+  const root=mkdtempSync(join(tmpdir(),"atlas-operator-"));
+  const [file,keyFile,config,one,two,restored]=["data.sqlite","key","config.json","one","two","restored.sqlite"].map(x=>join(root,x));
+  const key=randomBytes(32).toString("hex");
+  for(const d of [one,two])mkdirSync(d,{mode:0o700});
+  writeFileSync(keyFile,key,{mode:0o600});
+  const configure=value=>writeFileSync(config,JSON.stringify(value),{mode:0o600});
+  const db=openRehearsalDatabase(file);
+  try{bootstrapRehearsal(db.sqlite);}finally{db.close();}
+  try{
+    chmodSync(file,0o600);
+    configure({database:file,keyFile,directories:[one,two]});
+    chmodSync(keyFile,0o644);assert.throws(()=>runAtlasRecovery("backup",config),/Unsafe/);chmodSync(keyFile,0o600);
+    const receipt=runAtlasRecovery("backup",config);
+    configure({directories:[one,two],digest:receipt.digest});
+    assert.deepEqual(runAtlasRecovery("verify",config),{digest:receipt.digest,copies:2,verified:true});
+    configure({database:restored,directory:two,keyFile,digest:receipt.digest});
+    assert.equal(runAtlasRecovery("restore",config).restoreVerified,true);
+    assert.throws(()=>runAtlasRecovery("restore",config),/EEXIST/);
+  }finally{rmSync(root,{recursive:true,force:true});}
 });

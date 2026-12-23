@@ -41,6 +41,8 @@ export function bootstrapRehearsal(sqlite) {
     if (integrity.length !== 1 || integrity[0].integrity_check !== "ok" || sqlite.prepare("PRAGMA foreign_key_check").all().length) {
       throw new Error("Rehearsal schema integrity check failed");
     }
+    // Rehearsal-only marker, never added to the production migration catalog.
+    sqlite.exec("CREATE TABLE _atlas_rehearsal_marker(version INTEGER PRIMARY KEY CHECK(version=1)); INSERT INTO _atlas_rehearsal_marker VALUES(1);");
     sqlite.exec("COMMIT");
   } catch (error) {
     try { sqlite.exec("ROLLBACK"); } catch { /* already rolled back */ }

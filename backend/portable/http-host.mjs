@@ -57,6 +57,10 @@ export function createReadOnlyAtlasHost({ database, oidOrigin, fetchImpl }) {
   if (!statSync(file).isFile()) throw new Error("An existing SQLite rehearsal file is required");
   const OID = oidVerificationBinding(oidOrigin, fetchImpl);
   const db = openRehearsalDatabase(file, { readOnly: true });
+  try {
+    if (!db.sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='_atlas_rehearsal_marker'").get()
+      || db.sqlite.prepare("SELECT version FROM _atlas_rehearsal_marker").get()?.version !== 1) throw new Error("Synthetic Atlas rehearsal marker required");
+  } catch (error) { db.close(); throw error; }
   const env = Object.freeze({ DB: db.DB, OID, PAYMENT_EXECUTION_ENABLED: "false", PROVIDER_EXECUTION_ENABLED: "false",
     PHONE_VERIFICATION_ENABLED: "false", ACCOUNT_EVENT_EMAIL_ENABLED: "false" });
   const server = createServer({ maxHeaderSize: 16384, requestTimeout: 10000, headersTimeout: 5000 }, async (req, res) => {
@@ -93,7 +97,9 @@ export function createReadOnlyAtlasHost({ database, oidOrigin, fetchImpl }) {
   });
   server.maxRequestsPerSocket = 100;
   server.maxConnections = 32;
-  server.once("close", () => db.close());
+  let closed=false,closing;
+  const closeDb=()=>{if(!closed){closed=true;db.close();}};
+  server.once("close", closeDb);
   return Object.freeze({
     async listen(port = 0) {
       await new Promise((resolve, reject) => {
@@ -102,9 +108,11 @@ export function createReadOnlyAtlasHost({ database, oidOrigin, fetchImpl }) {
       });
       return "http://127.0.0.1:" + server.address().port;
     },
-    async close() {
-      if (!server.listening) { db.close(); return; }
-      await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    close() {
+      return closing??=(async()=>{
+        if (!server.listening) { closeDb(); return; }
+        await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+      })();
     },
   });
 }
@@ -118,8 +126,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     let host;
     try {
       host = createReadOnlyAtlasHost({ database, oidOrigin });
-      console.log("Atlas read-only rehearsal: " + await host.listen(Number(portString)));
+      const origin=await host.listen(Number(portString));
       for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => host.close().catch(() => { process.exitCode = 1; }));
+      console.log("Atlas read-only rehearsal: " + origin);
     } catch {
       await host?.close().catch(() => {});
       console.error("Unable to start Atlas rehearsal; check file, identity origin and port.");

@@ -15,7 +15,7 @@ curl http://127.0.0.1:8788/v1/capabilities
 
 IPv4 loopback only; exact loopback Host header required. Do not expose behind a public proxy. No browser session bridge, CORS, TLS listener, payment execution, background scheduler or write routes. Database opened read-only with query_only; only health, capabilities, identity, branches, products, overview and ledger entries are allowlisted. Health checks schema presence, not full readiness or identity availability.
 
-OID stays authoritative. Configure its approved private HTTPS or IPv4 loopback HTTP origin explicitly. The adapter calls only /auth/verify, rejects redirects, forwards only bearer and Accept, bounds response size and times out fail-closed. No forged accounts, cached membership or fallback acceptance. Tests inject synthetic identity responses; no real independent OID instance has been validated. Do not expose private OID publicly to make this work.
+OID stays authoritative. Configure its approved private HTTPS or IPv4 loopback HTTP origin explicitly. The adapter calls only /auth/verify, rejects redirects, forwards only bearer and Accept, bounds response size and times out fail-closed. No forged accounts, cached membership or fallback acceptance. Atlas-only tests inject synthetic identity responses; the separate OEnd cross-repository rehearsal tests the real private OID verifier with synthetic identities. Do not expose private OID publicly to make this work.
 
 ## Production gates
 
@@ -26,3 +26,17 @@ OID stays authoritative. Configure its approved private HTTPS or IPv4 loopback H
 5. Rehearse failback, independent backup restore, observability, rate limits and operational access controls. Require explicit approval for live money movement.
 
 Canonical product names are Otya and Atlas. Technical identifiers (Worker, D1, migration ledger, API routes, package IDs) remain compatibility contracts, not product names.
+
+## Independent encrypted cash/retail archives
+
+New synthetic databases bootstrapped by `bootstrapRehearsal` carry a rehearsal-only marker (not a production schema migration). The local read-only host refuses files without this marker. Older synthetic files must be recreated using the current rehearsal bootstrap rather than manually marking arbitrary databases. Never import live data into them.
+
+The local operator CLI uses private JSON config files (0600, absolute paths), a separately custodied 32-byte hex archive key file (0600) and private directories (0700). The reviewed Node 24 runtime needs no cloud account or network access for these commands:
+
+- `node backend/portable/recovery-cli.mjs backup /private/backup.json`: config keys database, keyFile, directories (two to eight distinct directories). Stop the service and all writers first. The code requires rollback-journal mode, rejects sidecars, takes an exclusive SQLite transaction, checks the rehearsal marker, exact canonical migration ledger, SQLite integrity and foreign keys, synthetic staff subjects, absence of non-cash payment intents, and posted/reversed journal balance. It produces a bounded AES-256-GCM authenticated archive and independently verifies every immutable ciphertext copy against its SHA-256 digest.
+- `node backend/portable/recovery-cli.mjs verify /private/verify.json`: config keys directories, digest. Verifies all selected copies against an independently retained expected digest without decrypting them.
+- `node backend/portable/recovery-cli.mjs restore /private/restore.json`: config keys directory (backup copy directory), database (new absolute target path), keyFile, digest. Authenticates and decrypts the copy, privately stages and validates the complete SQLite database, then publishes without overwrite. A corrupted copy, wrong key or existing target is rejected. Temporary decrypted files may remain after a process crash; use an encrypted scratch/restore volume. Deleting a temporary file is not secure erasure.
+
+Store copies in genuinely separate failure domains and the expected digest and archive key separately. Distinct directories alone are not proof of offsite durability. The marker is a synthetic scope guard, not a forensic classification or permission to process real records. The test exercises actual company setup, stock, cash session and sale posting, balanced journal accounting and replay of the same sale idempotency key after restore. It verifies cash/stock counts, read-only access and membership restrictions. No provider execution or live data is included.
+
+This is independent Atlas archive recovery, not automatic financial failover, complete production backup coverage or distributed single-writer fencing. The restored file is an inactive candidate; only the read-only private host is supported. Reconcile OID and Atlas recovery points, independently fence all prior writers, and verify transaction/provider reconciliation before authorizing any future write-enabled installation.
