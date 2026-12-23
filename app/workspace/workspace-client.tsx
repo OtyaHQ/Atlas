@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 
 import ProductCatalog from "./product-catalog";
 import OSupportPanel from "./o-support-panel";
-import ReceiptPairingPanel from "./receipt-pairing-panel";
+import RetailCheckoutPanel from "./receipt-pairing-panel";
 import FinanceControlPanel from "../../dashboard/app/workforce/finance-control-panel";
 import "./browser-views.css";
 import { workspaceRequestFeedback } from "./workspace-request-feedback";
@@ -120,9 +120,9 @@ export default function OtyaWorkspace() {
     [session, companyId],
   );
   const role = (membership?.role_key || "").toUpperCase();
-  const canLinkReceipts = membership?.status === "ACTIVE" && membership.company_status === "ACTIVE" &&
-    (["OWNER", "ADMIN"].includes(role) || assignments.some(a => a.status === "ACTIVE" &&
-      ["RETAIL", "MOBILE_MONEY"].includes(a.work_area) && ["OPERATOR", "SUPERVISOR", "APPROVER"].includes(a.duty_role)));
+  const canCheckout = membership?.status === "ACTIVE" && membership.company_status === "ACTIVE" &&
+    (["OWNER", "ADMIN"].includes(role) || (["MANAGER", "CASHIER"].includes(role) && assignments.some(a => a.status === "ACTIVE" &&
+      a.work_area === "RETAIL" && ["OPERATOR", "SUPERVISOR", "APPROVER"].includes(a.duty_role))));
   const canManageStaff = ["OWNER", "ADMIN"].includes(role);
   const canInvite = ["OWNER", "ADMIN"].includes(role);
 
@@ -485,7 +485,7 @@ export default function OtyaWorkspace() {
             <nav className="opoint-workspace-jump" aria-label="Company workspace sections">
               <a href="#workspace-overview">Overview</a>
               {membership.status === "ACTIVE" && <a href="#workspace-o-support">O support</a>}
-              {canLinkReceipts && <a href="#workspace-receipt-pairing">Receipt linking</a>}
+              {canCheckout && <a href="#workspace-retail-checkout">Retail checkout</a>}
 
             {canManageStaff && membership.company_status === "SETUP" && <a href="#workspace-activation">Operational readiness</a>}
               {membership.status === "ACTIVE" && <a href="#workspace-catalog">Product catalogue</a>}
@@ -494,7 +494,7 @@ export default function OtyaWorkspace() {
               {canInvite && <a href="#workspace-invitations">Invitations</a>}
             </nav>
             {membership.status === "ACTIVE" && <OSupportPanel />}
-            {canLinkReceipts && <ReceiptPairingPanel key={companyId} companyId={companyId} branches={branches} />}
+            {canCheckout && <RetailCheckoutPanel key={companyId} companyId={companyId} branches={branches} />}
             <section id="workspace-overview" tabIndex={-1} style={grid}>
               <article style={panel}><p style={eyebrow}>COMPANY</p><h2>{membership.company_name || membership.company_slug || "Your company"}</h2><p style={muted}>Role: {role || "Staff"} · {membership.branch_name || "Company-wide / assigned branch scope"}</p><p style={smallMuted}>Company status: {membership.company_status || "UNKNOWN"}</p></article>
               <article style={panel}><p style={eyebrow}>YOUR WORK AREAS</p>{assignments.length ? assignments.map((item) => <div key={item.id} style={assignmentRow}><strong>{item.work_area.replace(/_/g, " ")}</strong><span style={smallMuted}>{item.duty_role} · {item.branch_name || "Assigned branch"}</span></div>) : <p style={muted}>No active work-area assignment is linked to this account.</p>}</article>

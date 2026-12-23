@@ -28,11 +28,10 @@ export async function handleCustomerReceiptHistory(request, env, identity) {
       SELECT r.receipt_number AS receiptNumber,r.receipt_kind AS kind,r.total_amount AS amountUGX,
         r.currency,r.issued_at AS issuedAt,r.issue_status AS receiptStatus,
         CASE WHEN r.source_type='PROVIDER_TRANSACTION_RECORD' THEN t.provider_status ELSE NULL END AS agencyStatus
-      FROM customer_receipt_claims c
+      FROM customer_receipt_owners c
       JOIN issued_receipts r ON r.company_id=c.company_id AND r.id=c.receipt_id
-      JOIN customer_otya_receipt_sources o ON o.company_id=r.company_id AND o.id=r.id
       LEFT JOIN provider_transaction_records t ON r.source_type='PROVIDER_TRANSACTION_RECORD' AND t.company_id=r.company_id AND t.id=r.source_id
-      WHERE c.company_id=?1 AND c.claimed_identity_subject=?2 AND c.status='CLAIMED'
+      WHERE c.company_id=?1 AND c.identity_subject=?2
       ORDER BY r.issued_at DESC,r.id DESC LIMIT 101
     `).bind(companies[0].id,identity.userId).all()).results
     if (!Array.isArray(rows)) return unavailable()

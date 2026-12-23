@@ -8,6 +8,8 @@ preview_urls = false
 keep_vars = false
 
 [vars]
+CLIENT_AUTOMATIC_RECEIPTS_ENABLED = "false"
+CLIENT_RECEIPT_HISTORY_ENABLED = "false"
 ENVIRONMENT = "staging"
 PRODUCT_CODE = "OPOINT"
 PAYMENT_EXECUTION_ENABLED = "false"

@@ -21,7 +21,6 @@ import { handleHrRoutes } from "./hr.mjs";
 import { handleFinanceRoutes } from "./finance.mjs";
 import { readJsonObject as readJson } from "./http-input.mjs";
 
-import { handleCustomerReceiptPairing, handleStaffReceiptPairing } from "./customer-receipt-pairing.mjs";
 import { handleCustomerReceiptHistory } from "./customer-receipt-history.mjs";
 
 const REQUIRED_TABLES = [
@@ -683,6 +682,12 @@ async function handle(request, env) {
       const missingGuards = REQUIRED_GUARDS.filter(name => !names.has(name));
       const missingIndexes = REQUIRED_INDEXES.filter(name => !names.has(name));
       const requiredMigrations = ["0001_opoint_core", "0002_operational_hardening", "0003_financial_integrity_guards", "0004_staff_work_assignments", "0005_enterprise_automation", "0006_message_capture_and_receipts", "0007_provider_operator_access", "0008_staff_invitations", "0009_cash_session_lifecycle", "0010_provider_float_integrity", "0011_single_company_guard", "0012_branch_operations_metadata", "0013_company_governance_compliance", "0014_journal_branch_scope", "0015_reconciliation_null_provider_scope"];
+      if (env.CLIENT_AUTOMATIC_RECEIPTS_ENABLED === "true" || env.CLIENT_RECEIPT_HISTORY_ENABLED === "true") {
+        requiredMigrations.push("0016_customer_receipt_owners");
+        if (!names.has("customer_receipt_owners")) missingTables.push("customer_receipt_owners");
+        for (const guard of ["customer_receipt_owner_insert_guard","customer_receipt_owners_immutable","customer_receipt_owners_retained"])
+          if (!names.has(guard)) missingGuards.push(guard);
+      }
       const missingMigrations = requiredMigrations.filter(name => !migrationNames.has(name));
       const ready = missingTables.length === 0 && missingGuards.length === 0 && missingIndexes.length === 0 && missingMigrations.length === 0;
       return json({ service: "Opoint", status: ready ? "ready" : "schema_not_ready", schemaReady: ready, requestId }, ready ? 200 : 503, requestId);
@@ -699,6 +704,7 @@ async function handle(request, env) {
       aiAssistantEnabled: false,
       phoneVerificationEnabled: env.PHONE_VERIFICATION_ENABLED === "true",
       salesPostingEnabled: true,
+      automaticCustomerReceiptsEnabled: env.CLIENT_AUTOMATIC_RECEIPTS_ENABLED === "true",
       journalPostingEnabled: true,
       cashMovementEnabled: true,
       openingStockEnabled: true,
@@ -716,7 +722,6 @@ async function handle(request, env) {
   const verified = await verifyIdentity(request, env);
   if (verified.response) return verified.response;
   const identity = verified.identity;
-  if (url.pathname === '/v1/client/receipt-pairing') return handleCustomerReceiptPairing(request, env, identity);
   if (url.pathname === '/v1/client/receipts') return handleCustomerReceiptHistory(request, env, identity);
 
   const myProviderOperatorAssignments = await handleMyProviderOperatorAssignments(request, env, identity, requestId);
@@ -845,9 +850,6 @@ async function handle(request, env) {
     return result.ok ? result : { ...result, response: json({ error: result.error, requestId }, result.status, requestId) };
   };
 
-  if (url.pathname === '/v1/receipt-pairings') return handleStaffReceiptPairing(request, env, identity, membership, {
-    companyId, scopedBranchId, privileged, requireArea,
-  });
   const retailWriteResponse = await handleRetailWriteRoutes(request, env, identity, membership, {
     companyId, scopedBranchId, privileged, requireArea, requestId,
   });
