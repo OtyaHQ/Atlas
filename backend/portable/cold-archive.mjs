@@ -29,7 +29,7 @@ function readPrivate(path,limit){
   }finally{closeSync(fd);}
 }
 function noSidecars(file){
-  for(const suffix of ["-wal","-shm","-journal"])if(existsSync(file+suffix))throw new Error("Stop and checkpoint Atlas before backup");
+  for(const suffix of ["-wal","-shm","-journal",".writer"])if(existsSync(file+suffix))throw new Error("Stop and checkpoint Atlas before backup");
 }
 function validate(db){
   if(!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='_atlas_rehearsal_marker'").get()||db.prepare("SELECT version FROM _atlas_rehearsal_marker").get()?.version!==1)throw new Error("Synthetic Atlas marker required");

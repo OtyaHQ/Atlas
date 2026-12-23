@@ -40,3 +40,16 @@ The local operator CLI uses private JSON config files (0600, absolute paths), a 
 Store copies in genuinely separate failure domains and the expected digest and archive key separately. Distinct directories alone are not proof of offsite durability. The marker is a synthetic scope guard, not a forensic classification or permission to process real records. The test exercises actual company setup, stock, cash session and sale posting, balanced journal accounting and replay of the same sale idempotency key after restore. It verifies cash/stock counts, read-only access and membership restrictions. No provider execution or live data is included.
 
 This is independent Atlas archive recovery, not automatic financial failover, complete production backup coverage or distributed single-writer fencing. The restored file is an inactive candidate; only the read-only private host is supported. Reconcile OID and Atlas recovery points, independently fence all prior writers, and verify transaction/provider reconciliation before authorizing any future write-enabled installation.
+
+## Explicit synthetic branch management
+
+The read-only host remains the default. For isolated synthetic files only,
+`--synthetic-branch-management` enables the canonical POST /v1/branches route
+with verified local OID, active owner/admin membership, exact idempotency and
+audit rules. The database and parent directory must be private. An exclusive
+local writer directory prevents two instances of this host from writing the
+same file; cold archive creation refuses to run while that marker exists.
+A crash may leave a stale marker; investigate and fence the old writer before
+removing it. This is not distributed fencing or permission to activate production.
+Sales are readable for explicit synthetic receipt projection; no sale, payment,
+provider, stock or cash writes are exposed by this host.
