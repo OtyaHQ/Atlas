@@ -5,6 +5,7 @@ import { WorkspaceAppearanceControl, useWorkspaceAppearance } from "./appearance
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 
 import ProductCatalog from "./product-catalog";
+import OSupportPanel from "./o-support-panel";
 import FinanceControlPanel from "../../dashboard/app/workforce/finance-control-panel";
 import "./browser-views.css";
 import { workspaceRequestFeedback } from "./workspace-request-feedback";
@@ -479,7 +480,10 @@ export default function OtyaWorkspace() {
           <>
             <nav className="opoint-workspace-jump" aria-label="Company workspace sections">
               <a href="#workspace-overview">Overview</a>
-              {canManageStaff && membership.company_status === "SETUP" && <a href="#workspace-activation">Operational readiness</a>}
+              {membership.status === "ACTIVE" && <a href="#workspace-o-support">O support</a>}
+              {membership.status === "ACTIVE" && <OSupportPanel />}
+
+            {canManageStaff && membership.company_status === "SETUP" && <a href="#workspace-activation">Operational readiness</a>}
               {membership.status === "ACTIVE" && <a href="#workspace-catalog">Product catalogue</a>}
               {membership.status === "ACTIVE" && ["OWNER", "ADMIN", "ACCOUNTANT", "AUDITOR"].includes(role) && <a href="#workspace-finance">Finance</a>}
               {canManageStaff && <><a href="#workspace-staff">Staff</a><a href="#workspace-duties">Work assignments</a></>}
