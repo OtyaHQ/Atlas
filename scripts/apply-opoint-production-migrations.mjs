@@ -96,6 +96,20 @@ function executeMigration(version) {
   }
 }
 
+export function validateBranchState(row, requirePrimary = true) {
+  if (!row) fail("Missing company and branch state");
+  const values = [row.companies, row.branches, row.active_branches, ...(requirePrimary ? [row.active_primaries] : [])];
+  if (values.some(value => typeof value !== "number" || !Number.isSafeInteger(value) || value < 0)) {
+    fail("Invalid company and branch counts");
+  }
+  if (values.every(value => value === 0)) return "unprovisioned";
+  if (row.companies !== 1 || row.branches < 1 || row.active_branches < 1 ||
+      row.active_branches > row.branches || (requirePrimary && row.active_primaries !== 1)) {
+    fail("Primary-branch backfill did not produce exactly one active primary branch for the single Opoint company");
+  }
+  return "provisioned";
+}
+
 async function verifyBranchMigration() {
   const rows = await query("SELECT " +
     "EXISTS(SELECT 1 FROM pragma_table_info('branches') WHERE name='is_primary') AS primary_column," +
@@ -106,14 +120,10 @@ async function verifyBranchMigration() {
       Number(row.primary_index) !== 1 || Number(row.primary_guard) !== 1) {
     fail("Migration 0012 ledger row exists but one or more required branch schema guards are missing");
   }
-  const branchRows = await query("SELECT COUNT(DISTINCT company_id) AS companies," +
-    "SUM(CASE WHEN status='ACTIVE' THEN 1 ELSE 0 END) AS active_branches," +
-    "SUM(CASE WHEN status='ACTIVE' AND is_primary=1 THEN 1 ELSE 0 END) AS active_primaries FROM branches");
-  const branch = branchRows[0];
-  if (!branch || Number(branch.companies) !== 1 ||
-      Number(branch.active_branches) < 1 || Number(branch.active_primaries) !== 1) {
-    fail("Primary-branch backfill did not produce exactly one active primary branch for the single Opoint company");
-  }
+  const branchRows = await query("SELECT (SELECT COUNT(*) FROM companies) AS companies," +
+    "COUNT(*) AS branches,COALESCE(SUM(CASE WHEN status='ACTIVE' THEN 1 ELSE 0 END),0) AS active_branches," +
+    "COALESCE(SUM(CASE WHEN status='ACTIVE' AND is_primary=1 THEN 1 ELSE 0 END),0) AS active_primaries FROM branches");
+  validateBranchState(branchRows[0]);
 }
 
 async function verifyGovernanceMigration() {
@@ -191,11 +201,9 @@ async function main() {
         Number(schemaPreflight[0].existing_indexes) !== 0 || Number(schemaPreflight[0].existing_guards) !== 0) {
       fail("Partial branch metadata exists without migration 0012 ledger evidence; refusing duplicate DDL");
     }
-    const preflight = await query("SELECT COUNT(DISTINCT company_id) AS companies," +
-      "SUM(CASE WHEN status='ACTIVE' THEN 1 ELSE 0 END) AS active_branches FROM branches");
-    if (Number(preflight[0]?.companies) !== 1 || Number(preflight[0]?.active_branches) < 1) {
-      fail("Production branch data does not match the single-company migration precondition");
-    }
+    const preflight = await query("SELECT (SELECT COUNT(*) FROM companies) AS companies," +
+      "COUNT(*) AS branches,COALESCE(SUM(CASE WHEN status='ACTIVE' THEN 1 ELSE 0 END),0) AS active_branches FROM branches");
+    validateBranchState(preflight[0], false);
     console.log("Applying reviewed forward-only migration 0012.");
     executeMigration("0012_branch_operations_metadata");
     rows = await query("SELECT version,checksum_sha256 FROM opoint_schema_migrations ORDER BY version");

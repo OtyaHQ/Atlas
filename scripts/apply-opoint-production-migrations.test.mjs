@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { EXPECTED_MIGRATIONS, validateMigrationLedger, verifyMigrationSourceChecksum } from "./apply-opoint-production-migrations.mjs";
+import { EXPECTED_MIGRATIONS, validateMigrationLedger, verifyMigrationSourceChecksum, validateBranchState } from "./apply-opoint-production-migrations.mjs";
 
 const rowsFor = count => EXPECTED_MIGRATIONS.slice(0, count).map(([version, checksum_sha256]) => ({ version, checksum_sha256 }));
 
@@ -40,3 +40,13 @@ test("forward migration source files match their reviewed embedded SHA-256 check
   assert.ok(migration.includes("journal_entry_branch_delete_guard"));
 });
 
+
+test("accepts a genuinely blank installation without weakening a configured company's branch checks", () => {
+  assert.equal(validateBranchState({companies:0,branches:0,active_branches:0,active_primaries:0}), "unprovisioned");
+  assert.equal(validateBranchState({companies:1,branches:2,active_branches:1,active_primaries:1}), "provisioned");
+  assert.equal(validateBranchState({companies:0,branches:0,active_branches:0}, false), "unprovisioned");
+  assert.throws(() => validateBranchState({companies:1,branches:0,active_branches:0,active_primaries:0}), /Primary-branch/);
+  assert.throws(() => validateBranchState({companies:1,branches:1,active_branches:1,active_primaries:0}), /Primary-branch/);
+  assert.throws(() => validateBranchState({companies:0,branches:1,active_branches:1,active_primaries:1}), /Primary-branch/);
+  assert.throws(() => validateBranchState({companies:null,branches:0,active_branches:0,active_primaries:0}), /Invalid/);
+});
