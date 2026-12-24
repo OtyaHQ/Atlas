@@ -211,7 +211,7 @@ test("purchase lookup and recent receipts route only to authorized scoped reads 
   browserResponse=()=>Response.json({data:{...record,customer_phone:"private",cost_amount:1500,items:[{...record.items[0],unit_cost:750}]}});
   const result=await readBrowserView(viewRequest(query));
   assert.equal(result.status,200);
-  assert.deepEqual(await result.json(),{data:record});
+  assert.deepEqual(await result.json(),{data:{...record,cashReceiptPrintable:false,receiptDetails:null,handoverRecordedAt:null,pickupStatus:"REVIEW",pickupItems:[],lastPickupAt:null,pickupAllowed:false,returnItems:[],returnAllowed:false}});
   assert.match(result.headers.get("cache-control"),/no-store/);
   const target=new URL(browserRequests.at(-1).url);
   assert.equal(target.pathname,"/v1/retail/purchase-lookup");
