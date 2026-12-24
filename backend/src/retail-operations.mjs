@@ -54,6 +54,15 @@ function idempotencyStatement(db, { companyId, scope, key, fingerprint, status, 
   ).bind(crypto.randomUUID(), companyId, scope, key, fingerprint, status, JSON.stringify(body), resourceType, resourceId);
 }
 
+// A batch can commit even if an UPDATE matched zero rows. Reserve the response
+// only when the server-observed cash session remains current. A stale, closed
+// or missing row causes a NOT NULL failure and rolls back the whole D1 batch.
+function guardedCashSubmissionStatement(db, { companyId, branchId, sessionId, expected, key, fingerprint, body }) {
+  return db.prepare(
+    "INSERT INTO idempotency_records (id,company_id,operation_scope,idempotency_key,request_fingerprint,response_status,response_body_json,resource_type,resource_id) VALUES (?1,?2,CASE WHEN EXISTS (SELECT 1 FROM cash_sessions WHERE company_id=?2 AND id=?9 AND branch_id=?10 AND status='OPEN' AND expected_closing_amount=?11) THEN ?3 ELSE NULL END,?4,?5,?6,?7,?8,?9)"
+  ).bind(crypto.randomUUID(), companyId, "CASH_SESSION_SUBMIT:" + sessionId, key, fingerprint, 200, JSON.stringify(body), "CASH_SESSION", sessionId, branchId, expected);
+}
+
 function auditStatement(db, { companyId, actorId, action, entityType, entityId, reason, requestId, before, after }) {
   return db.prepare(
     "INSERT INTO audit_events (id,company_id,actor_id,action,entity_type,entity_id,reason,request_id,before_state_json,after_state_json) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)"
@@ -295,7 +304,9 @@ async function submitCashSession(request, env, identity, membership, context, se
   if (access.response) return access.response;
   if (session.opened_by !== identity.userId && !context.privileged) return json({ error: "cash_session_operator_mismatch", requestId: context.requestId }, 403, context.requestId);
   if (session.status !== "OPEN") return json({ error: "cash_session_not_open", requestId: context.requestId }, 409, context.requestId);
-  const diff = calculateCashDifference(Number(session.expected_closing_amount), countedAmount);
+  if (session.expected_closing_amount == null) return json({ error: "cash_session_expected_balance_missing", requestId: context.requestId }, 409, context.requestId);
+  const expected = Number(session.expected_closing_amount);
+  const diff = calculateCashDifference(expected, countedAmount);
   if (!diff.ok) return json({ error: diff.error, requestId: context.requestId }, 400, context.requestId);
   const resultBody = {
     data: {
@@ -305,6 +316,10 @@ async function submitCashSession(request, env, identity, membership, context, se
   };
   try {
     await env.DB.batch([
+      guardedCashSubmissionStatement(env.DB, {
+        companyId: context.companyId, branchId: context.scopedBranchId, sessionId,
+        expected, key, fingerprint, body: resultBody,
+      }),
       env.DB.prepare(
         "UPDATE cash_sessions SET status='SUBMITTED',counted_closing_amount=?1,difference_amount=?2,closed_by=?3 WHERE company_id=?4 AND id=?5 AND status='OPEN'"
       ).bind(countedAmount, diff.difference, identity.userId, context.companyId, sessionId),
@@ -312,10 +327,6 @@ async function submitCashSession(request, env, identity, membership, context, se
         companyId: context.companyId, actorId: identity.userId, action: "CASH_SESSION_SUBMITTED",
         entityType: "CASH_SESSION", entityId: sessionId, reason, requestId: context.requestId,
         before: session, after: resultBody.data,
-      }),
-      idempotencyStatement(env.DB, {
-        companyId: context.companyId, scope: "CASH_SESSION_SUBMIT:" + sessionId, key, fingerprint,
-        status: 200, body: resultBody, resourceType: "CASH_SESSION", resourceId: sessionId,
       }),
     ]);
     return json(resultBody, 200, context.requestId);
