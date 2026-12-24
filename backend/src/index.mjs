@@ -16,6 +16,7 @@ import {
   dispatchOpointStaffAccountOutbox,
 } from "./staff-invitations.mjs";
 import { handleRetailWriteRoutes } from "./retail-operations.mjs";
+import { projectRetailSaleHistory } from "./retail-collection.mjs";
 import { handleGovernanceRoutes } from "./governance.mjs";
 import { handleHrRoutes } from "./hr.mjs";
 import { handleFinanceRoutes } from "./finance.mjs";
@@ -987,7 +988,7 @@ async function handle(request, env) {
     const rows = await env.DB.prepare(
       "SELECT s.id,s.receipt_number,s.status,s.subtotal_amount,s.discount_amount,s.tax_amount,s.total_amount,s.cost_amount,s.created_at,s.completed_at,c.display_name AS customer_name FROM sales s LEFT JOIN customers c ON c.company_id=s.company_id AND c.id=s.customer_id WHERE s.company_id=?1 AND (?2 IS NULL OR s.branch_id=?2) ORDER BY s.created_at DESC LIMIT 100"
     ).bind(companyId, scopedBranchId).all();
-    return json({ data: rows.results || [], requestId }, 200, requestId);
+    return json({ data: (rows.results || []).map(row => projectRetailSaleHistory(row, membership.role_key)), requestId }, 200, requestId);
   }
 
   if (request.method === "GET" && url.pathname === "/v1/cash/accounts") {
