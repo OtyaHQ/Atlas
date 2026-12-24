@@ -102,4 +102,4 @@ CREATE TRIGGER retail_transfer_movement_no_update BEFORE UPDATE ON stock_movemen
 CREATE TRIGGER retail_transfer_movement_no_delete BEFORE DELETE ON stock_movements WHEN OLD.reference_type='RETAIL_TRANSFER' BEGIN SELECT RAISE(ABORT,'TRANSFER_MOVEMENTS_APPEND_ONLY'); END;
 
 -- Checksum covers the DDL above and excludes this migration-ledger insert.
-INSERT INTO opoint_schema_migrations(version,checksum_sha256,applied_at) VALUES ('0018_retail_returns_transfers','3042ba0d3fadbdfe872e4e6d51e49d687005344324642a6fee62a12ed8e2b091',CURRENT_TIMESTAMP);
+INSERT INTO opoint_schema_migrations(version,checksum_sha256,applied_at) VALUES ('0020_retail_returns_transfers','3042ba0d3fadbdfe872e4e6d51e49d687005344324642a6fee62a12ed8e2b091',CURRENT_TIMESTAMP);

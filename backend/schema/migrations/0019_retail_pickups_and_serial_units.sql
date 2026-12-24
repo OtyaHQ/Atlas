@@ -106,4 +106,4 @@ WHEN NOT EXISTS(
 BEGIN SELECT RAISE(ABORT,'PICKUP_SERIAL_EVENT_MISMATCH'); END;
 
 -- Checksum covers the DDL above and excludes this migration-ledger insert.
-INSERT INTO opoint_schema_migrations (version,checksum_sha256,applied_at) VALUES ('0017_retail_pickups_and_serial_units','f3b2dc17c0e190066b38b507c936297c11b0ea26bb3ef05dfa8c44781ea2c018',CURRENT_TIMESTAMP);
+INSERT INTO opoint_schema_migrations (version,checksum_sha256,applied_at) VALUES ('0019_retail_pickups_and_serial_units','f3b2dc17c0e190066b38b507c936297c11b0ea26bb3ef05dfa8c44781ea2c018',CURRENT_TIMESTAMP);

@@ -55,4 +55,4 @@ END;
 
 -- Checksum covers the DDL above and excludes this migration-ledger insert.
 INSERT INTO opoint_schema_migrations (version, checksum_sha256, applied_at)
-VALUES ('0016_retail_handover', '8e5a52f8177d07436dce849d3aac1e36fd313c96c6580cc3b9b4332f4776eec2', CURRENT_TIMESTAMP);
+VALUES ('0018_retail_handover', '8e5a52f8177d07436dce849d3aac1e36fd313c96c6580cc3b9b4332f4776eec2', CURRENT_TIMESTAMP);
