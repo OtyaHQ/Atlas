@@ -58,16 +58,20 @@ test("OTP form serializes submissions and retains required security factors", ()
 
 test("catalog validates product identity and renders only safe text fields", async () => {
   const { normalizedProducts, searchLoadedProducts } = await import("../app/workspace/catalog-data.ts");
-  const products = normalizedProducts([{id:"1",name:"USB cable",sku:"CAB-12",status:{private:"not rendered"}}, {id:"2",name:"Adapter",sku:"ADP-20"}]);
+  const products = normalizedProducts([{id:"1",name:"USB cable",sku:"CAB-12",barcode:"12345",currency:"UGX",selling_amount:5000,cost_amount:2000,status:{private:"not rendered"}}, {id:"2",name:"Adapter",sku:"ADP-20"}]);
   assert.equal(products[0].status, undefined);
+  assert.equal(products[0].selling_amount, 5000);
+  assert.equal(products[0].cost_amount, undefined);
+  assert.deepEqual(searchLoadedProducts(products, "12345").map(p=>p.id), ["1"]);
   assert.deepEqual(searchLoadedProducts(products, " cab-12 ").map(p=>p.id), ["1"]);
   assert.deepEqual(searchLoadedProducts(products, "UNMATCHED"), []);
   assert.equal(searchLoadedProducts(products, "").length, 2);
   for (const input of [null, [{}], [{id:""}], [{id:"1"},{id:"1"}], [null]]) assert.throws(()=>normalizedProducts(input));
 });
-test("catalog visibly limits loaded-only results and bounds request time", () => {
+test("catalog performs company-scoped search and visibly bounds results and requests", () => {
   const source = read("app/workspace/product-catalog.tsx");
-  assert.match(source, /Search loaded products/);
+  assert.match(source, /Search by product, SKU or barcode/);
+  assert.match(source, /params.set\("q", query\)/);
   assert.match(source, /More products may exist outside this view/);
   assert.match(source, /window.clearTimeout/);
   assert.match(source, /scope="col"/);
