@@ -47,7 +47,7 @@ Provider integrations are independent and must not be conflated: Quickteller Bus
 ## Application entry points
 
 - Corporate website: https://otya.site
-- Atlas company workspace: https://opoint.otya.site
+- Atlas company workspace: private; no currently verified phone-accessible deployment. See [phone acceptance gates](docs/PHONE_ACCEPTANCE.md). Do not distribute the historical Opoint URL as a working staff site.
 - API gateway: https://api.otya.site/v1/opoint
 
 Atlas is a company workspace. A person may have an Otya ID without having access to a company. OID authenticates the person; Atlas separately checks active company membership, branch access, role and financial permissions. Staff use OID-backed authentication and Atlas membership checks; a Cloudflare account is not an authorization requirement.
