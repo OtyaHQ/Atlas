@@ -583,6 +583,14 @@ export default function WorkforcePortal() {
           </div>
         </header>
 
+        {!isPrivileged && (canViewGovernance || canViewFinance) ? (
+          <nav className="mobile-workforce-nav" aria-label="Workforce navigation">
+            <button className={"tab " + (tab === "staff" ? "active" : "")} onClick={() => setTab("staff")} aria-pressed={tab === "staff"}>My work</button>
+            {canViewGovernance ? <button className={"tab " + (tab === "governance" ? "active" : "")} onClick={() => setTab("governance")} aria-pressed={tab === "governance"}>Governance</button> : null}
+            {canViewFinance ? <button className={"tab " + (tab === "finance" ? "active" : "")} onClick={() => setTab("finance")} aria-pressed={tab === "finance"}>Finance</button> : null}
+          </nav>
+        ) : null}
+
         <div className="content">
           <div className="page-head">
             <div>

@@ -203,3 +203,15 @@ td strong { color:var(--ink); font-weight:650; }
 /* Finance reporting cards */
 .finance-secondary { margin-top: 12px; }
 .finance-secondary .stat { min-width: 0; }
+
+/* Keep scoped finance/governance navigation reachable on phones when the sidebar is hidden. */
+.mobile-workforce-nav { display:none; }
+@media (max-width:720px) {
+  .mobile-workforce-nav { display:flex; flex-wrap:wrap; gap:8px; padding:12px 15px 0; }
+  .mobile-workforce-nav .tab { flex:1 1 130px; min-height:44px; white-space:normal; }
+  .tabs { flex-wrap:wrap; }
+  .tabs .tab { flex:1 1 130px; min-height:44px; white-space:normal; }
+  .top-right .icon-button { min-width:44px; min-height:44px; }
+  .login-form input { font-size:16px; min-height:44px; }
+  .login-submit { min-height:44px; }
+}
