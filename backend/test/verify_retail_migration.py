@@ -107,9 +107,49 @@ try:
 except sqlite3.IntegrityError:
     pass
 
+# Exercise the exact guarded reservation used by the application in the same
+# transaction as the count. A sale posted after the read must not leave a
+# successful idempotency replay or audit for an inaccurate close.
+import re
+source = (ROOT / "src" / "retail-operations.mjs").read_text(encoding="utf-8")
+guard_match = re.search(r'"(INSERT INTO idempotency_records [^"\n]*CASE WHEN EXISTS \(SELECT 1 FROM cash_sessions[^"\n]*)"', source)
+assert guard_match, "Missing atomic cash session submission guard"
+guard_sql = guard_match.group(1)
+
+def reserve_close(key, expected, branch="br-1", session="session-1"):
+    return db.execute(guard_sql, (
+        "idem-" + key, "co-1", "CASH_SESSION_SUBMIT:" + session,
+        key, "fixture-fingerprint", 200, "{}", "CASH_SESSION", session,
+        branch, expected,
+    ))
+
+db.execute("UPDATE cash_sessions SET expected_closing_amount=125000 WHERE id='session-1'")
+for case, expected, branch, session in [
+    ("stale", 100000, "br-1", "session-1"),
+    ("other-branch", 125000, "br-other", "session-1"),
+    ("missing", 125000, "br-1", "missing-session"),
+]:
+    try:
+        reserve_close(case, expected, branch, session)
+        raise AssertionError("Invalid submission reservation was accepted: " + case)
+    except sqlite3.IntegrityError as error:
+        assert "NOT NULL" in str(error), error
+    assert db.execute("SELECT COUNT(*) FROM idempotency_records WHERE id=?", ("idem-" + case,)).fetchone()[0] == 0
+
+assert db.execute("SELECT status,expected_closing_amount FROM cash_sessions WHERE id='session-1'").fetchone() == ("OPEN", 125000)
+db.execute("SAVEPOINT matching_close")
+reserve_close("matching", 125000)
 db.execute(
-    "UPDATE cash_sessions SET status='SUBMITTED',counted_closing_amount=100000,difference_amount=0,closed_by='identity-1' WHERE id='session-1'"
+    "UPDATE cash_sessions SET status='SUBMITTED',counted_closing_amount=125000,difference_amount=0,closed_by='identity-1' WHERE id='session-1'"
 )
+db.execute("RELEASE matching_close")
+assert db.execute("SELECT COUNT(*) FROM idempotency_records WHERE id='idem-matching'").fetchone()[0] == 1
+try:
+    reserve_close("already-submitted", 125000)
+    raise AssertionError("An already submitted cash session must not get another successful response")
+except sqlite3.IntegrityError as error:
+    assert "NOT NULL" in str(error), error
+
 db.execute(
     "UPDATE cash_sessions SET status='CLOSED',closed_by='owner-1',closed_at=CURRENT_TIMESTAMP WHERE id='session-1'"
 )
