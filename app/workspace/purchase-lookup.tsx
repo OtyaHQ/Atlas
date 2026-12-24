@@ -55,7 +55,7 @@ export default function PurchaseLookup({ companyId, branches, defaultBranch }: {
   }
   const p=visible?.purchase;
   return <section className="panel">
-    <div className="panel-head"><div><h2>Purchase verification</h2><p>Find Otya's own sale and payment records, not customer screenshots.</p></div></div>
+    <div className="panel-head"><div><h2>Purchase verification</h2><p>Check Otya sale and payment records directly, not customer screenshots.</p></div></div>
     <form onSubmit={event=>{event.preventDefault();if(reference.trim())lookup(reference);}}>
       <label htmlFor="purchase-branch">Branch</label>
       <select id="purchase-branch" value={branch} onChange={event=>{setSelected(event.target.value);setQuery(null);setResult(null);setReference("");}}>
