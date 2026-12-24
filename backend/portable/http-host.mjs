@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import { openRehearsalDatabase } from "./sqlite-d1.mjs";
 import worker from "../src/index.mjs";
 
-const allowed = new Set(["/health", "/v1/capabilities", "/v1/me", "/v1/branches", "/v1/products", "/v1/overview", "/v1/ledger/entries", "/v1/staff", "/v1/me/work-assignments", "/v1/sales"]);
+const allowed = new Set(["/health", "/v1/capabilities", "/v1/me", "/v1/branches", "/v1/products", "/v1/overview", "/v1/ledger/entries", "/v1/staff", "/v1/me/work-assignments", "/v1/sales", "/v1/retail/purchase-lookup"]);
 const headersToForward = ["authorization", "x-company-id", "x-branch-id"];
 const maxIdentityBytes = 16384;
 const failure = (status, error) => Response.json({ error }, { status });

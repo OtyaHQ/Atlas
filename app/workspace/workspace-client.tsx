@@ -5,6 +5,7 @@ import { WorkspaceAppearanceControl, useWorkspaceAppearance } from "./appearance
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 
 import ProductCatalog from "./product-catalog";
+import PurchaseLookup from "./purchase-lookup";
 import FinanceControlPanel from "../../dashboard/app/workforce/finance-control-panel";
 import "./browser-views.css";
 import { workspaceRequestFeedback } from "./workspace-request-feedback";
@@ -480,7 +481,7 @@ export default function OtyaWorkspace() {
             <nav className="opoint-workspace-jump" aria-label="Company workspace sections">
               <a href="#workspace-overview">Overview</a>
               {canManageStaff && membership.company_status === "SETUP" && <a href="#workspace-activation">Operational readiness</a>}
-              {membership.status === "ACTIVE" && <a href="#workspace-catalog">Product catalogue</a>}
+              {membership.status === "ACTIVE" && <><a href="#workspace-catalog">Product catalogue</a><a href="#workspace-purchases">Purchase verification</a></>}
               {membership.status === "ACTIVE" && ["OWNER", "ADMIN", "ACCOUNTANT", "AUDITOR"].includes(role) && <a href="#workspace-finance">Finance</a>}
               {canManageStaff && <><a href="#workspace-staff">Staff</a><a href="#workspace-duties">Work assignments</a></>}
               {canInvite && <a href="#workspace-invitations">Invitations</a>}
@@ -552,6 +553,7 @@ export default function OtyaWorkspace() {
 
             {membership.status === "ACTIVE" && <div className="opoint-browser-views">
               <div id="workspace-catalog" tabIndex={-1}><ProductCatalog key={companyId} companyId={companyId}/></div>
+              <div id="workspace-purchases" tabIndex={-1}><PurchaseLookup key={companyId} companyId={companyId} branches={branches} defaultBranch={membership.branch_id}/></div>
               {["OWNER", "ADMIN", "ACCOUNTANT", "AUDITOR"].includes(role) && <div id="workspace-finance" tabIndex={-1}><FinanceControlPanel key={companyId} companyId={companyId} endpoint="/api/otyapoint/browser-views"/></div>}
             </div>}
 
