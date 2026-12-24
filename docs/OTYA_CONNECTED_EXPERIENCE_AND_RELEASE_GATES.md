@@ -106,3 +106,7 @@ Keep Otya blue, navy, accessible white/muted surfaces and the original brand art
 ### Staging schema reconciliation
 
 The two already-applied staging migrations 0016 (customer receipt owners) and 0017 (operations control events) are retained byte-for-byte with their deployed checksums. Retail migrations are now 0018–0020. No existing migration ledger row is rewritten. The production deployment must remain manual and checksum-gated; the first-owner binding is required before an initialized company can safely be reset.
+
+### Clean one-company setup
+
+The production installation is restricted to Otya Core Limited (UG/UGX). Only the verified OID subject bound as the first owner can initialize it through the existing authenticated Atlas browser workspace. The company name is fixed; staff cannot create a company or self-assign a membership. The first branch label and owner name are entered by the owner. The initialization batch is idempotent and creates a single SETUP company, primary branch, owner and essential empty accounting structure. Legal evidence and applicability review remain separate, and operating permissions stay blocked until activation. Do not create a pretend registration number, tax reference, date, address, staff name, opening balance or inventory. After successful onboarding, remove the temporary first-owner binding through the approved configuration process.

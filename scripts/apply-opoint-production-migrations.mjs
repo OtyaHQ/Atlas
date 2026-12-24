@@ -37,7 +37,7 @@ export function validateMigrationLedger(rows) {
 
 export function verifyMigrationSourceChecksum(version) {
   const entry = EXPECTED_MIGRATIONS.slice(11).find(([name]) => name === version);
-  if (!entry) fail("Only reviewed forward migration sources may be checksum-verified here");
+  if (!entry) fail("Only the reviewed Opoint production migrations may be checksum-verified here");
   const sql = readFileSync("backend/schema/migrations/" + version + ".sql", "utf8");
   const marker = /^-- Checksum covers the DDL(?:\/backfill)? above and excludes this (?:migration-ledger|ledger) insert\.$/m;
   const match = marker.exec(sql);

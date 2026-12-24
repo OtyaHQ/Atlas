@@ -491,6 +491,11 @@ async function createCompany(request, env, identity, body) {
   const displayName = normalizeCompanyName(body.displayName);
   const legalName = clean(body.legalName, 180) || null;
   const branchName = clean(body.branchName || "Main branch", 100) || "Main branch";
+  // Production is an installation for Otya Core Limited, not a SaaS company registry.
+  if (env.ENVIRONMENT === "production" &&
+      (body.displayName !== "Otya Core Limited" || body.legalName !== "Otya Core Limited")) {
+    return json({ error: "company_identity_mismatch" }, 400);
+  }
   const idempotencyKey = request.headers.get("idempotency-key") || "";
   if (displayName.length < 2) return json({ error: "company_name_required" }, 400);
   if (!/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) return json({ error: "idempotency_key_required" }, 400);

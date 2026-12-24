@@ -463,3 +463,43 @@ test("Atlas archive and writer share one exclusive marker and reject hard-link a
   }finally{await host?.close();db?.close();rmSync(root,{recursive:true,force:true});}
 });
 
+
+test("clean production-shaped installation accepts only Otya Core Limited and keeps operations locked until legal review", async () => {
+  const db = openRehearsalDatabase();
+  try {
+    bootstrapRehearsal(db.sqlite);
+    const env = { DB: db.DB, ENVIRONMENT: "production", OTYAPOINT_BOOTSTRAP_OWNER_ID: "founder", OID: {
+      async fetch(request) {
+        const subject = request.headers.get("authorization")?.slice(7);
+        return Response.json({ ok: true, user_id: subject, email: subject + "@local.invalid", email_verified: true });
+      },
+    } };
+    const call = (path, body, subject = "founder", key = "company-setup-001", method = body ? "POST" : "GET") =>
+      worker.fetch(new Request("https://opoint.invalid" + path, {
+        method, headers: { authorization: "Bearer " + subject, "content-type": "application/json", "idempotency-key": key },
+        ...(body ? {body: JSON.stringify(body)} : {}),
+      }), env);
+    const payload = {displayName: "Otya Core Limited", legalName: "Otya Core Limited", branchName: "Lwengo Main Branch", ownerName: "Synthetic Founder"};
+    assert.equal((await call("/v1/companies", payload, "other-user")).status, 403);
+    assert.equal((await call("/v1/companies", {...payload, legalName: "Another company"})).status, 400);
+    assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS n FROM companies").get().n, 0);
+    const created = await call("/v1/companies", payload);
+    assert.equal(created.status, 201, await created.clone().text());
+    const company = (await created.json()).data.company;
+    assert.equal(company.legalName, "Otya Core Limited");
+    assert.equal(company.status, "SETUP");
+    assert.equal((await call("/v1/companies", payload, "founder", "company-setup-002")).status, 409);
+    assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS n FROM companies").get().n, 1);
+    const scope = "?companyId=" + company.id;
+    const mismatch = await call("/v1/governance/legal-profile" + scope, {registeredName:"Another company"}, "founder", "profile-001", "PUT");
+    assert.equal(mismatch.status, 400, await mismatch.clone().text());
+    assert.equal((await mismatch.json()).error, "company_identity_mismatch");
+    assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS n FROM company_legal_profiles").get().n, 0);
+    const saved = await call("/v1/governance/legal-profile" + scope, {registeredName:"Otya Core Limited", jurisdictionCode:"UG"}, "founder", "profile-002", "PUT");
+    assert.equal(saved.status, 200, await saved.clone().text());
+    const readiness = await call("/v1/governance/activation-readiness" + scope);
+    assert.equal(readiness.status, 200, await readiness.clone().text());
+    assert.equal((await readiness.json()).data.readyToActivate, false);
+    assert.equal(db.sqlite.prepare("SELECT status FROM companies").get().status, "SETUP");
+  } finally { db.close(); }
+});
