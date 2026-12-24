@@ -125,6 +125,9 @@ test("browser consolidation rejects cross-origin, arbitrary paths, duplicate sco
     ["view=products&companyId=company-a", {headers:{origin:"https://other.invalid"}}, 403],
     ["view=products&companyId=company-a&companyId=company-b", {}, 400],
     ["view=products&companyId=company-a&path=/admin", {}, 400],
+    ["view=products&companyId=company-a&q=a&q=b", {}, 400],
+    ["view=products&companyId=company-a&q=" + "x".repeat(81), {}, 400],
+    ["view=finance-overview&companyId=company-a&q=not-allowed", {}, 400],
     ["view=__proto__&companyId=company-a", {}, 400],
     ["view=finance-records&companyId=company-a&kind=execute-payment", {}, 400],
   ]) {
@@ -148,9 +151,10 @@ test("only active selected-company memberships can read products and finance rol
   assert.equal(browserRequests[0].url, "https://opoint/v1/products?companyId=company-a");
   assert.equal(browserRequests[0].headers.get("X-Company-ID"), "company-a");
   assert.equal(browserRequests[0].headers.get("authorization"), "Bearer synthetic");
-  browserResponse = () => Response.json({data:[{id:"p1",name:"Sample",sku:"S",status:"ACTIVE",unit_of_measure:"each",cost_amount:12345,description:"internal"}]});
-  const masked = await readBrowserView(viewRequest("view=products&companyId=company-a"));
-  assert.deepEqual(await masked.json(), {data:[{id:"p1",name:"Sample",sku:"S",status:"ACTIVE",unit_of_measure:"each"}]});
+  browserResponse = () => Response.json({data:[{id:"p1",name:"Sample",sku:"S",status:"ACTIVE",unit_of_measure:"each",barcode:"1234567",selling_amount:15000,currency:"UGX",cost_amount:12345,description:"internal"}]});
+  const masked = await readBrowserView(viewRequest("view=products&companyId=company-a&q=1234567"));
+  assert.equal(new URL(browserRequests.at(-1).url).searchParams.get("q"), "1234567");
+  assert.deepEqual(await masked.json(), {data:[{id:"p1",name:"Sample",sku:"S",status:"ACTIVE",unit_of_measure:"each",barcode:"1234567",selling_amount:15000,currency:"UGX"}]});
 });
 
 test("authorized finance reads are forwarded only to the existing company-scoped routes", async () => {
