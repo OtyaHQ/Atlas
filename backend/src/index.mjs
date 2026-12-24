@@ -16,6 +16,7 @@ import {
   dispatchOpointStaffAccountOutbox,
 } from "./staff-invitations.mjs";
 import { handleRetailWriteRoutes } from "./retail-operations.mjs";
+import { PURCHASE_LOOKUP_SQL, normalizePurchaseReference, projectPurchaseLookup } from "./purchase-lookup.mjs";
 import { projectRetailSaleHistory } from "./retail-collection.mjs";
 import { handleGovernanceRoutes } from "./governance.mjs";
 import { handleHrRoutes } from "./hr.mjs";
@@ -980,6 +981,18 @@ async function handle(request, env) {
       "SELECT p.id AS product_id,p.sku,p.name,p.unit_of_measure,p.reorder_level,p.status AS product_status,l.id AS location_id,l.code AS location_code,l.name AS location_name,COALESCE(SUM(sm.quantity_delta),0) AS quantity_on_hand FROM products p JOIN inventory_locations l ON l.company_id=p.company_id LEFT JOIN stock_movements sm ON sm.company_id=p.company_id AND sm.product_id=p.id AND sm.location_id=l.id WHERE p.company_id=?1 AND (?2 IS NULL OR l.branch_id=?2) GROUP BY p.id,l.id ORDER BY p.name,l.name LIMIT 500"
     ).bind(companyId, scopedBranchId).all();
     return json({ data: rows.results || [], requestId }, 200, requestId);
+  }
+
+  // Exact receipt lookup: never expose customer contacts or wholesale cost.
+  if (request.method === "GET" && url.pathname === "/v1/retail/purchase-lookup") {
+    const area = await requireArea("RETAIL");
+    if (area.response) return area.response;
+    if (!scopedBranchId) return json({ error: "branch_selection_required", requestId }, 400, requestId);
+    const reference = normalizePurchaseReference(url.searchParams.get("receipt"));
+    if (!reference || url.searchParams.getAll("receipt").length !== 1) return json({ error: "invalid_receipt", requestId }, 400, requestId);
+    const row = await env.DB.prepare(PURCHASE_LOOKUP_SQL).bind(companyId, scopedBranchId, reference).first();
+    if (!row) return json({ error: "purchase_not_found", requestId }, 404, requestId);
+    return json({ data: projectPurchaseLookup(row), requestId }, 200, requestId);
   }
 
   if (request.method === "GET" && url.pathname === "/v1/sales") {

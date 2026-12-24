@@ -42,13 +42,20 @@ export async function readBrowserView(request: Request): Promise<Response> {
   const view = params.get("view");
   const kind = params.get("kind") || "";
   const search = (params.get("q") || "").trim();
-  const allowed = new Set(["view", "companyId", ...(view === "finance-records" ? ["kind"] : []), ...(view === "products" ? ["q"] : [])]);
+  const allowed = new Set(["view", "companyId", ...(view === "finance-records" ? ["kind"] : []), ...(view === "products" ? ["q"] : []), ...(view === "purchase-lookup" ? ["branchId","receipt"] : view === "recent-purchases" ? ["branchId"] : [])]);
   if (!VALID_ID.test(companyId) || [...params.keys()].some(key => !allowed.has(key) || params.getAll(key).length !== 1)) {
     return jsonResponse({ error: "invalid_company_query" }, 400);
   }
   if (search.length > 80 || /[\u0000-\u001f\u007f]/.test(search)) return jsonResponse({ error: "invalid_catalog_search" }, 400);
+  const branchId = params.get("branchId") || "";
+  const receipt = (params.get("receipt") || "").trim();
+  if ((view === "purchase-lookup" || view === "recent-purchases") && (!VALID_ID.test(branchId) || (view === "purchase-lookup" && !VALID_ID.test(receipt)))) {
+    return jsonResponse({ error: "invalid_purchase_query" }, 400);
+  }
   let path: string;
   switch (view) {
+    case "recent-purchases": path = "/v1/sales"; break;
+    case "purchase-lookup": path = "/v1/retail/purchase-lookup"; break;
     case "products": path = "/v1/products"; break;
     case "finance-overview": path = "/v1/finance/overview"; break;
     case "finance-records":
@@ -63,7 +70,7 @@ export async function readBrowserView(request: Request): Promise<Response> {
   const { session } = lookup;
   const membership = session.memberships.find(member => member.company_id === companyId && member.status === "ACTIVE");
   if (!membership) return jsonResponse({ error: "company_access_denied" }, 403, session.cookieHeaders);
-  if (view !== "products" && !FINANCE_ROLES.has(String(membership.role_key))) {
+  if (view !== "products" && view !== "purchase-lookup" && view !== "recent-purchases" && !FINANCE_ROLES.has(String(membership.role_key))) {
     return jsonResponse({ error: "finance_access_denied" }, 403, session.cookieHeaders);
   }
   const bindings = await getOtyaWorkerBindings();
@@ -73,6 +80,8 @@ export async function readBrowserView(request: Request): Promise<Response> {
   target.searchParams.set("companyId", companyId);
   if (view === "finance-records") target.searchParams.set("kind", kind);
   if (view === "products" && search) target.searchParams.set("q", search);
+  if (view === "purchase-lookup" || view === "recent-purchases") target.searchParams.set("branchId", branchId);
+  if (view === "purchase-lookup") target.searchParams.set("receipt", receipt);
   let upstream: Response;
   try {
     upstream = await bindings.OPOINT_API.fetch(new Request(target, {
@@ -90,10 +99,40 @@ export async function readBrowserView(request: Request): Promise<Response> {
   try {
     const envelope = await boundedJson(upstream) as { data?: unknown } | null;
     const data = envelope?.data;
-    if (view === "finance-overview") {
+    if (view === "finance-overview" || view === "purchase-lookup") {
       if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("invalid_data");
     } else if (!Array.isArray(data) || data.some(row => !row || typeof row !== "object" || Array.isArray(row))) {
       throw new Error("invalid_data");
+    }
+    if (view === "purchase-lookup") {
+      const record = data as Record<string, unknown>;
+      const { receiptNumber, saleStatus, currency, totalAmount, completedAt, branchName, customerLinked, receiptStatus, paymentState, paymentMethod, items } = record;
+      if (receiptNumber !== receipt || currency !== "UGX" || typeof totalAmount !== "number" ||
+          !Number.isSafeInteger(totalAmount) || totalAmount < 0 ||
+          typeof saleStatus !== "string" || typeof branchName !== "string" ||
+          typeof customerLinked !== "boolean" || typeof receiptStatus !== "string" ||
+          typeof paymentState !== "string" || !["NOT_CONFIRMED","REVERSAL_REVIEW","CASH_RECORDED","ELECTRONIC_REVIEW","RECORD_REVIEW"].includes(paymentState) ||
+          !Array.isArray(items)) throw new Error("invalid_purchase");
+      const safeItems = items.map(item => {
+        if (!item || typeof item !== "object" || typeof item.sku !== "string" || typeof item.name !== "string" ||
+            !Number.isSafeInteger(item.quantity) || item.quantity <= 0 ||
+            !Number.isSafeInteger(item.unitPrice) || item.unitPrice < 0 ||
+            !Number.isSafeInteger(item.total) || item.total < 0) throw new Error("invalid_purchase_item");
+        return { sku:item.sku, name:item.name, quantity:item.quantity, unitPrice:item.unitPrice, total:item.total };
+      });
+      return jsonResponse({ data: { receiptNumber, saleStatus, currency, totalAmount,
+        completedAt: typeof completedAt === "string" ? completedAt : null, branchName, customerLinked, receiptStatus,
+        paymentState, paymentMethod: typeof paymentMethod === "string" ? paymentMethod : null, items: safeItems } }, 200, session.cookieHeaders);
+    }
+    if (view === "recent-purchases" && Array.isArray(data)) {
+      const visible = data.map(row => {
+        const { receipt_number, status, total_amount, created_at } = row;
+        if (typeof receipt_number !== "string" || !VALID_ID.test(receipt_number) ||
+            typeof status !== "string" || !Number.isSafeInteger(total_amount) || total_amount < 0 ||
+            typeof created_at !== "string") throw new Error("invalid_sale_summary");
+        return { receiptNumber:receipt_number, saleStatus:status, totalAmount:total_amount, createdAt:created_at };
+      });
+      return jsonResponse({ data:visible }, 200, session.cookieHeaders);
     }
     // Staff catalog projection: expose the barcode and selling price only.
     // Wholesale cost, margin, suppliers and internal metadata never leave this BFF.

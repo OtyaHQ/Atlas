@@ -199,4 +199,32 @@ test("protected mutations reject a contradictory browser fetch-site even with a 
   assert.equal(hasSameOrigin(viewRequest("", {headers:{origin:"https://opoint.invalid"}})), true);
 });
 
+test("purchase lookup and recent receipts route only to authorized scoped reads and hide private fields", async () => {
+  scope("CASHIER");
+  const query="view=purchase-lookup&companyId=company-a&branchId=branch-a&receipt=OTY-123";
+  for(const q of [query+"&receipt=other",query+"&branchId=branch-b","view=purchase-lookup&companyId=company-a&receipt=OTY-123",query+"&path=/admin"]) {
+    assert.equal((await readBrowserView(viewRequest(q))).status,400);
+  }
+  assert.equal((await readBrowserView(viewRequest(query.replace("company-a","company-b")))).status,403);
+  assert.equal(browserRequests.length,0);
+  const record={receiptNumber:"OTY-123",saleStatus:"COMPLETED",currency:"UGX",totalAmount:3000,completedAt:"2026-12-24",branchName:"Main",customerLinked:false,receiptStatus:"NOT_ISSUED",paymentState:"CASH_RECORDED",paymentMethod:"CASH",items:[{sku:"CABLE",name:"Cable",quantity:2,unitPrice:1500,total:3000}]};
+  browserResponse=()=>Response.json({data:{...record,customer_phone:"private",cost_amount:1500,items:[{...record.items[0],unit_cost:750}]}});
+  const result=await readBrowserView(viewRequest(query));
+  assert.equal(result.status,200);
+  assert.deepEqual(await result.json(),{data:record});
+  assert.match(result.headers.get("cache-control"),/no-store/);
+  const target=new URL(browserRequests.at(-1).url);
+  assert.equal(target.pathname,"/v1/retail/purchase-lookup");
+  assert.equal(target.searchParams.get("branchId"),"branch-a");
+  assert.equal(target.searchParams.get("receipt"),"OTY-123");
+  browserResponse=()=>Response.json({data:{...record,paymentState:"PAID"}});
+  assert.equal((await readBrowserView(viewRequest(query))).status,502);
+  browserResponse=()=>Response.json({data:[{receipt_number:"OTY-123",status:"COMPLETED",total_amount:3000,created_at:"2026-12-24",customer_name:"private",cost_amount:1500}]});
+  const recent=await readBrowserView(viewRequest("view=recent-purchases&companyId=company-a&branchId=branch-a"));
+  assert.deepEqual(await recent.json(),{data:[{receiptNumber:"OTY-123",saleStatus:"COMPLETED",totalAmount:3000,createdAt:"2026-12-24"}]});
+  assert.equal(new URL(browserRequests.at(-1).url).pathname,"/v1/sales");
+  browserResponse=()=>Response.json({error:"work_area_assignment_required"},{status:403});
+  assert.equal((await readBrowserView(viewRequest(query))).status,403);
+});
+
 test.after(() => { hooks.deregister(); delete globalThis.__opointTestBindings; });
