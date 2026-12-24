@@ -580,7 +580,7 @@ export default function OtyaWorkspace() {
             </section>}
 
             {canManageStaff && <section id="workspace-duties" tabIndex={-1} style={panel}>
-              <div style={sectionHeader}><div><p style={eyebrow}>DUTY SEPARATION</p><h2>Retail and Mobile Money assignments</h2><p style={muted}>A staff job title alone does not grant access. Assign each work area independently.</p></div><span style={counter}>{staffAssignments.length} assignments</span></div>
+              <div style={sectionHeader}><div><p style={eyebrow}>DUTY SEPARATION</p><h2>Retail and physical SIM duties</h2><p style={muted}>Agency transactions are completed on physical SIMs outside Atlas. Assign retail and accounting duties separately; an assignment never enables provider execution.</p></div><span style={counter}>{staffAssignments.length} assignments</span></div>
               <form onSubmit={createWorkAssignment} style={inviteGrid}>
                 <label style={field}>Active staff member<select required value={assignmentStaff} onChange={(e) => setAssignmentStaff(e.target.value)} style={textInput}><option value="">Select staff</option>{assignableStaff.map((person) => <option key={person.membership_id} value={person.membership_id}>{person.display_name} · {person.role_key}</option>)}</select></label>
                 <label style={field}>Branch<select required value={assignmentBranch} onChange={(e) => setAssignmentBranch(e.target.value)} style={textInput}><option value="">Select branch</option>{branches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>

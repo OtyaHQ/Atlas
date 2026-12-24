@@ -710,9 +710,17 @@ async function handle(request, env) {
       billPaymentsEnabled: false,
       airtimeAndDataEnabled: false,
       efrisSubmissionEnabled: false,
-      notice: "Financial provider execution remains disabled pending security, provider and compliance release gates.",
+      notice: "Retail product payment collection is disabled pending acceptance. Agency deposits, withdrawals, airtime and bills are performed on physical SIM/provider channels outside Atlas.",
       requestId,
     }, 200, requestId);
+  }
+
+  // Physical SIM agency transactions are external to Atlas. Fail closed even
+  // when provider flags are accidentally enabled. Keep the two exact historical
+  // GET endpoints subject to their existing identity, branch and role checks.
+  if (/^\/v1\/(?:billers|agency|payment-intents)(?:\/|$)/.test(url.pathname) &&
+      !(request.method === "GET" && ["/v1/agency/operations", "/v1/payment-intents"].includes(url.pathname))) {
+    return json({ error: "not_found", requestId }, 404, requestId);
   }
 
   if (request.method === "OPTIONS") return json({ error: "method_not_allowed", requestId }, 405, requestId);
@@ -1134,13 +1142,6 @@ async function handle(request, env) {
     const rows = await env.DB.prepare(
       "SELECT id,branch_id,provider_code,operation_type,status,amount,commission_amount,provider_reference,customer_reference_last4,recording_mode,actor_id,created_at FROM agency_operations WHERE company_id=?1 AND (?2 IS NULL OR branch_id=?2) ORDER BY created_at DESC LIMIT 100"
     ).bind(companyId, scopedBranchId).all();
-    return json({ data: rows.results || [], requestId }, 200, requestId);
-  }
-
-  if (request.method === "GET" && url.pathname === "/v1/billers") {
-    const rows = await env.DB.prepare(
-      "SELECT id,provider_code,biller_code,biller_name,category,status,updated_at FROM biller_catalog WHERE status='ACTIVE' ORDER BY category,biller_name LIMIT 200"
-    ).all();
     return json({ data: rows.results || [], requestId }, 200, requestId);
   }
 
