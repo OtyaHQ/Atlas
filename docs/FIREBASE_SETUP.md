@@ -1,5 +1,7 @@
 ## 0. Provisioning status — 21 December 2026
 
+> **Current naming notice (2026-12-25):** Historical OPoint and Omy Play registration evidence follows. Neither is the new Otya customer app. Atlas Web is the active staff interface and does not need a new Firebase credential. Use the [Otya Client Firebase setup](https://github.com/OtyaHQ/OEnd/blob/main/docs/operations/OTYA_CLIENT_FIREBASE_SETUP.md) for the new customer app. Do not follow the old provisioning steps below for a new release.
+
 The OPoint project and Android registration were independently inspected in Firebase Console on 21 December 2026. The console confirms the dedicated production project and the following Android identity. FCM HTTP v1 is enabled and the legacy API is disabled. A follow-up console inspection on 21 December confirmed SHA-1 and SHA-256 are now registered, both Android and Web registrations exist, the project is marked Production under `otyahq-org`, the plan is Spark, and Android App Check now shows Registered (Play Integrity), using the existing SHA-256 fingerprint and a one-hour token lifetime. Enforcement was not enabled; the Web app remains unregistered. The fingerprints must still be compared to the actual distribution certificate before enforcement. Google Cloud IAM and end-to-end push delivery remain unverified.
 
 | Field | Confirmed value |
