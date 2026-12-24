@@ -1,4 +1,5 @@
 import { calculateSaleAmounts } from "./sales.mjs";
+import { normalizeRetailQuoteRequest, createRetailQuote, projectCashSaleReceipt } from "./retail-collection.mjs";
 import { validateJournalLines } from "./ledger.mjs";
 import { canPerformWorkAreaWrite } from "./work-assignments.mjs";
 import { readJsonObject as readJson } from "./http-input.mjs";
@@ -41,7 +42,9 @@ async function replayOrConflict(db, companyId, scope, key, fingerprint, requestI
     return { response: json({ error: "idempotency_key_payload_conflict", requestId }, 409, requestId) };
   }
   try {
-    const body = JSON.parse(prior.response_body_json);
+    const stored = JSON.parse(prior.response_body_json);
+    // Old idempotency records can contain costAmount; redact on replay too.
+    const body = scope === "RETAIL_CASH_SALE" ? { data: projectCashSaleReceipt(stored.data) } : stored;
     return { response: json({ ...body, idempotentReplay: true }, Number(prior.response_status) || 200, requestId) };
   } catch {
     return { response: json({ error: "idempotency_record_corrupt", requestId }, 500, requestId) };
@@ -623,7 +626,7 @@ async function createCashSale(request, env, identity, membership, context) {
     data: {
       id: saleId, receiptNumber, status: "COMPLETED", currency: "UGX",
       subtotalAmount: amounts.value.subtotalAmount, discountAmount: 0, taxAmount: 0,
-      totalAmount: amounts.value.totalAmount, costAmount: amounts.value.costAmount,
+      totalAmount: amounts.value.totalAmount,
       cashSessionId: session.id,
     },
   };
@@ -699,8 +702,38 @@ async function createCashSale(request, env, identity, membership, context) {
   }
 }
 
+// Staff-assisted quote: read-only server priced preview. It does not create
+// an intent, reserve inventory, authorize a payment, or report success.
+async function quoteRetailCollection(request, env, membership, context) {
+  const access = await requireWorkArea(request, membership, context, "RETAIL", ["OWNER", "ADMIN", "MANAGER", "CASHIER"]);
+  if (access.response) return access.response;
+  const parsed = await readJson(request, 12000);
+  if (parsed.error) return json({error:parsed.error,requestId:context.requestId},parsed.status,context.requestId);
+  const normalized = normalizeRetailQuoteRequest(parsed.value);
+  if (normalized.error) return json({error:normalized.error,requestId:context.requestId},normalized.status,context.requestId);
+  const items = normalized.value;
+  const productIds = items.map(item=>item.productId);
+  const placeholders = productIds.map((_, index)=>"?"+(index+2)).join(",");
+  const result = await env.DB.prepare(
+    "SELECT id,sku,name,selling_amount,currency,track_stock,status FROM products WHERE company_id=?1 AND id IN ("+placeholders+")"
+  ).bind(context.companyId,...productIds).all();
+  const location = await env.DB.prepare(
+    "SELECT id FROM inventory_locations WHERE company_id=?1 AND branch_id=?2 AND code='MAIN' AND status='ACTIVE' LIMIT 1"
+  ).bind(context.companyId,context.scopedBranchId).first();
+  if (!location) return json({error:"active_inventory_location_required",requestId:context.requestId},409,context.requestId);
+  const stock = await env.DB.prepare(
+    "SELECT product_id,COALESCE(SUM(quantity_delta),0) AS quantity_on_hand FROM stock_movements WHERE company_id=?1 AND location_id=?2 AND product_id IN ("+productIds.map((_,index)=>"?"+(index+3)).join(",")+") GROUP BY product_id"
+  ).bind(context.companyId,location.id,...productIds).all();
+  const quoted = createRetailQuote(items,(result.results || []).map(p=>({...p,track_stock:Number(p.track_stock)})),new Map((stock.results || []).map(row=>[row.product_id,Number(row.quantity_on_hand)])));
+  if (quoted.error) return json({error:quoted.error,requestId:context.requestId},quoted.status,context.requestId);
+  return json({data:quoted.value,requestId:context.requestId},200,context.requestId);
+}
+
 export async function handleRetailWriteRoutes(request, env, identity, membership, context) {
   const url = new URL(request.url);
+  if (url.pathname === "/v1/retail/collection-quote" && request.method === "POST") {
+    return quoteRetailCollection(request, env, membership, context);
+  }
   if (url.pathname === "/v1/cash/accounts" && request.method === "POST") {
     return createCashAccount(request, env, identity, membership, context);
   }
