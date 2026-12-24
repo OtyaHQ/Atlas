@@ -41,10 +41,12 @@ export async function readBrowserView(request: Request): Promise<Response> {
   const companyId = params.get("companyId") || "";
   const view = params.get("view");
   const kind = params.get("kind") || "";
-  const allowed = new Set(["view", "companyId", ...(view === "finance-records" ? ["kind"] : [])]);
+  const search = (params.get("q") || "").trim();
+  const allowed = new Set(["view", "companyId", ...(view === "finance-records" ? ["kind"] : []), ...(view === "products" ? ["q"] : [])]);
   if (!VALID_ID.test(companyId) || [...params.keys()].some(key => !allowed.has(key) || params.getAll(key).length !== 1)) {
     return jsonResponse({ error: "invalid_company_query" }, 400);
   }
+  if (search.length > 80 || /[\u0000-\u001f\u007f]/.test(search)) return jsonResponse({ error: "invalid_catalog_search" }, 400);
   let path: string;
   switch (view) {
     case "products": path = "/v1/products"; break;
@@ -70,6 +72,7 @@ export async function readBrowserView(request: Request): Promise<Response> {
   const target = new URL(path, "https://opoint");
   target.searchParams.set("companyId", companyId);
   if (view === "finance-records") target.searchParams.set("kind", kind);
+  if (view === "products" && search) target.searchParams.set("q", search);
   let upstream: Response;
   try {
     upstream = await bindings.OPOINT_API.fetch(new Request(target, {
@@ -92,13 +95,16 @@ export async function readBrowserView(request: Request): Promise<Response> {
     } else if (!Array.isArray(data) || data.some(row => !row || typeof row !== "object" || Array.isArray(row))) {
       throw new Error("invalid_data");
     }
-    // The migrated catalog needs only the columns that OWeb displayed. Costs,
-    // descriptions and other operational metadata remain in the owning API.
+    // Staff catalog projection: expose the barcode and selling price only.
+    // Wholesale cost, margin, suppliers and internal metadata never leave this BFF.
     const visibleData = view === "products" && Array.isArray(data)
       ? data.map(row => {
-          const { id, name, sku, unit_of_measure, status } = row;
+          const { id, name, sku, unit_of_measure, status, barcode, selling_amount, currency } = row;
           if (typeof id !== "string") throw new Error("invalid_product");
-          return { id, name, sku, unit_of_measure, status };
+          const validPrice = currency === "UGX" && Number.isSafeInteger(selling_amount) && selling_amount >= 0;
+          return { id, name, sku, unit_of_measure, status,
+            ...(typeof barcode === "string" ? { barcode } : {}),
+            ...(validPrice ? { selling_amount, currency } : {}) };
         })
       : data;
     // Never expose unrecognized envelope fields or service response headers.
