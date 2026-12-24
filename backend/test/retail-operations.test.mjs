@@ -73,3 +73,11 @@ test("physical stock transfer and return intake reject unconfirmed or mismatched
  assert.equal(normalizeReturnRequest({...returned,refundIssued:true}),null);
  assert.equal(normalizeReturnRequest({...returned,confirmPhysicalReturn:false}),null);
 });
+
+test("retail IDs are exact and cannot be silently shortened or changed to walk-in", () => {
+  const sale={paymentMethod:"CASH",cashSessionId:"session-001",items:[{productId:"p1",quantity:1}]};
+  for(const bad of [{...sale,cashSessionId:"x".repeat(81)},{...sale,items:[{productId:"p1 ",quantity:1}]},{...sale,customerId:"x".repeat(81)},{...sale,customerId:0}])
+    assert.equal(validateRetailSaleRequest(bad).status,400);
+  assert.equal(validateRetailSaleRequest({...sale,customerId:null}).value.customerId,null);
+  assert.equal(normalizeTransferRequest({sourceLocationId:"a".repeat(81),destinationLocationId:"b",productId:"p1",quantity:1,reason:"stock received",confirmPhysicalTransfer:true}),null);
+});

@@ -176,9 +176,23 @@ async function sha256(value) {
   return Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
+// Scope identifiers are security selectors, never display text. Reject
+// duplicates, conflicting header/query values and oversized IDs rather than
+// silently trimming or truncating them into a different resource identifier.
+function exactScope(request, params, name, header) {
+  const values = params.getAll(name);
+  const supplied = request.headers.get(header);
+  const valid = value => typeof value === "string" && /^[A-Za-z0-9._:-]{1,80}$/.test(value);
+  if (values.length > 1 || (values.length === 1 && !valid(values[0])) ||
+      (supplied !== null && !valid(supplied))) return { error: "invalid_scope_identifier" };
+  if (supplied !== null && values.length === 1 && supplied !== values[0])
+    return { error: "scope_selector_conflict" };
+  return { value: supplied ?? values[0] ?? null };
+}
+
 async function verifyIdentity(request, env) {
   const authorization = request.headers.get("authorization") || "";
-  if (!authorization.startsWith("Bearer ") || authorization.length > 8192) return { response: json({ error: "unauthorized" }, 401) };
+  if (!/^Bearer [A-Za-z0-9._~+/-]+=*$/.test(authorization) || authorization.length > 8192) return { response: json({ error: "unauthorized" }, 401) };
   if (!env.OID?.fetch) return { response: json({ error: "identity_service_unavailable" }, 503) };
   try {
     const response = await env.OID.fetch(new Request("https://oid/auth/verify", {
@@ -187,21 +201,26 @@ async function verifyIdentity(request, env) {
       signal: AbortSignal.timeout(8000),
     }));
     if (response.status === 401 || response.status === 403) {
+      void response.body?.cancel().catch(() => {});
       return { response: json({ error: "unauthorized" }, 401) };
     }
     // A temporary OID outage or rate limit is not evidence that the user token
     // is invalid. Return 503 so the browser preserves its session and can retry.
-    if (!response.ok) {
+    if (!response.ok || !/^application\/json(?:\s*;|$)/i.test(response.headers.get("content-type") || "")) {
+      void response.body?.cancel().catch(() => {});
       return { response: json({ error: "identity_service_unavailable" }, 503) };
     }
-    const data = await response.json();
-    if (data?.ok !== true || typeof data.user_id !== "string" || !data.user_id.trim()) {
+    const parsed = await readJson(response, 16_384);
+    if (parsed.error) return { response: json({ error: "identity_service_unavailable" }, 503) };
+    const data = parsed.value;
+    if (data?.ok !== true || typeof data.user_id !== "string" || !data.user_id ||
+        data.user_id.length > 256 || /[\s\u0000-\u001f\u007f]/.test(data.user_id)) {
       return { response: json({ error: "unauthorized" }, 401) };
     }
     return {
       identity: {
         userId: data.user_id,
-        email: typeof data.email === "string" ? data.email.toLowerCase() : null,
+        email: typeof data.email === "string" && data.email.length <= 254 && !/[\s\u0000-\u001f\u007f]/.test(data.email) ? data.email.toLowerCase() : null,
         emailVerified: data.email_verified === true || data.email_verified === 1 || data.email_verified === "true",
       },
     };
@@ -354,7 +373,7 @@ async function handleWorkAssignmentRoutes(request, env, identity, membership, ur
     const normalized = normalizeWorkAssignment(parsed.value);
     if (normalized.error) return json({ error: normalized.error, requestId }, 400, requestId);
     const input = normalized.value;
-    const idempotencyKey = clean(request.headers.get("idempotency-key"), 128);
+    const idempotencyKey = request.headers.get("idempotency-key") || "";
     if (!/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
       return json({ error: "idempotency_key_required", requestId }, 400, requestId);
     }
@@ -472,7 +491,7 @@ async function createCompany(request, env, identity, body) {
   const displayName = normalizeCompanyName(body.displayName);
   const legalName = clean(body.legalName, 180) || null;
   const branchName = clean(body.branchName || "Main branch", 100) || "Main branch";
-  const idempotencyKey = clean(request.headers.get("idempotency-key"), 128);
+  const idempotencyKey = request.headers.get("idempotency-key") || "";
   if (displayName.length < 2) return json({ error: "company_name_required" }, 400);
   if (!/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) return json({ error: "idempotency_key_required" }, 400);
   const ownerName = clean(body.ownerName, 120) || identity.email?.split("@")[0] || "Owner";
@@ -571,7 +590,7 @@ async function createBranch(request, env, identity, membership, body, requestId)
   const normalized = normalizeBranchInput(body);
   if (normalized.error) return json({ error: normalized.error, requestId }, 400, requestId);
   const input = normalized.value;
-  const idempotencyKey = clean(request.headers.get("idempotency-key"), 128);
+  const idempotencyKey = request.headers.get("idempotency-key") || "";
   if (!/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
     return json({ error: "idempotency_key_required", requestId }, 400, requestId);
   }
@@ -766,7 +785,11 @@ async function handle(request, env) {
     return createCompany(request, env, identity, parsed.value);
   }
 
-  const companyId = clean(request.headers.get("x-company-id") || url.searchParams.get("companyId"), 80);
+  const companyScope = exactScope(request, url.searchParams, "companyId", "x-company-id");
+  const branchScope = exactScope(request, url.searchParams, "branchId", "x-branch-id");
+  if (companyScope.error || branchScope.error)
+    return json({ error: companyScope.error || branchScope.error, requestId }, 400, requestId);
+  const companyId = companyScope.value;
   const membership = await requireMembership(env, identity.userId, companyId);
   if (!membership) return json({ error: "company_access_denied", requestId }, 403, requestId);
   const phoneVerificationResponse = await handleOpointPhoneVerification(request, env, membership, url, requestId);
@@ -839,7 +862,7 @@ async function handle(request, env) {
     return json({ data: rows.results || [], requestId }, 200, requestId);
   }
 
-  const requestedBranchId = clean(request.headers.get("x-branch-id") || url.searchParams.get("branchId"), 80) || null;
+  const requestedBranchId = branchScope.value;
   if (!privileged && membership.branch_id && requestedBranchId && membership.branch_id !== requestedBranchId) {
     return json({ error: "branch_access_denied", requestId }, 403, requestId);
   }

@@ -7,6 +7,7 @@ import { canPerformWorkAreaWrite } from "./work-assignments.mjs";
 import { readJsonObject as readJson } from "./http-input.mjs";
 
 const MAX_UGX = 1_000_000_000_000;
+const exactId = value => typeof value === "string" && /^[A-Za-z0-9._:-]{1,80}$/.test(value) ? value : null;
 const clean = (value, max = 160) => typeof value === "string"
   ? value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max)
   : "";
@@ -31,7 +32,7 @@ async function sha256(value) {
 }
 
 function idempotencyKey(request) {
-  const key = clean(request.headers.get("idempotency-key"), 80);
+  const key = request.headers.get("idempotency-key") || "";
   return /^[A-Za-z0-9._:-]{8,80}$/.test(key) ? key : "";
 }
 
@@ -92,7 +93,7 @@ export function validateRetailSaleRequest(body) {
   if (clean(body?.paymentMethod, 24).toUpperCase() !== "CASH") {
     return { error: "payment_method_not_enabled", status: 422 };
   }
-  const cashSessionId = clean(body?.cashSessionId, 80);
+  const cashSessionId = exactId(body?.cashSessionId);
   if (!cashSessionId) return { error: "cash_session_required", status: 400 };
   if (!Array.isArray(body?.items) || body.items.length < 1 || body.items.length > 40) {
     return { error: "sale_requires_1_to_40_lines", status: 400 };
@@ -100,7 +101,7 @@ export function validateRetailSaleRequest(body) {
   const seen = new Set();
   const items = [];
   for (const line of body.items) {
-    const productId = clean(line?.productId, 80);
+    const productId = exactId(line?.productId);
     const quantity = line?.quantity;
     if (!productId || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 10_000 || seen.has(productId)) {
       return { error: "invalid_sale_items", status: 400 };
@@ -117,7 +118,9 @@ export function validateRetailSaleRequest(body) {
   }
   const allSerials=items.flatMap(item=>item.serials||[]);
   if(allSerials.length>40 || new Set(allSerials).size!==allSerials.length) return {error:"invalid_sale_serials",status:400};
-  const customerId = clean(body?.customerId, 80) || null;
+  const customerId = body?.customerId == null || body.customerId === "" ? null : exactId(body.customerId);
+  if (body?.customerId != null && body.customerId !== "" && !customerId)
+    return { error: "invalid_customer_reference", status: 400 };
   const tenderedAmount = body?.tenderedAmount;
   if (tenderedAmount !== undefined && (!Number.isSafeInteger(tenderedAmount) || tenderedAmount <= 0 || tenderedAmount > MAX_UGX))
     return {error:"invalid_cash_tender",status:400};
@@ -550,18 +553,20 @@ async function createCashSale(request, env, identity, membership, context) {
     ...(normalized.value.tenderedAmount === undefined ? {} : {tenderedAmount:normalized.value.tenderedAmount}),
   };
   const fingerprint = await sha256(JSON.stringify(saleInput));
-  const replay = await replayOrConflict(env.DB, context.companyId, "RETAIL_CASH_SALE", key, fingerprint, context.requestId);
-  if (replay.response) return replay.response;
 
   const session = await env.DB.prepare(
     "SELECT cs.id,cs.branch_id,cs.opened_by,cs.expected_closing_amount,cs.status,ca.id AS cash_account_id,ca.ledger_account_id,ca.work_area,ca.account_type FROM cash_sessions cs JOIN cash_accounts ca ON ca.company_id=cs.company_id AND ca.id=cs.cash_account_id WHERE cs.company_id=?1 AND cs.id=?2 LIMIT 1"
   ).bind(context.companyId, saleInput.cashSessionId).first();
   if (!session || session.branch_id !== context.scopedBranchId) return json({ error: "cash_session_not_found", requestId: context.requestId }, 404, context.requestId);
-  if (session.status !== "OPEN" || session.work_area !== "RETAIL" || session.account_type !== "CASH_DRAWER") {
-    return json({ error: "open_retail_cash_session_required", requestId: context.requestId }, 409, context.requestId);
-  }
+  // Replayed receipts are still protected by current session ownership.
+  // Closed sessions may replay original receipts, but never post a new sale.
   if (session.opened_by !== identity.userId && !context.privileged) {
     return json({ error: "cash_session_operator_mismatch", requestId: context.requestId }, 403, context.requestId);
+  }
+  const replay = await replayOrConflict(env.DB, context.companyId, "RETAIL_CASH_SALE", key, fingerprint, context.requestId);
+  if (replay.response) return replay.response;
+  if (session.status !== "OPEN" || session.work_area !== "RETAIL" || session.account_type !== "CASH_DRAWER") {
+    return json({ error: "open_retail_cash_session_required", requestId: context.requestId }, 409, context.requestId);
   }
 
   let customerName = null;
@@ -940,7 +945,7 @@ async function recordRetailHandover(request,env,identity,membership,context,part
 
 export function normalizeTransferRequest(body) {
   if(!body||Object.keys(body).some(k=>!["sourceLocationId","destinationLocationId","productId","quantity","reason","confirmPhysicalTransfer"].includes(k))||body.confirmPhysicalTransfer!==true)return null;
-  const source=clean(body.sourceLocationId,80),destination=clean(body.destinationLocationId,80),product=clean(body.productId,80),reason=clean(body.reason,240);
+  const source=exactId(body.sourceLocationId),destination=exactId(body.destinationLocationId),product=exactId(body.productId),reason=clean(body.reason,240);
   if(!source||!destination||source===destination||!product||!Number.isSafeInteger(body.quantity)||body.quantity<1||body.quantity>100000||reason.length<4)return null;
   return {sourceLocationId:source,destinationLocationId:destination,productId:product,quantity:body.quantity,reason};
 }

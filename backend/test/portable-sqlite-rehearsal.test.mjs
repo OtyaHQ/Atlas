@@ -146,6 +146,19 @@ test("real backend boots all canonical migrations, enforces authentication, and 
     const saleReplay = await post("/v1/sales", saleBody, "portable-sale-001");
     assert.ok([200, 201].includes(saleReplay.status), await saleReplay.clone().text());
     assert.equal((await saleReplay.json()).idempotentReplay, true);
+    // An overlong key cannot truncate into a legitimate idempotency key.
+    assert.equal((await post("/v1/sales",saleBody,"x".repeat(81))).status,400);
+    // Another authorized cashier may work at this branch but cannot replay
+    // another operator's cash sale with a copied request/key.
+    db.sqlite.exec("SAVEPOINT synthetic_replay_scope");
+    try {
+      db.sqlite.prepare("INSERT INTO staff_memberships(id,company_id,branch_id,identity_subject,display_name,role_key,status) VALUES (?,?,?,?,?,'CASHIER','ACTIVE')").run("synthetic-replay-cashier",data.company.id,data.branch.id,"synthetic-other","Other Cashier");
+      db.sqlite.prepare("INSERT INTO staff_work_assignments(id,company_id,staff_membership_id,branch_id,work_area,duty_role,status,idempotency_key,request_fingerprint,reason,created_by) VALUES (?,?,?,?,'RETAIL','OPERATOR','ACTIVE',?,?,?,?)").run("synthetic-replay-assignment",data.company.id,"synthetic-replay-cashier",data.branch.id,"synthetic-replay-assignment","test-fingerprint","Synthetic replay scope test","synthetic-owner");
+      const denied=await call("/v1/sales",{token:"synthetic-other",method:"POST",body:saleBody,headers:{...retailHeaders,"idempotency-key":"portable-sale-001"}});
+      assert.equal(denied.status,403,await denied.clone().text());
+      assert.equal((await denied.json()).error,"cash_session_operator_mismatch");
+    } finally { db.sqlite.exec("ROLLBACK TO synthetic_replay_scope; RELEASE synthetic_replay_scope"); }
+
     assert.equal(await db.DB.prepare("SELECT count(*) AS n FROM sales").first("n"), 1);
     assert.equal(await db.DB.prepare("SELECT count(*) AS n FROM issued_receipts").first("n"), 1);
     assert.equal(await db.DB.prepare("SELECT count(*) AS n FROM receipt_events WHERE event_type='ISSUED'").first("n"), 1);
