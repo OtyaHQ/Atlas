@@ -1,6 +1,7 @@
 import {
   assignmentMatchesScope,
   canManageWorkAssignments,
+  canPerformWorkAreaWrite,
   WORK_AREAS,
   normalizeAssignmentStatus,
   normalizeWorkAssignment,
@@ -37,12 +38,12 @@ const REQUIRED_TABLES = [
   "asset_assignments", "provider_relationships", "provider_outlet_accounts", "provider_operator_profiles",
   "provider_balance_observations", "capture_records", "capture_extractions", "provider_statement_imports",
   "provider_transaction_records", "provider_statement_rows", "provider_message_captures",
-  "issued_receipts", "receipt_events",
+  "issued_receipts", "receipt_events", "retail_handover_events", "retail_serial_units", "retail_serial_allocations", "retail_pickup_events", "retail_pickup_serials", "retail_stock_transfers", "retail_return_events", "retail_return_serials",
   "governance_documents", "company_legal_profiles", "company_legal_profile_events",
   "compliance_obligations", "compliance_obligation_events", "governance_document_events",
 ];
 const REQUIRED_INDEXES = [
-  "idx_reconciliation_company_branch_type_date_without_provider",
+  "idx_reconciliation_company_branch_type_date_without_provider", "idx_retail_serial_product_branch", "idx_retail_serial_sale", "idx_retail_pickup_sale", "idx_retail_return_sale",
 ];
 const REQUIRED_GUARDS = [
   "companies_single_company_guard", "branches_one_active_primary_per_company", "branch_primary_status_guard",
@@ -59,6 +60,10 @@ const REQUIRED_GUARDS = [
   "provider_transaction_records_no_update",
   "provider_transaction_records_no_delete",
   "provider_outlet_account_active_guard",
+  "retail_transfer_scope_guard", "retail_transfer_stock_guard", "retail_transfer_movement_no_update", "retail_transfer_movement_no_delete", "retail_return_scope_guard", "retail_return_quantity_guard", "retail_return_serial_guard", "retail_return_serial_insert", "retail_return_serial_link_guard", "retail_stock_transfers_no_update", "retail_stock_transfers_no_delete", "retail_return_events_no_update", "retail_return_events_no_delete", "retail_return_serials_no_update", "retail_return_serials_no_delete",
+  "retail_serial_registration_guard", "retail_serial_allocation_guard", "retail_serial_receipt_guard", "retail_pickup_scope_guard", "legacy_handover_pickup_guard", "retail_pickup_quantity_guard", "retail_pickup_serial_guard", "retail_pickup_serial_insert", "retail_pickup_serial_link_guard",
+  "retail_serial_units_no_update", "retail_serial_units_no_delete", "retail_serial_allocations_no_update", "retail_serial_allocations_no_delete", "retail_pickup_events_no_update", "retail_pickup_events_no_delete", "retail_pickup_serials_no_update", "retail_pickup_serials_no_delete",
+  "retail_handover_scope_guard", "retail_handover_quantity_guard", "retail_handover_no_update", "retail_handover_no_delete",
   "issued_receipts_source_guard",
   "issued_receipts_no_delete",
   "issued_receipt_events_no_update",
@@ -681,7 +686,7 @@ async function handle(request, env) {
       const missingTables = REQUIRED_TABLES.filter(name => !names.has(name));
       const missingGuards = REQUIRED_GUARDS.filter(name => !names.has(name));
       const missingIndexes = REQUIRED_INDEXES.filter(name => !names.has(name));
-      const requiredMigrations = ["0001_opoint_core", "0002_operational_hardening", "0003_financial_integrity_guards", "0004_staff_work_assignments", "0005_enterprise_automation", "0006_message_capture_and_receipts", "0007_provider_operator_access", "0008_staff_invitations", "0009_cash_session_lifecycle", "0010_provider_float_integrity", "0011_single_company_guard", "0012_branch_operations_metadata", "0013_company_governance_compliance", "0014_journal_branch_scope", "0015_reconciliation_null_provider_scope"];
+      const requiredMigrations = ["0001_opoint_core", "0002_operational_hardening", "0003_financial_integrity_guards", "0004_staff_work_assignments", "0005_enterprise_automation", "0006_message_capture_and_receipts", "0007_provider_operator_access", "0008_staff_invitations", "0009_cash_session_lifecycle", "0010_provider_float_integrity", "0011_single_company_guard", "0012_branch_operations_metadata", "0013_company_governance_compliance", "0014_journal_branch_scope", "0015_reconciliation_null_provider_scope", "0016_retail_handover", "0017_retail_pickups_and_serial_units", "0018_retail_returns_transfers"];
       const missingMigrations = requiredMigrations.filter(name => !migrationNames.has(name));
       const ready = missingTables.length === 0 && missingGuards.length === 0 && missingIndexes.length === 0 && missingMigrations.length === 0;
       return json({ service: "Opoint", status: ready ? "ready" : "schema_not_ready", schemaReady: ready, requestId }, ready ? 200 : 503, requestId);
@@ -974,6 +979,19 @@ async function handle(request, env) {
     return json({ data: rows.results || [], requestId }, 200, requestId);
   }
 
+  if (request.method === "GET" && url.pathname === "/v1/retail/stock-options") {
+    if(!privileged)return json({error:"owner_or_admin_required",requestId},403,requestId);
+    const rows=await env.DB.prepare(`SELECT p.id AS product_id,p.sku,p.name,l.id AS location_id,l.branch_id,b.name AS branch_name,l.name AS location_name,CASE WHEN l.code IN ('MAIN','BR-'||b.branch_code||'-MAIN') THEN 1 ELSE 0 END AS serial_registration_allowed,
+      COALESCE(SUM(m.quantity_delta),0) AS quantity_on_hand,
+      EXISTS(SELECT 1 FROM retail_serial_units u WHERE u.company_id=p.company_id AND u.product_id=p.id) AS serial_required
+      FROM products p JOIN inventory_locations l ON l.company_id=p.company_id AND l.status='ACTIVE'
+      JOIN branches b ON b.company_id=l.company_id AND b.id=l.branch_id AND b.status='ACTIVE'
+      LEFT JOIN stock_movements m ON m.company_id=p.company_id AND m.product_id=p.id AND m.location_id=l.id
+      WHERE p.company_id=?1 AND p.status='ACTIVE' AND p.track_stock=1
+      GROUP BY p.id,l.id ORDER BY p.name,b.name,l.name LIMIT 500`).bind(companyId).all();
+    return json({data:rows.results||[],requestId},200,requestId);
+  }
+
   if (request.method === "GET" && url.pathname === "/v1/stock") {
     const area = await requireArea("RETAIL");
     if (area.response) return area.response;
@@ -992,7 +1010,14 @@ async function handle(request, env) {
     if (!reference || url.searchParams.getAll("receipt").length !== 1) return json({ error: "invalid_receipt", requestId }, 400, requestId);
     const row = await env.DB.prepare(PURCHASE_LOOKUP_SQL).bind(companyId, scopedBranchId, reference).first();
     if (!row) return json({ error: "purchase_not_found", requestId }, 404, requestId);
-    return json({ data: projectPurchaseLookup(row), requestId }, 200, requestId);
+    const purchase=projectPurchaseLookup(row);
+    const pickupAllowed=purchase.cashReceiptPrintable && ["NOT_RECORDED","PARTIAL"].includes(purchase.pickupStatus) &&
+      membership.company_status==="ACTIVE" && ["OWNER","ADMIN","MANAGER","CASHIER"].includes(membership.role_key) &&
+      (privileged || canPerformWorkAreaWrite(area.assignment,["OPERATOR","SUPERVISOR","APPROVER"]));
+    const returnAllowed=membership.company_status==="ACTIVE" && ["OWNER","ADMIN","MANAGER","CASHIER"].includes(membership.role_key) &&
+      (privileged || canPerformWorkAreaWrite(area.assignment,["OPERATOR","SUPERVISOR","APPROVER"])) &&
+      ["COMPLETED","PARTIALLY_REFUNDED","REFUNDED"].includes(purchase.saleStatus) && purchase.returnItems.some(x=>x.remaining>0);
+    return json({ data: {...purchase,pickupAllowed,returnAllowed}, requestId }, 200, requestId);
   }
 
   if (request.method === "GET" && url.pathname === "/v1/sales") {

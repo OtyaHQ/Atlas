@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 
 import ProductCatalog from "./product-catalog";
 import PurchaseLookup from "./purchase-lookup";
+import StockControls from "./stock-controls";
 import FinanceControlPanel from "../../dashboard/app/workforce/finance-control-panel";
 import "./browser-views.css";
 import { workspaceRequestFeedback } from "./workspace-request-feedback";
@@ -554,6 +555,7 @@ export default function OtyaWorkspace() {
             {membership.status === "ACTIVE" && <div className="opoint-browser-views">
               <div id="workspace-catalog" tabIndex={-1}><ProductCatalog key={companyId} companyId={companyId}/></div>
               <div id="workspace-purchases" tabIndex={-1}><PurchaseLookup key={companyId} companyId={companyId} branches={branches} defaultBranch={membership.branch_id}/></div>
+              {["OWNER","ADMIN"].includes(role) && <StockControls key={companyId} companyId={companyId}/>}
               {["OWNER", "ADMIN", "ACCOUNTANT", "AUDITOR"].includes(role) && <div id="workspace-finance" tabIndex={-1}><FinanceControlPanel key={companyId} companyId={companyId} endpoint="/api/otyapoint/browser-views"/></div>}
             </div>}
 
