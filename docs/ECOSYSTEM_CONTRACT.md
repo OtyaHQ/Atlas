@@ -1,5 +1,7 @@
 # Otya ecosystem integration contract
 
+> **Current naming notice (2026-12-25):** Historical naming and service map follows. The current application products are Otya and Atlas; OPoint/OtyaPoint, OWeb and the media app names are technical or historical only. Review the [current ecosystem naming standard](https://github.com/OtyaHQ/OEnd/blob/main/docs/architecture/ECOSYSTEM_NAMING_STANDARD.md). The isolation and server-side authorization rules still apply.
+
 ## Purpose
 
 This contract defines how OtyaPoint relates to Otya products without merging their data, permissions, or production risk. It is the source-of-truth boundary for implementation work across the PeterSmart Link / Otya ecosystem.

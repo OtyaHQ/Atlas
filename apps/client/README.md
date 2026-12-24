@@ -8,14 +8,14 @@ This historical Flutter source is retained for reference, regression verificatio
 
 The Opoint product has one business system and two primary clients:
 - **Opoint Android** — this Flutter project, for phones and Android tablets.
-- **OWeb** — the canonical browser client, maintained in the separate `OtyaHQ/OWeb` repository. The public corporate website remains on OEnd, and public developer documentation remains on OHub.
+- **Atlas Web** — the canonical browser client, maintained in `OtyaHQ/OEnd` at `apps/oweb`. The public corporate website remains on OEnd, and public developer documentation remains on OHub.
 
 Both clients use the same Opoint API and server-authoritative business rules. Do not build or publish a second competing Flutter Web workspace. The Flutter Web target is not the official browser product; browser sign-in remains disabled until its host-only session boundary is reviewed. Keep the Android release path independent from OWeb deployments.
 
 ## Product and security boundaries
 
 - App origin (current Otya-operated profile): `https://opoint.otya.site`.
-- OWeb repository: `https://github.com/OtyaHQ/OWeb`.
+- Atlas Web source: `https://github.com/OtyaHQ/OEnd/tree/main/apps/oweb`.
 - API gateway: `https://api.otya.site/v1/opoint`.
 - Otya ID authenticates the person for the existing Otya-operated profile. Opoint independently authorizes company membership, branch scope, workforce roles and financial permissions.
 - A public Otya ID does not grant business access. Users without active membership receive an invitation/onboarding state.
