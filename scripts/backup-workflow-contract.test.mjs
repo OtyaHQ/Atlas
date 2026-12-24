@@ -61,6 +61,14 @@ test("staging diagnostics require a dedicated token without a production fallbac
     const staging = readFileSync(new URL("../.github/workflows/" + path, import.meta.url), "utf8")
     assert.match(staging, /Configure the dedicated CLOUDFLARE_API_TOKEN_STAGING secret/)
     assert.doesNotMatch(staging, /secrets\.CLOUDFLARE_API_TOKEN\s/);
+    const preflight = staging.indexOf("      - name: Verify dedicated staging account token before deployment")
+    assert.ok(preflight >= 0)
+    const preflightStep = staging.slice(preflight, staging.indexOf("      - name:", preflight + 1))
+    assert.match(preflightStep, /CLOUDFLARE_API_TOKEN_STAGING:\s*\$\{\{ secrets\.CLOUDFLARE_API_TOKEN_STAGING \}\}/)
+    assert.match(preflightStep, /run: node scripts\/verify-staging-token\.mjs/)
+    assert.match(staging, /persist-credentials: false/)
+    assert.ok(preflight < staging.indexOf(path === "deploy-opoint-staging.yml" ? "Dry-run the authoritative Opoint staging Worker" : "Require private Otya ID and OtyaPoint API Workers"))
+
   }
 })
 
