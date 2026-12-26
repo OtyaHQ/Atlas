@@ -23,6 +23,7 @@ import { handleGovernanceRoutes } from "./governance.mjs";
 import { handleHrRoutes } from "./hr.mjs";
 import { handleFinanceRoutes } from "./finance.mjs";
 import { readJsonObject as readJson } from "./http-input.mjs";
+import { handleCustomerReceiptHistory } from "./customer-receipt-history.mjs";
 
 const REQUIRED_TABLES = [
   "companies", "branches", "staff_memberships", "company_creation_requests", "idempotency_records",
@@ -38,12 +39,12 @@ const REQUIRED_TABLES = [
   "asset_assignments", "provider_relationships", "provider_outlet_accounts", "provider_operator_profiles",
   "provider_balance_observations", "capture_records", "capture_extractions", "provider_statement_imports",
   "provider_transaction_records", "provider_statement_rows", "provider_message_captures",
-  "issued_receipts", "receipt_events", "retail_handover_events", "retail_serial_units", "retail_serial_allocations", "retail_pickup_events", "retail_pickup_serials", "retail_stock_transfers", "retail_return_events", "retail_return_serials",
+  "issued_receipts", "receipt_events", "customer_receipt_owners", "retail_handover_events", "retail_serial_units", "retail_serial_allocations", "retail_pickup_events", "retail_pickup_serials", "retail_stock_transfers", "retail_return_events", "retail_return_serials",
   "governance_documents", "company_legal_profiles", "company_legal_profile_events",
   "compliance_obligations", "compliance_obligation_events", "governance_document_events",
 ];
 const REQUIRED_INDEXES = [
-  "idx_reconciliation_company_branch_type_date_without_provider", "idx_retail_serial_product_branch", "idx_retail_serial_sale", "idx_retail_pickup_sale", "idx_retail_return_sale",
+  "idx_reconciliation_company_branch_type_date_without_provider", "idx_retail_serial_product_branch", "idx_retail_serial_sale", "idx_retail_pickup_sale", "idx_retail_return_sale", "idx_customer_receipt_owner_subject",
 ];
 const REQUIRED_GUARDS = [
   "companies_single_company_guard", "branches_one_active_primary_per_company", "branch_primary_status_guard",
@@ -65,6 +66,7 @@ const REQUIRED_GUARDS = [
   "retail_serial_units_no_update", "retail_serial_units_no_delete", "retail_serial_allocations_no_update", "retail_serial_allocations_no_delete", "retail_pickup_events_no_update", "retail_pickup_events_no_delete", "retail_pickup_serials_no_update", "retail_pickup_serials_no_delete",
   "retail_handover_scope_guard", "retail_handover_quantity_guard", "retail_handover_no_update", "retail_handover_no_delete",
   "issued_receipts_source_guard",
+  "customer_receipt_owner_insert_guard", "customer_receipt_owners_immutable", "customer_receipt_owners_retained",
   "issued_receipts_no_delete",
   "issued_receipt_events_no_update",
   "issued_receipt_events_no_delete",
@@ -727,6 +729,7 @@ async function handle(request, env) {
       aiAssistantEnabled: false,
       phoneVerificationEnabled: env.PHONE_VERIFICATION_ENABLED === "true",
       salesPostingEnabled: true,
+      automaticCustomerReceiptsEnabled: env.CLIENT_AUTOMATIC_RECEIPTS_ENABLED === "true",
       journalPostingEnabled: true,
       cashMovementEnabled: true,
       openingStockEnabled: true,
@@ -752,6 +755,7 @@ async function handle(request, env) {
   const verified = await verifyIdentity(request, env);
   if (verified.response) return verified.response;
   const identity = verified.identity;
+  if (url.pathname === '/v1/client/receipts') return handleCustomerReceiptHistory(request,env,identity,requestId);
 
   const myProviderOperatorAssignments = await handleMyProviderOperatorAssignments(request, env, identity, requestId);
   if (myProviderOperatorAssignments) return myProviderOperatorAssignments;

@@ -43,11 +43,26 @@ test("real backend boots all canonical migrations, enforces authentication, and 
     bootstrapRehearsal(db.sqlite);
     assert.throws(() => bootstrapRehearsal(db.sqlite), /empty/);
     // In-process fixture only; no listening HTTP service, network call or real identity.
+    let receiptRoutingCalls = 0;
+    const fakeReceiptToken = 'synthetic-only-receipt-service-secret-123456789';
     const OID = { async fetch(req) {
       assert.equal(new URL(req.url).hostname, "oid");
-      assert.equal(new URL(req.url).pathname, "/auth/verify");
       const token = req.headers.get("authorization");
-      if (!["Bearer synthetic-owner", "Bearer synthetic-other"].includes(token)) return new Response(null, { status: 401 });
+      const path = new URL(req.url).pathname;
+      if (path === '/internal/atlas/receipt-recipient') {
+        receiptRoutingCalls++;
+        assert.equal(req.method,'POST');
+        assert.equal(token,'Bearer synthetic-owner');
+        assert.equal(req.headers.get('x-otya-service'),'atlas-receipts');
+        assert.equal(req.headers.get('x-otya-service-token'),fakeReceiptToken);
+        const payload = await req.json();
+        assert.equal(payload.phone_number,'+256700000000');
+        assert.equal(typeof payload.branch_id,'string');
+        return Response.json({ok:true,recipient_subject:'synthetic-receipt-account'});
+      }
+      if (path === '/auth/client/onboarding/status') return Response.json({ok:true,user_id:token.slice(7),ready:true,email_verified:true,phone_verified:true});
+      assert.equal(path, "/auth/verify");
+      if (!["Bearer synthetic-owner", "Bearer synthetic-other", "Bearer synthetic-receipt-account"].includes(token)) return new Response(null, { status: 401 });
       return Response.json({ ok: true, user_id: token.slice(7), email: token.slice(7) + "@local.invalid", email_verified: true });
     } };
     const env = { DB: db.DB, OID, OTYAPOINT_BOOTSTRAP_OWNER_ID: "synthetic-owner", PAYMENT_EXECUTION_ENABLED: "false",
@@ -61,6 +76,8 @@ test("real backend boots all canonical migrations, enforces authentication, and 
     const caps = await (await call("/v1/capabilities")).json();
     assert.equal(caps.paymentsEnabled, false);
     assert.equal(caps.providerExecutionEnabled, false);
+    assert.equal(caps.automaticCustomerReceiptsEnabled,false);
+    assert.equal((await call('/v1/client/receipts',{token:'synthetic-receipt-account'})).status,503);
     const options = { method: "POST", body: { displayName: "Synthetic Company", branchName: "Main", ownerName: "Owner" }, headers: { "idempotency-key": "portable-test-001" } };
     assert.equal((await call("/v1/companies", { ...options, token: "synthetic-other" })).status, 403);
     const created = await call("/v1/companies", options);
@@ -100,8 +117,15 @@ test("real backend boots all canonical migrations, enforces authentication, and 
     assert.equal(sessionResponse.status, 201, await sessionResponse.clone().text());
     const session = (await sessionResponse.json()).data;
     db.sqlite.prepare("INSERT INTO customers(id,company_id,customer_ref,display_name,email) VALUES (?,?,?,?,?)").run("synthetic-customer",data.company.id,"SAMPLE","Original Customer","private@example.invalid");
-    const saleBody = { paymentMethod: "CASH", cashSessionId: session.id, items: [{ productId: product.id, quantity: 2 }],customerId:"synthetic-customer",tenderedAmount:5000 };
+    // Both gates are enabled only in this in-process synthetic test.
+    env.CLIENT_AUTOMATIC_RECEIPTS_ENABLED='true';
+    env.CLIENT_RECEIPT_HISTORY_ENABLED='true';
+    env.CLIENT_RECEIPT_SERVICE_TOKEN=fakeReceiptToken;
+    const saleBody = { paymentMethod: "CASH", cashSessionId: session.id, items: [{ productId: product.id, quantity: 2 }],customerId:"synthetic-customer",tenderedAmount:5000,customerPhone:'0700000000',customerReceiptRequested:true };
+    assert.equal((await post('/v1/sales',{...saleBody,customerReceiptRequested:false},'synthetic-consent-missing')).status,400);
+    assert.equal((await post('/v1/sales',{...saleBody,recipientSubject:'synthetic-other'},'synthetic-receipt-forged')).status,400);
     assert.equal((await post("/v1/sales",{...saleBody,tenderedAmount:2000},"portable-insufficient-tender")).status,409);
+    assert.equal(receiptRoutingCalls,0);
     // Receipt issuance failure must roll back the whole sale, not leave a paid
     // order, consumed stock or cash ledger without a receipt.
     db.sqlite.exec("CREATE TRIGGER synthetic_reject_receipt BEFORE INSERT ON issued_receipts BEGIN SELECT RAISE(ABORT,'synthetic receipt failure'); END");
@@ -111,9 +135,30 @@ test("real backend boots all canonical migrations, enforces authentication, and 
     assert.equal(await db.DB.prepare("SELECT sum(quantity_delta) AS n FROM stock_movements").first("n"),5);
     assert.equal(await db.DB.prepare("SELECT count(*) AS n FROM payment_intents").first("n"),0);
     db.sqlite.exec("DROP TRIGGER synthetic_reject_receipt");
+    db.sqlite.exec("CREATE TRIGGER synthetic_reject_owner BEFORE INSERT ON customer_receipt_owners BEGIN SELECT RAISE(ABORT,'synthetic owner failure'); END");
+    assert.equal((await post('/v1/sales',saleBody,'portable-owner-failure')).status,500);
+    assert.equal(await db.DB.prepare('SELECT count(*) AS n FROM sales').first('n'),0);
+    assert.equal(await db.DB.prepare('SELECT count(*) AS n FROM issued_receipts').first('n'),0);
+    assert.equal(await db.DB.prepare('SELECT sum(quantity_delta) AS n FROM stock_movements').first('n'),5);
+    db.sqlite.exec('DROP TRIGGER synthetic_reject_owner');
     const saleResponse = await post("/v1/sales", saleBody, "portable-sale-001");
     assert.equal(saleResponse.status, 201, await saleResponse.clone().text());
     const postedSale = (await saleResponse.json()).data;
+    assert.equal(Object.hasOwn(postedSale,'recipientSubject'),false);
+    assert.equal(await db.DB.prepare('SELECT identity_subject FROM customer_receipt_owners').first('identity_subject'),'synthetic-receipt-account');
+    assert.throws(()=>db.sqlite.exec("UPDATE customer_receipt_owners SET identity_subject='synthetic-other'"),/RECEIPT_OWNER_IMMUTABLE/);
+    assert.throws(()=>db.sqlite.exec('DELETE FROM customer_receipt_owners'),/RECEIPT_OWNER_RETAINED/);
+    const owned = await call('/v1/client/receipts',{token:'synthetic-receipt-account'});
+    assert.equal(owned.status,200,await owned.clone().text());
+    assert.match(owned.headers.get('cache-control'),/no-store/);
+    assert.deepEqual((await owned.json()).data.map(r=>r.receiptNumber),[postedSale.receiptNumber]);
+    assert.deepEqual((await (await call('/v1/client/receipts',{token:'synthetic-other'})).json()).data,[]);
+    assert.deepEqual((await (await call('/v1/client/receipts',{token:'synthetic-owner'})).json()).data,[]);
+    assert.equal((await call('/v1/client/receipts?identity_subject=synthetic-receipt-account',{token:'synthetic-other'})).status,400);
+    assert.equal((await call('/v1/client/receipts',{token:null})).status,401);
+    const routingState=await db.DB.prepare("SELECT request_fingerprint,response_body_json FROM idempotency_records WHERE operation_scope='RETAIL_CASH_SALE'").first();
+    assert.equal(JSON.stringify(routingState).includes('0700000000'),false);
+    assert.equal(JSON.stringify(routingState).includes('synthetic-receipt-account'),false);
     const lookupPath = "/v1/retail/purchase-lookup?receipt=" + encodeURIComponent(postedSale.receiptNumber);
     const purchaseResponse = await call(lookupPath, { headers: retailHeaders });
     assert.equal(purchaseResponse.status, 200, await purchaseResponse.clone().text());
@@ -143,9 +188,13 @@ test("real backend boots all canonical migrations, enforces authentication, and 
     assert.equal((await call(lookupPath, {headers:{...headers,"x-branch-id":"unknown-branch"}})).status, 403);
     assert.equal((await call("/v1/retail/purchase-lookup?receipt=NOT-FOUND", {headers:retailHeaders})).status, 404);
     assert.equal((await call(lookupPath+"&receipt=OTHER", {headers:retailHeaders})).status, 400);
-    const saleReplay = await post("/v1/sales", saleBody, "portable-sale-001");
+    const callsBeforeReplay=receiptRoutingCalls;
+    const saleReplay = await post("/v1/sales", {...saleBody,customerPhone:'+256700000000'}, "portable-sale-001");
     assert.ok([200, 201].includes(saleReplay.status), await saleReplay.clone().text());
     assert.equal((await saleReplay.json()).idempotentReplay, true);
+    assert.equal(receiptRoutingCalls,callsBeforeReplay);
+    assert.equal((await post('/v1/sales',{...saleBody,customerPhone:'0700000001'},'portable-sale-001')).status,409);
+    assert.equal(receiptRoutingCalls,callsBeforeReplay);
     // An overlong key cannot truncate into a legitimate idempotency key.
     assert.equal((await post("/v1/sales",saleBody,"x".repeat(81))).status,400);
     // Another authorized cashier may work at this branch but cannot replay

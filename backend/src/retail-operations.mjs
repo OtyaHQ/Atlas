@@ -1,5 +1,6 @@
 import { PURCHASE_LOOKUP_SQL, normalizePurchaseReference, projectPurchaseLookup } from "./purchase-lookup.mjs";
 import { receiptIdentity } from "./receipt-identity.mjs";
+import { normalizeReceiptPhone, prepareReceiptRouting, resolveReceiptRecipient, receiptOwnerStatement } from "./customer-receipt-automatic.mjs";
 import { calculateSaleAmounts } from "./sales.mjs";
 import { normalizeRetailQuoteRequest, createRetailQuote, projectCashSaleReceipt } from "./retail-collection.mjs";
 import { validateJournalLines } from "./ledger.mjs";
@@ -121,10 +122,17 @@ export function validateRetailSaleRequest(body) {
   const customerId = body?.customerId == null || body.customerId === "" ? null : exactId(body.customerId);
   if (body?.customerId != null && body.customerId !== "" && !customerId)
     return { error: "invalid_customer_reference", status: 400 };
+  if (['customerSubject','identitySubject','recipientSubject'].some(key => Object.hasOwn(body,key)))
+    return { error: 'customer_identity_must_be_resolved', status: 400 };
+  const hasPhone = body?.customerPhone != null && body.customerPhone !== "";
+  const customerPhone = hasPhone ? normalizeReceiptPhone(body.customerPhone) : null;
+  if ((hasPhone && (!customerPhone || body.customerReceiptRequested !== true)) ||
+      (!hasPhone && body.customerReceiptRequested === true))
+    return { error: 'verified_customer_receipt_request_required', status: 400 };
   const tenderedAmount = body?.tenderedAmount;
   if (tenderedAmount !== undefined && (!Number.isSafeInteger(tenderedAmount) || tenderedAmount <= 0 || tenderedAmount > MAX_UGX))
     return {error:"invalid_cash_tender",status:400};
-  return { value: { cashSessionId, items, customerId, ...(tenderedAmount === undefined ? {} : {tenderedAmount}) } };
+  return { value: { cashSessionId, items, customerId, ...(customerPhone ? {customerPhone} : {}), ...(tenderedAmount === undefined ? {} : {tenderedAmount}) } };
 }
 
 export function calculateCashDifference(expected, counted) {
@@ -552,7 +560,8 @@ async function createCashSale(request, env, identity, membership, context) {
     paymentMethod: "CASH",
     ...(normalized.value.tenderedAmount === undefined ? {} : {tenderedAmount:normalized.value.tenderedAmount}),
   };
-  const fingerprint = await sha256(JSON.stringify(saleInput));
+  const routing = await prepareReceiptRouting(env, normalized.value.customerPhone);
+  const fingerprint = await sha256(JSON.stringify({...saleInput, ...(routing.fingerprint ? {receiptRouting:routing.fingerprint} : {})}));
 
   const session = await env.DB.prepare(
     "SELECT cs.id,cs.branch_id,cs.opened_by,cs.expected_closing_amount,cs.status,ca.id AS cash_account_id,ca.ledger_account_id,ca.work_area,ca.account_type FROM cash_sessions cs JOIN cash_accounts ca ON ca.company_id=cs.company_id AND ca.id=cs.cash_account_id WHERE cs.company_id=?1 AND cs.id=?2 LIMIT 1"
@@ -680,6 +689,9 @@ async function createCashSale(request, env, identity, membership, context) {
   const validJournal = validateJournalLines(journalLines);
   if (!validJournal.ok) return json({ error: validJournal.error, requestId: context.requestId }, 400, context.requestId);
 
+  // Only an authorized, validated sale can ask Otya ID to resolve a consenting
+  // account. Never disclose matched/unmatched status or reattribute on replay.
+  const recipient = await resolveReceiptRecipient(request, env, identity, context, normalized.value.customerPhone, routing);
   const saleId = crypto.randomUUID();
   const paymentId = crypto.randomUUID();
   const journalId = crypto.randomUUID();
@@ -760,13 +772,14 @@ async function createCashSale(request, env, identity, membership, context) {
       "INSERT INTO issued_receipts (id,company_id,branch_id,receipt_number,receipt_kind,source_type,source_id,issue_status,currency,total_amount,receipt_snapshot_json,verification_token_hash,idempotency_key,issued_by) VALUES (?1,?2,?3,?4,'RETAIL_SALE','SALE',?5,'ISSUED','UGX',?6,?7,?8,?9,?10)"
     ).bind(receiptId, context.companyId, context.scopedBranchId, receiptNumber, saleId,
       amounts.value.totalAmount, receiptSnapshot, verificationHash, "RETAIL:" + await sha256(key), identity.userId),
+    ...(recipient ? [receiptOwnerStatement(env.DB,{companyId:context.companyId,receiptId,subject:recipient,actorId:identity.userId})] : []),
     env.DB.prepare(
       "UPDATE cash_sessions SET expected_closing_amount=COALESCE(expected_closing_amount,opening_amount)+?1 WHERE company_id=?2 AND id=?3 AND status='OPEN'"
     ).bind(amounts.value.totalAmount, context.companyId, session.id),
     auditStatement(env.DB, {
       companyId: context.companyId, actorId: identity.userId, action: "RETAIL_CASH_SALE_POSTED",
       entityType: "SALE", entityId: saleId, reason: "Cash sale posted against open retail cash session",
-      requestId: context.requestId, before: null, after: resultBody.data,
+      requestId: context.requestId, before: null, after: {...resultBody.data,...(normalized.value.customerPhone ? {digitalReceiptRequested:true} : {})},
     }),
     idempotencyStatement(env.DB, {
       companyId: context.companyId, scope: "RETAIL_CASH_SALE", key, fingerprint,
