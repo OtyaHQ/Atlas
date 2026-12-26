@@ -502,7 +502,7 @@ export default function OtyaWorkspace() {
                 <form onSubmit={bootstrapCompany} style={inviteGrid}>
                   <label style={field}>Company name<input readOnly value="Otya Core Limited" style={textInput}/></label>
                   <label style={field}>First branch<input required minLength={2} maxLength={100} value={firstBranch} onChange={e => setFirstBranch(e.target.value)} disabled={ownerSetupBusy} style={textInput}/></label>
-                  <label style={field}>Owner's full name<input required minLength={2} maxLength={120} value={ownerName} onChange={e => setOwnerName(e.target.value)} disabled={ownerSetupBusy} style={textInput}/></label>
+                  <label style={field}>Owner&apos;s full name<input required minLength={2} maxLength={120} value={ownerName} onChange={e => setOwnerName(e.target.value)} disabled={ownerSetupBusy} style={textInput}/></label>
                   <button type="submit" disabled={ownerSetupBusy || ownerName.trim().length < 2 || firstBranch.trim().length < 2} style={primaryButton}>{ownerSetupBusy ? "Setting up…" : "Initialize company"}</button>
                 </form>
               </>
